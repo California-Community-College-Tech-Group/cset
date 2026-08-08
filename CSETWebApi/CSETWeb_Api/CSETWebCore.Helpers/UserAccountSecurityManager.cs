@@ -1,6 +1,6 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -19,6 +19,7 @@ using CSETWebCore.Interfaces.Notification;
 using CSETWebCore.Model.Auth;
 using System.IO;
 using Microsoft.AspNetCore.Hosting;
+using NLog;
 
 namespace CSETWebCore.Helpers
 {
@@ -104,15 +105,17 @@ namespace CSETWebCore.Helpers
             }
             catch (ApplicationException app)
             {
+                LogManager.GetCurrentClassLogger().Error($"account already exists: ${Newtonsoft.Json.JsonConvert.SerializeObject(app)}");
                 throw new Exception("This account already exists. Please request a new password using the Forgot Password link if you have forgotten your password.", app);
             }
             catch (DbUpdateException due)
             {
+                LogManager.GetCurrentClassLogger().Error($"account already exists: ${Newtonsoft.Json.JsonConvert.SerializeObject(due)}");
                 throw new Exception("This account already exists. Please request a new password using the Forgot Password link if you have forgotten your password.", due);
             }
             catch (Exception exc)
             {
-                NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
+                LogManager.GetCurrentClassLogger().Error($"... {exc}");
 
                 return false;
             }
@@ -231,7 +234,7 @@ namespace CSETWebCore.Helpers
             }
             catch (Exception exc)
             {
-                NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
+                LogManager.GetCurrentClassLogger().Error($"... {exc}");
 
                 return false;
             }
@@ -272,6 +275,8 @@ namespace CSETWebCore.Helpers
         /// <returns></returns>
         public List<PotentialQuestions> GetSecurityQuestionList(string lang)
         {
+            lang = Utilities.SanitizeAgainstPathTraversal(lang);
+
             List<PotentialQuestions> questions =
                 (from a in _context.SECURITY_QUESTION
                  select new PotentialQuestions()
@@ -282,8 +287,8 @@ namespace CSETWebCore.Helpers
 
             foreach (var item in questions)
             {
-                item.SecurityQuestion = _overlay.GetValue("SECURITY_QUESTION", item.SecurityQuestionId.ToString(), lang)?.Value 
-                    ?? item.SecurityQuestion;  
+                item.SecurityQuestion = _overlay.GetValue("SECURITY_QUESTION", item.SecurityQuestionId.ToString(), lang)?.Value
+                    ?? item.SecurityQuestion;
             }
 
             return questions;

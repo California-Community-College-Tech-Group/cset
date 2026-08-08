@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,47 +25,57 @@ import { Component, Input, OnInit } from '@angular/core';
 import { MaturityDomainRemarks, QuestionGrouping } from '../../../models/questions.model';
 import { AssessmentService } from '../../../services/assessment.service';
 import { ConfigService } from '../../../services/config.service';
-import { AcetFilteringService } from '../../../services/filtering/maturity-filtering/acet-filtering.service';
 import { MaturityFilteringService } from '../../../services/filtering/maturity-filtering/maturity-filtering.service';
 import { MaturityService } from '../../../services/maturity.service';
-import { NCUAService } from '../../../services/ncua.service';
 import { QuestionsService } from '../../../services/questions.service';
+import { ModuleBehavior } from '../../../models/module-config.model';
 
 
 @Component({
   selector: 'app-grouping-block',
-  templateUrl: './grouping-block.component.html'
+  templateUrl: './grouping-block.component.html',
+  standalone: false
 })
 export class GroupingBlockComponent implements OnInit {
-  @Input('grouping') grouping: QuestionGrouping;
+  @Input('grouping') grouping!: QuestionGrouping;
 
-  modelId: number;
+  modelId?: number;
+  moduleBehavior!: ModuleBehavior;
+
+  HIDEABLE_LEVELS = [0, 1];
+
+  isDomain = false;
+  showDomainRemarks = false;
 
   /**
    *
    */
   constructor(
     public assessSvc: AssessmentService,
-    public acetFilteringSvc: AcetFilteringService,
     public maturityFilteringService: MaturityFilteringService,
     public matSvc: MaturityService,
     public configSvc: ConfigService,
     public questionsSvc: QuestionsService,
-    public ncuaSvc: NCUAService
   ) { }
 
   /**
    *
    */
   ngOnInit(): void {
-    this.modelId = this.maturityFilteringService.assesmentSvc.assessment.maturityModel.modelId;
+    this.modelId = this.maturityFilteringService.assesmentSvc.assessment.maturityModel?.modelId;
+    this.moduleBehavior = this.configSvc.getModuleBehavior(this.modelId);
+
+    this.grouping.showTitleAsHeading = this.isGroupingNameVisible();
+
+    this.isDomain = this.grouping.groupingType === 'Domain';
+    this.showDomainRemarks = this.assessSvc.usesMaturityModel('EDM') || this.assessSvc.usesMaturityModel('CRR');
   }
 
   /**
    *
    */
   submitTextComment(grouping: QuestionGrouping) {
-    const id = grouping.groupingID;
+    const id = grouping.groupingId;
     const strRemark = grouping.domainRemark;
     const remark: MaturityDomainRemarks = {
       group_Id: id,
@@ -76,46 +86,34 @@ export class GroupingBlockComponent implements OnInit {
   }
 
   /**
-   * Indicates if the grouping is a domain
+   * Indicates if the grouping name header should be shown.
+   * Invisible domains stay invisible.
    */
-  isDomain(): boolean {
-    return this.grouping.groupingType === 'Domain';
-  }
-
-  /**
-   * Indicates if the domain label should be shown
-   */
-  isDomainVisible(): boolean {
-    if (!this.isDomain()) {
+  isGroupingNameVisible(): boolean {
+    // this prevents a group title from being displayed as a header and in the blue expandable box
+    if (this.grouping.subGroupings.length == 0) {
       return false;
     }
 
-    // ACET domains are always visible
-    if (this.maturityFilteringService.assesmentSvc.assessment.maturityModel.modelName == 'ACET') {
-      return true;
+
+    // look for a behavior to suppress the grouping name by its type
+    if (this.moduleBehavior?.hasOwnProperty('hideTopLevelGroupingName')) {
+      if ((this.moduleBehavior.hideTopLevelGroupingName ?? false)
+        && this.HIDEABLE_LEVELS.includes(this.grouping.groupingLevel)) {
+        return false;
+      }
     }
 
-    if (this.maturityFilteringService.assesmentSvc.assessment.maturityModel.modelName == 'ISE') {
+    // the display label that uses this function is reserved for the top-level.  Hide lower levels.
+    if (this.grouping.groupingLevel > 1) {
       return false;
     }
 
-    // hide invisible domains
+    // hide invisible groupings
     if (!this.grouping.visible) {
       return false;
     }
 
     return true;
-  }
-
-  /**
-   * Indicates if all domain maturity filters have been turned off for the domain
-   */
-  allDomainMaturityLevelsHidden(): boolean {
-    if (this.isDomain() && (!this.assessSvc.isISE())) {
-      if (this.acetFilteringSvc.allDomainMaturityLevelsHidden(this.grouping.title)) {
-        return true;
-      }
-    }
-    return false;
   }
 }

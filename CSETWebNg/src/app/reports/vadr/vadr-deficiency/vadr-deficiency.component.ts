@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,16 +28,26 @@ import { MaturityService } from '../../../services/maturity.service';
 import { ReportAnalysisService } from '../../../services/report-analysis.service';
 import { ReportService } from '../../../services/report.service';
 import { QuestionsService } from '../../../services/questions.service';
+import { AssessmentService } from '../../../services/assessment.service';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 
 @Component({
   selector: 'app-vadr-deficiency',
   templateUrl: './vadr-deficiency.component.html',
-  styleUrls: ['../../reports.scss', '../../acet-reports.scss']
+  styleUrls: ['../../reports.scss'],
+  standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class VadrDeficiencyComponent implements OnInit {
 
   response: any;
+  info: AssessmentDetail;
 
   loading: boolean = false;
 
@@ -53,7 +63,8 @@ export class VadrDeficiencyComponent implements OnInit {
     public questionsSvc: QuestionsService,
     public configSvc: ConfigService,
     private titleService: Title,
-    public maturitySvc: MaturityService
+    public maturitySvc: MaturityService,
+    public assessSvc: AssessmentService
   ) { }
 
   ngOnInit() {
@@ -68,7 +79,12 @@ export class VadrDeficiencyComponent implements OnInit {
         this.response.deficienciesList = this.response.deficienciesList.filter(x => x.mat.parent_Question_Id == null);
         this.loading = false;
       },
-      error => console.log('Deficiency Report Error: ' + (<Error>error).message)
+      error => console.error('Deficiency Report Error: ' + (<Error>error).message)
+    );
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
     );
   }
 

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,22 +21,25 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import Chart from 'chart.js/auto';
 import { AssessmentService } from '../../../../services/assessment.service';
 import { AnalysisService } from './../../../../services/analysis.service';
 import { ConfigService } from '../../../../services/config.service';
 import { NavigationService } from '../../../../services/navigation/navigation.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from '../../../../services/theme.service';
+import { Subscription } from 'rxjs';
 declare var $: any;
 
 @Component({
-  selector: 'app-dashboard',
-  templateUrl: './dashboard.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-dashboard',
+    templateUrl: './dashboard.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
 
   overallScoreDisplay: string;
   standardBasedScore: number;
@@ -53,18 +56,38 @@ export class DashboardComponent implements OnInit {
   componentCount = 0;
   initialized = false;
 
+  private dashboardData: any;
+  private themeSubscription: Subscription;
+
   constructor(
     private analysisSvc: AnalysisService,
     public assessSvc: AssessmentService,
     public navSvc: NavigationService,
     public configSvc: ConfigService,
-    private tSvc: TranslocoService) { }
+    private tSvc: TranslocoService,
+    private themeSvc: ThemeService) { }
 
   ngOnInit() {
-    this.analysisSvc.getDashboard().subscribe(x => this.setupPage(x));
+    this.analysisSvc.getDashboard().subscribe(x => {
+      this.dashboardData = x;
+      this.setupPage(x);
+    });
 
     // even up the score container widths
     $("#overall-score").css("width", $("#component-score").width() + "px");
+
+    // Subscribe to theme changes and rebuild charts
+    this.themeSubscription = this.themeSvc.theme$.subscribe(() => {
+      if (this.dashboardData) {
+        this.setupPage(this.dashboardData);
+      }
+    });
+  }
+
+  ngOnDestroy() {
+    if (this.themeSubscription) {
+      this.themeSubscription.unsubscribe();
+    }
   }
 
 
@@ -75,15 +98,29 @@ export class DashboardComponent implements OnInit {
     this.overallScoreDisplay = this.getScore(x.overallBars, 'Overall').toFixed(0) + '%';
 
     this.standardBasedScore = this.getScore(x.overallBars, 'Standards');
-    this.standardBasedScoreDisplay = this.standardBasedScore > 0 ? 
+    this.standardBasedScoreDisplay = this.standardBasedScore > 0 ?
       this.standardBasedScore.toFixed(0) + '%' : this.tSvc.translate('reports.core.dashboard.no standards answers');
 
     this.componentBasedScore = this.getScore(x.overallBars, 'Components');
-    this.componentBasedScoreDisplay = this.componentBasedScore > 0 ? 
+    this.componentBasedScoreDisplay = this.componentBasedScore > 0 ?
       this.componentBasedScore.toFixed(0) + '%' : this.tSvc.translate('reports.core.dashboard.no components answers');
 
 
     // Assessment Compliance
+    if (!(this.assessSvc.assessment?.useStandard && this.assessSvc.assessment?.useDiagram)) {
+      // if we don't have a standard AND a diagram, just show the overall score
+      const b = x.overallBars;
+      const iKeeper = b.englishLabels.findIndex(x => x.toLowerCase() == 'overall');
+      if (iKeeper >= 0) {
+        const label = b.labels[iKeeper];
+        b.labels = [];
+        b.labels.push(label);
+        const dataItem = b.data[iKeeper];
+        b.data = [];
+        b.data.push(dataItem);
+      }
+    }
+
     if (this.assessComplChart) {
       this.assessComplChart.destroy();
     }

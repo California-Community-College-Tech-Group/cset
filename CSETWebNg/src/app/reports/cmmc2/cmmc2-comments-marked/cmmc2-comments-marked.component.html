@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,7 +20,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
-<div class="container-fluid text-center max-w-75in" style="padding-top: 75px;">
+<div class="container-fluid text-center max-w-75in" style="padding-top: 75px;" *transloco="let t">
 
   <div class="navbar navbar-expand-lg fixed-top navbar-dark bg-dark border-bottom box-shadow mb-3">
     <div class="d-sm-inline-flex" style="margin-left: 15px; scroll-margin-top: 60px;">
@@ -28,26 +28,12 @@
     </div>
   </div>
 
-  <div class="row mt-3">
-    <div class="col">
-      <h1 class="text-capitalize report-title">CMMC 2.0</h1>
-      <h1 class="text-capitalize report-title">COMMENTS AND MARKED FOR REVIEW</h1>
-    </div>
-  </div>
-  <div class="row">
-    <div class="col">
-      <img src="assets/images/ExecutiveFiles/image002.jpg" style="width: 500; height: 600;">
-    </div>
-  </div>
-  <div class="row justify-content-between">
-    <app-logo-for-reports />
-    <app-info-block [response]="model?.reportData"></app-info-block>
-  </div>
+  <app-cover-page [assessDetail]="response" [title]="'CMMC 2.0 COMMENTS AND MARKED FOR REVIEW'" />
 
   <div class="page-break"></div>
 
   <div class="row justify-content-center">
-    <div class="col-10 border rounded-3 text-left" style="background-color: #f2f2f2;">
+    <div class="col-10 border rounded-3 text-start" style="background-color: #f2f2f2;">
       <div style="padding: 5rem 1rem">
         <p>
           This report lists the practices that have been commented on or have been marked for review.
@@ -77,7 +63,7 @@
       </div>
 
       <div *ngIf="!model?.reportData.comments.length && !loading" class="row">
-        <div class="col text-left">
+        <div class="col text-start">
           There are no practices with comments
         </div>
       </div>
@@ -91,25 +77,25 @@
           <div class="col m-2 p-3" [ngClass]="matAnswer.isFollowedByChild ? '' : 'border-bottom'"
             style="page-break-inside: avoid; page-break-before: auto; page-break-after: auto;">
             <div class="row mat-section m-0 p-0">
-              <div class="col-3 text-left">
+              <div class="col-3 text-start">
                 <h3 *ngIf="matAnswer.mat.parent_Question_Id == null" class="small d-inline">Practice {{
                   matAnswer.mat.question_Title }}</h3>
               </div>
-              <div class="col-6 text-left">
+              <div class="col-6 text-start">
                 <p [innerHtml]="matAnswer.mat.question_Text | safe">
                 </p>
               </div>
-              <div class="col-2 text-left">
+              <div class="col-2 text-start">
                 <p *ngIf="!matAnswer.isParentWithChildren">
-                  {{ getFullAnswerText(matAnswer.answer.answer_Text) }}
+                  {{t('answer-options.labels.' + matAnswer.answer.answer_Text.toLowerCase() + '-cmmc')}}
                 </p>
               </div>
-              <div *ngIf="matAnswer.answer.mark_For_Review === true" class="col text-right">
+              <div *ngIf="matAnswer.answer.mark_For_Review === true" class="col text-end">
                 <img src="assets/images/icons/MarkedFlag.png" class="marked-flag">
               </div>
             </div>
             <div *ngIf="matAnswer.showAlt" class="row m-0 p-0 pb-3">
-              <div class="col-3 text-left">
+              <div class="col-3 text-start">
                 <h4 class="small">Justification:</h4>
               </div>
               <div class="col-9 text-start">
@@ -117,10 +103,10 @@
               </div>
             </div>
             <div *ngIf="!matAnswer.mat.parent_Question_Id" class="row m-0 p-0">
-              <div class="col-3 text-left">
+              <div class="col-3 text-start">
                 <h4 class="small">Comment:</h4>
               </div>
-              <div class="col-9 text-left">
+              <div class="col-9 text-start">
                 <p>{{ matAnswer.answer.comment }}</p>
               </div>
             </div>
@@ -148,7 +134,7 @@
       </div>
 
       <div *ngIf="!model?.reportData.markedForReviewList.length && !loading" class="row">
-        <div class="col text-left">
+        <div class="col text-start">
           There are no practices marked for review
         </div>
       </div>
@@ -162,20 +148,20 @@
           <div class="col m-2 p-3" [ngClass]="matAnswer.isFollowedByChild ? '' : 'border-bottom'"
             style="page-break-inside: avoid; page-break-before: auto; page-break-after: auto;">
             <div class="row mat-section m-0 p-0">
-              <div class="col-3 text-left">
+              <div class="col-3 text-start">
                 <h3 *ngIf="matAnswer.mat.parent_Question_Id == null" class="small d-inline">Practice {{
                   matAnswer.mat.question_Title }}</h3>
               </div>
-              <div class="col-6 text-left">
+              <div class="col-6 text-start">
                 <p [innerHtml]="matAnswer.mat.question_Text | safe">
                 </p>
               </div>
-              <div class="col-2 text-left">
+              <div class="col-2 text-start">
                 <p *ngIf="!matAnswer.isParentWithChildren">
-                  {{ getFullAnswerText(matAnswer.answer.answer_Text) }}
+                  {{t('answer-options.labels.' + matAnswer.answer.answer_Text.toLowerCase() + '-cmmc')}}
                 </p>
               </div>
-              <div *ngIf="matAnswer.answer.mark_For_Review === true" class="col text-right">
+              <div *ngIf="matAnswer.answer.mark_For_Review === true" class="col text-end">
                 <img src="assets/images/icons/MarkedFlag.png" class="marked-flag">
               </div>
             </div>
@@ -188,10 +174,10 @@
               </div>
             </div>
             <div *ngIf="!matAnswer.mat.parent_Question_Id" class="row m-0 p-0">
-              <div class="col-3 text-left">
+              <div class="col-3 text-start">
                 <h4 class="small">Comment:</h4>
               </div>
-              <div class="col-9 text-left">
+              <div class="col-9 text-start">
                 <p>{{ matAnswer.answer.comment }}</p>
               </div>
             </div>

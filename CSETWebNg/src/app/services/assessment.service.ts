@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,6 +23,7 @@
 ////////////////////////////////
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { BehaviorSubject, filter, firstValueFrom, Observable, Subject, take, timeout } from 'rxjs';
 import {
   AssessmentContactsResponse,
   AssessmentDetail,
@@ -31,13 +32,9 @@ import {
 import { User } from '../models/user.model';
 import { ConfigService } from './config.service';
 import { Router } from '@angular/router';
-import { DemographicExtendedService } from './demographic-extended.service';
-import { CyberFloridaService } from './cyberflorida.service';
-import { Answer } from '../models/questions.model';
-import { BehaviorSubject } from 'rxjs';
-import { TranslocoService } from '@ngneat/transloco';
 import { ConversionService } from './conversion.service';
-
+import { ConstantsService } from './constants.service';
+import { parseReturnPath } from '../helpers/url-routing.helper';
 
 export interface Role {
   assessmentRoleId: number;
@@ -52,18 +49,38 @@ const headers = {
 @Injectable()
 export class AssessmentService {
 
+  private currentTabSubject = new BehaviorSubject<string>('prepare');
+  public currentTab$: Observable<string> = this.currentTabSubject.asObservable();
+
+  get currentTab(): string {
+    return this.currentTabSubject.value;
+  }
+
+  setCurrentTab(tab: string): void {
+    this.currentTabSubject.next(tab);
+  }
+
+
   userRoleId: number;
   roles: Role[];
-  currentTab: string;
-  private apiUrl: string;
+
   private initialized = false;
+
+  private get apiUrl(): string {
+    return this.configSvc.apiUrl;
+  }
+
   public applicationMode: string;
-  public assessmentStateChanged$ = new BehaviorSubject(123);
+  public assessmentStateChanged$ = new BehaviorSubject(this.c.NAV_APPLY_CIE_TO_CSTATES);
+  public completionRefreshRequested$ = new Subject<any>();
+
   /**
    * This is private because we need a setter so that we can do things
    * when the assessment is loaded.
    */
   public assessment: AssessmentDetail;
+
+  assessment$ = new BehaviorSubject<AssessmentDetail>(null);
 
   /**
    * Stores the active assessment 'features' that the user wishes to use,
@@ -80,6 +97,15 @@ export class AssessmentService {
    */
   public isBrandNew = false;
 
+  public assessmentCreator: any;
+
+  //Hide upgrade assessment alert
+  public hideUpgradeAlert: boolean = false;
+
+  //Assessment upgrade conversion galleryItemGuid and target model name
+  public galleryItemGuid: string = "";
+  public convertToModel: string = "";
+
   /**
    *
    */
@@ -87,24 +113,49 @@ export class AssessmentService {
     private http: HttpClient,
     private configSvc: ConfigService,
     private router: Router,
-    private extDemoSvc: DemographicExtendedService,
-    private floridaSvc: CyberFloridaService,
-    private tSvc: TranslocoService,
+    private c: ConstantsService,
     private convSvc: ConversionService
   ) {
     if (!this.initialized) {
-      this.apiUrl = this.configSvc.apiUrl;
-
-      this.http.get(this.apiUrl + 'contacts/allroles')
-        .subscribe((response: Role[]) => (this.roles = response));
-
-      this.http.get(this.apiUrl + "MaturityModels")
-        .subscribe((data: MaturityModel[]) => {
-          AssessmentService.allMaturityModels = data;
-        });
-
+      // Defer API calls until config is loaded
+      this.initializeData();
       this.initialized = true;
     }
+  }
+
+  /**
+   * Initialize data by loading roles and maturity models.
+   * Waits for config to be loaded before making API calls.
+   */
+  private initializeData() {
+    // Check if config is already loaded
+    if (this.configSvc.apiUrl) {
+      this.loadRolesAndModels();
+    } else {
+      // Wait for config to load via observable with timeout
+      this.configSvc.configReady$
+        .pipe(
+          filter(ready => ready === true),
+          take(1),
+          timeout(10000) // 10 second timeout
+        )
+        .subscribe({
+          next: () => this.loadRolesAndModels(),
+          error: (err) => {
+            console.error('Timeout waiting for config to load in AssessmentService', err);
+          }
+        });
+    }
+  }
+
+  private loadRolesAndModels() {
+    this.http.get(this.apiUrl + 'contacts/allroles')
+      .subscribe((response: Role[]) => (this.roles = response));
+
+    this.http.get(this.apiUrl + "MaturityModels")
+      .subscribe((data: MaturityModel[]) => {
+        AssessmentService.allMaturityModels = data;
+      });
   }
 
   /**
@@ -112,12 +163,17 @@ export class AssessmentService {
    */
   dropAssessment() {
     this.userRoleId = undefined;
-    this.currentTab = undefined;
+    this.setCurrentTab('');
     this.applicationMode = undefined;
     this.assessment = undefined;
     localStorage.removeItem('assessmentId');
   }
-
+  /**
+   *
+   */
+  getAllMaturityModels(): Observable<MaturityModel[]> {
+    return this.http.get<MaturityModel[]>(`${this.apiUrl}MaturityModels`);
+  }
   /**
    *
    */
@@ -128,10 +184,8 @@ export class AssessmentService {
   clearFirstTime() {
     this.http.get(this.apiUrl + 'clearFirstTime').subscribe(
       () => {
-        console.log("cleared first Time");
       }
     );
-    this.floridaSvc.clearState();
   }
 
   /**
@@ -154,28 +208,42 @@ export class AssessmentService {
     return this.http.get(this.apiUrl + 'assessmentsforuser');
   }
 
+  /**
+   * Gets completion stats for all assessments attached to the current user
+   */
   getAssessmentsCompletion() {
-    return this.http.get(this.apiUrl + 'assessmentsCompletionForUser');
+    return this.http.get(this.apiUrl + 'assessments-completion-for-user');
   }
 
   /**
-   *
+   * Gets completion stats for a single assessment
+   */
+  getAssessmentCompletion() {
+    return this.http.get(this.apiUrl + 'assessment-completion');
+  }
+
+  /**
+   * Gets a new token that carries the assessmentID as a claim.  This token
+   * should be used for all assessment-specific requests.
    */
   getAssessmentToken(assessId: number) {
-    return this.http
-      .get(this.apiUrl + 'auth/token?assessmentId=' + assessId)
-      .toPromise()
-      .then((response: { token: string }) => {
-        localStorage.removeItem('userToken');
-        localStorage.setItem('userToken', response.token);
-        if (assessId) {
-          localStorage.removeItem('assessmentId');
-          localStorage.setItem(
-            'assessmentId',
-            assessId ? assessId.toString() : ''
-          );
-        }
-      });
+    const headers = new HttpHeaders({
+      'AssessmentId': assessId
+    });
+    const obs: Observable<object> = this.http.get(this.apiUrl + 'auth/token', { headers: headers });
+    const prom: Promise<object> = firstValueFrom(obs);
+
+    return prom.then((response: { token: string }) => {
+      localStorage.removeItem('userToken');
+      localStorage.setItem('userToken', response.token);
+      if (assessId) {
+        localStorage.removeItem('assessmentId');
+        localStorage.setItem(
+          'assessmentId',
+          assessId ? assessId.toString() : ''
+        );
+      }
+    });
   }
 
   /**
@@ -194,10 +262,6 @@ export class AssessmentService {
     return this.http.get(this.apiUrl + 'lastmodified', { responseType: 'json' });
   }
 
-  moveActionItemsFrom_IseActions_To_HydroData() {
-    return this.http.get(this.apiUrl + 'moveHydroActionsOutOfIseActions');
-  }
-
   /**
    *
    */
@@ -207,9 +271,7 @@ export class AssessmentService {
     // clean out properties that may contain HTML before posting.
     // The API WAF may reject to prevent XSS.
     // These properties are not user updatable.
-    const payload = JSON.parse(JSON.stringify(assessment));
-    payload.maturityModel = null;
-    payload.typeDescription = null;
+    const payload = { ...structuredClone(assessment), maturityModel: undefined, typeDescription: undefined };
 
     return this.http
       .post(
@@ -218,9 +280,7 @@ export class AssessmentService {
         headers
       )
       .subscribe(() => {
-        if (this.configSvc.cisaAssessorWorkflow) {
-          this.updateAssessmentName();
-        }
+        this.refreshAssessmentName();
       });
   }
 
@@ -228,17 +288,27 @@ export class AssessmentService {
    *
    */
   getAssessmentContacts() {
-    return this.http
-      .get(this.apiUrl + 'contacts')
-      .toPromise()
-      .then((response: AssessmentContactsResponse) => {
-        this.userRoleId = response.currentUserRole;
-        return response;
-      });
+    const obs = this.http.get(this.apiUrl + 'contacts');
+    const prom = firstValueFrom(obs);
+
+    return prom.then((response: AssessmentContactsResponse) => {
+      this.userRoleId = response.currentUserRole;
+      return response;
+    });
+  }
+
+  getCreator() {
+    const obs = this.http.get(this.apiUrl + 'assessmentcreator');
+    const prom = firstValueFrom(obs);
+
+    return prom.then((response: any) => {
+      this.assessmentCreator = response;
+      return response;
+    });
   }
 
   /**
-   * 
+   *
    */
   getAssessmentContactsById(ids: number[]) {
     var id1 = (ids[0] != undefined ? ids[0] : 0);
@@ -253,16 +323,9 @@ export class AssessmentService {
     var id10 = (ids[9] != undefined ? ids[9] : 0);
 
     headers.params = headers.params.set('id1', id1).set('id2', id2).set('id3', id3).set('id4', id4)
-    .set('id5', id5).set('id6', id6).set('id7', id7).set('id8', id8).set('id9', id9).set('id10', id10);
+      .set('id5', id5).set('id6', id6).set('id7', id7).set('id8', id8).set('id9', id9).set('id10', id10);
 
     return this.http.get(this.apiUrl + 'contactsById', headers);
-  }
-
-  /**
-   *
-   */
-  getOrganizationTypes() {
-    return this.http.get(this.apiUrl + 'getOrganizationTypes');
   }
 
   /**
@@ -277,6 +340,10 @@ export class AssessmentService {
    */
   saveOtherRemarks(remarks: string) {
     return this.http.post(this.apiUrl + 'remarks', JSON.stringify(remarks), headers);
+  }
+
+  saveAcknowledgement() {
+    return this.http.post(this.apiUrl + 'acknowledge', null, headers);
   }
 
   /**
@@ -296,22 +363,22 @@ export class AssessmentService {
   createContact(contact: User) {
     const body = this.configSvc.config.defaultInviteTemplate;
     return this.http.post(this.apiUrl + 'contacts/addnew', {
-        firstName: contact.firstName,
-        lastName: contact.lastName,
-        primaryEmail: contact.primaryEmail,
-        title: contact.title,
-        phone: contact.phone,
-        cellPhone: contact.cellPhone,
-        reportsTo: contact.reportsTo,
-        organizationName: contact.organizationName,
-        siteName: contact.siteName,
-        emergencyCommunicationsProtocol: contact.emergencyCommunicationsProtocol,
-        isSiteParticipant: contact.isSiteParticipant,
-        isPrimaryPoc: contact.isPrimaryPoc,
-        assessmentRoleId: contact.assessmentRoleId,
-        subject: this.configSvc.config.defaultInviteSubject,
-        body: body
-      },
+      firstName: contact.firstName,
+      lastName: contact.lastName,
+      primaryEmail: contact.primaryEmail,
+      title: contact.title,
+      phone: contact.phone,
+      cellPhone: contact.cellPhone,
+      reportsTo: contact.reportsTo,
+      organizationName: contact.organizationName,
+      siteName: contact.siteName,
+      emergencyCommunicationsProtocol: contact.emergencyCommunicationsProtocol,
+      isSiteParticipant: contact.isSiteParticipant,
+      isPrimaryPoc: contact.isPrimaryPoc,
+      assessmentRoleId: contact.assessmentRoleId,
+      subject: this.configSvc.config.defaultInviteSubject,
+      body: body
+    },
       headers
     );
   }
@@ -319,22 +386,22 @@ export class AssessmentService {
   createMergeContact(contact: User) {
     const body = this.configSvc.config.defaultInviteTemplate;
     return this.http.post(this.apiUrl + 'contacts/addnewmergecontact', {
-        firstName: contact.firstName,
-        lastName: contact.lastName,
-        primaryEmail: contact.primaryEmail,
-        title: contact.title,
-        phone: contact.phone,
-        cellPhone: contact.cellPhone,
-        reportsTo: contact.reportsTo,
-        organizationName: contact.organizationName,
-        siteName: contact.siteName,
-        emergencyCommunicationsProtocol: contact.emergencyCommunicationsProtocol,
-        isSiteParticipant: contact.isSiteParticipant,
-        isPrimaryPoc: contact.isPrimaryPoc,
-        assessmentRoleId: contact.assessmentRoleId,
-        subject: this.configSvc.config.defaultInviteSubject,
-        body: body
-      },
+      firstName: contact.firstName,
+      lastName: contact.lastName,
+      primaryEmail: contact.primaryEmail,
+      title: contact.title,
+      phone: contact.phone,
+      cellPhone: contact.cellPhone,
+      reportsTo: contact.reportsTo,
+      organizationName: contact.organizationName,
+      siteName: contact.siteName,
+      emergencyCommunicationsProtocol: contact.emergencyCommunicationsProtocol,
+      isSiteParticipant: contact.isSiteParticipant,
+      isPrimaryPoc: contact.isPrimaryPoc,
+      assessmentRoleId: contact.assessmentRoleId,
+      subject: this.configSvc.config.defaultInviteSubject,
+      body: body
+    },
       headers
     );
   }
@@ -378,7 +445,7 @@ export class AssessmentService {
   /**
    * Requests removing a user from an assessment.
    */
-  removeContact(assessmentContactId: number) {
+  removeContact(assessmentContactId: number): Observable<object> {
     return this.http.post(
       this.apiUrl + 'contacts/remove',
       { assessmentContactId: assessmentContactId },
@@ -390,9 +457,9 @@ export class AssessmentService {
    * Checks to see if deleting the assessment would leave it without
    * an ADMIN contact
    */
-  isDeletePermitted(assessmentId: number) {
+  isDeletePermitted() {
     return this.http.post(
-      this.apiUrl + 'contacts/validateremoval?assessmentId=' + assessmentId,
+      this.apiUrl + 'contacts/validateremoval',
       null,
       headers
     );
@@ -418,32 +485,26 @@ export class AssessmentService {
   newAssessmentGallery(galleryItem: any): Promise<any> {
     let workflow = 'BASE';
     switch (this.configSvc.installationMode || '') {
-      case 'ACET':
-        workflow = 'ACET';
-        break;
-      case 'TSA':
-        workflow = 'TSA';
-        break;
       default:
         workflow = 'BASE';
     }
 
     return new Promise((resolve, reject) => {
-      this.createNewAssessmentFromGallery(workflow, galleryItem)
-        .toPromise()
-        .then(
-          (response: any) => {
-            // set the brand new flag
-            this.isBrandNew = true;
-            this.loadAssessment(response.id).then(() => {
-              resolve('assessment loaded');
-            });
-          },
-          error =>
-            console.log(
-              'Unable to create new assessment: ' + (<Error>error).message
-            )
-        );
+      const obs = this.createNewAssessmentFromGallery(workflow, galleryItem);
+      const prom = firstValueFrom(obs);
+      prom.then(
+        (response: any) => {
+          // set the brand new flag
+          this.isBrandNew = true;
+          this.loadAssessment(response.id).then(() => {
+            resolve(response.id);
+          });
+        },
+        error =>
+          console.error(
+            'Unable to create new assessment: ' + (<Error>error).message
+          )
+      );
     });
   }
 
@@ -451,13 +512,14 @@ export class AssessmentService {
   //Call this when the assessment name
   //was calculated in the backend and needs
   //to be updated here
-  updateAssessmentName() {
+  refreshAssessmentName() {
     this.getAssessmentDetail().subscribe((data: AssessmentDetail) => {
       this.assessment.assessmentName = data.assessmentName;
+      this.assessment$.next(this.assessment);
     });
   }
 
-  refreshAssessment(){
+  refreshAssessment() {
     this.getAssessmentDetail().subscribe((detail: AssessmentDetail) => {
       this.assessment = detail
     })
@@ -470,13 +532,12 @@ export class AssessmentService {
    * this one.
    */
   loadAssessment(id: number): Promise<any> {
+    this.hideUpgradeAlert = false;
     return new Promise((resolve, reject) => {
       this.getAssessmentToken(id).then(() => {
-        this.getAssessmentDetail().subscribe(data => {
+        this.getAssessmentDetail().subscribe((data: AssessmentDetail) => {
           this.assessment = data;
-
           this.applicationMode = this.assessment.applicationMode;
-          //this.floridaSvc.updateStatus(this.assessment.);
 
           if (this.assessment.baselineAssessmentId) {
             localStorage.setItem("baseline", this.assessment.baselineAssessmentId.toString());
@@ -485,10 +546,7 @@ export class AssessmentService {
           }
 
           // make sure that the acet only switch is turned off when in standard CSET
-          if (this.configSvc.installationMode !== 'ACET') {
-            this.assessment.isAcetOnly = false;
-          }
-          this.extDemoSvc.preloadDemoAndGeo();
+          // this.extDemoSvc.preloadDemoAndGeo();
           const rpath = localStorage.getItem('returnPath');
 
           // normal assessment load
@@ -499,8 +557,9 @@ export class AssessmentService {
 
           // return path specified
           localStorage.removeItem('returnPath');
-          const returnPath = `/assessment/${id}/${rpath}`;
-          this.router.navigate([returnPath], { queryParamsHandling: 'preserve' });
+          const { path, queryParams } = parseReturnPath(rpath);
+          const returnPath = `/assessment/${id}/${path}`;
+          this.router.navigate([returnPath], { queryParams, queryParamsHandling: 'merge' });
           resolve(returnPath);
         });
       });
@@ -508,53 +567,16 @@ export class AssessmentService {
   }
 
   /**
-   * Reset things to ACET defaults
-   */
-  setAcetDefaults() {
-    if (!!this.assessment) {
-      this.assessment.useMaturity = true;
-      this.assessment.maturityModel = AssessmentService.allMaturityModels.find(m => m.modelName == 'ACET');
-      this.assessment.isAcetOnly = true;
-
-      this.assessment.useStandard = false;
-      this.assessment.useDiagram = false;
-    }
-  }
-
-
-  /**
    *
    */
-  setRraDefaults() {
-    if (!!this.assessment) {
-      this.assessment.useMaturity = true;
-      this.assessment.maturityModel = AssessmentService.allMaturityModels.find(m => m.modelName == 'RRA');
-
-      this.assessment.useStandard = false;
-      this.assessment.useDiagram = false;
-    }
-  }
-
-  setNcuaDefaults() {
-    if (!!this.assessment) {
-      this.assessment.useMaturity = true;
-      this.assessment.maturityModel = AssessmentService.allMaturityModels.find(m => m.modelName == 'ACET');
-      //this.assessment.isAcetOnly = true;
-
-      this.assessment.useStandard = false;
-      this.assessment.useDiagram = false;
-    }
+  getAssessmentDocuments(level: string) {
+    return this.http.get(this.apiUrl + 'assessmentdocuments?level=' + level);
   }
 
   /**
-   *
-   */
-  getAssessmentDocuments() {
-    return this.http.get(this.apiUrl + 'assessmentdocuments');
-  }
-
-  /**
-   *
+   * Possibly deprecated.  The Diagram page can determine if there
+   * is a diagram by looking at the components returned from the
+   * getCompleteDiagram endpoint.
    */
   hasDiagram() {
     return this.http.get(this.apiUrl + 'diagram/has');
@@ -604,7 +626,7 @@ export class AssessmentService {
     if (modelName == '*' && !!this.assessment.maturityModel.modelName) {
       return true;
     }
-    
+
     return this.assessment.maturityModel.modelName.toLowerCase() === modelName.toLowerCase();
   }
 
@@ -644,28 +666,11 @@ export class AssessmentService {
   }
 
   /**
-  * A check for when we need custom ISE functionaltiy
-  * but prevents other assessments (like standards) from
-  * throwing an error when maturity model is undefined
-  */
-  isISE() {
-    if (this.assessment === undefined || this.assessment === null ||
-      this.assessment.maturityModel == null || this.assessment.maturityModel.modelName == null) {
-      return false;
-    }
-    if (this.assessment.maturityModel.modelName === 'ISE') {
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
    * Indicates if the assessment is PCII.  This is set in the
    * CISA Assessor Workflow's Assessment Configuration page.
    */
   isPcii() {
-    if (!!this.assessment) {
+    if (this.assessment) {
       return this.assessment.is_PCII ?? false;
     }
     return false;
@@ -675,44 +680,48 @@ export class AssessmentService {
   * Saves the user's "Prevent Encrypt" toggle option to the database.
   * @param status
   */
-  persistEncryptPreference(preventEncrypt: boolean) {
-    let status = preventEncrypt;
-    return this.http.post(this.apiUrl + 'savePreventEncrypt', status, headers).subscribe();
-
+  persistEncryptPreference(status: boolean) {
+    return this.http.post(this.apiUrl + 'saveEncryptStatus', status, headers);
   }
 
   /**
   * Gets the user's "Prevent Encrypt" toggle option from the database.
   */
   getEncryptPreference() {
-    return this.http.get(this.apiUrl + 'getPreventEncrypt');
+    return this.http.get(this.apiUrl + 'encryptStatus');
   }
 
-  isCyberFloridaComplete(): boolean {
-    if (this.configSvc.installationMode == "CF") {
-      return this.floridaSvc.isAssessmentComplete();
-    }
-    else
-      return true;
+  hasSharedDocuments() {
+    return this.http.get(this.apiUrl + 'hasGlobalDocuments');
   }
 
-  initCyberFlorida(assessmentId: number) {
-    this.floridaSvc.getInitialState().then(() => {
-      this.assessmentStateChanged$.next(125);
-    }
+  //Assessment upgrade conversion
+  convertAssesment(original_id: number) {
+    let queryParams = new HttpParams()
+      .set('originalAssessmentId', original_id)
+      .set('targetModelName', this.convertToModel)
+
+    return this.http.post(
+      this.apiUrl + 'conversion', null, { params: queryParams }
     );
   }
 
-  updateAnswer(answer: Answer) {
-    this.floridaSvc.updateCompleteStatus(answer);
-    if (this.isCyberFloridaComplete()) {
-      this.convSvc.isEntryCfAssessment().subscribe((data) => {
-        if (data)
-          this.assessmentStateChanged$.next(124);
-      });
-    }
+  //Check if assessment has an upgrade available
+  checkUpgrades() {
+    return this.http.get(this.apiUrl + 'upgrades');
   }
 
+  setAssessorSetting(mode: boolean) {
+    this.assessment.assessorMode = mode;
+    return this.http.post(this.apiUrl + 'assessormode', mode, headers)
+  }
 
- 
+  setAssesmentDone(done: boolean) {
+    this.assessment.done = done;
+    return this.http.post(this.apiUrl + 'setAssessmentDone', done, headers)
+  }
+
+  setAssessmentFavorite(isFavorite: boolean) {
+    return this.http.post(this.apiUrl + 'setAssessmentFavorite', isFavorite, headers);
+  }
 }

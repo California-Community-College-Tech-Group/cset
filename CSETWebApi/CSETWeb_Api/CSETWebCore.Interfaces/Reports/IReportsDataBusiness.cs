@@ -1,15 +1,19 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using CSETWebCore.Business.Reports;
 using CSETWebCore.DataLayer.Model;
+using CSETWebCore.Interfaces.Helpers;
+using CSETWebCore.Model.Analysis;
 using CSETWebCore.Model.Diagram;
 using CSETWebCore.Model.Maturity;
 using CSETWebCore.Model.Question;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace CSETWebCore.Interfaces.Reports
 {
@@ -17,17 +21,14 @@ namespace CSETWebCore.Interfaces.Reports
     {
         void SetReportsAssessmentId(int assessmentId);
 
+        void SetToken(ITokenManager token);
+
         List<MatRelevantAnswers> GetMaturityDeficiencies(int? modelId = null);
         List<MatRelevantAnswers> GetCommentsList(int? modelId = null);
         List<MatRelevantAnswers> GetMarkedForReviewList(int? modelId = null);
         List<MatRelevantAnswers> GetAlternatesList();
-        List<MatRelevantAnswers> GetQuestionsList(int? modelId = null);
-        List<MatAnsweredQuestionDomain> GetAnsweredQuestionList();
-        List<MatAnsweredQuestionDomain> GetIseAnsweredQuestionList();
-        BasicReportData.INFORMATION GetIseInformation();
-        List<MatAnsweredQuestionDomain> GetIseAllQuestionList();
+        List<MatRelevantAnswers> GetQuestionsList(int? modelId = null, bool includeUnanswerable = false);
 
-        List<SourceFiles> GetIseSourceFiles();
         string GetCsetVersion();
         string GetAssessmentGuid(int assessmentId);
         List<string> GetDomains();
@@ -39,21 +40,24 @@ namespace CSETWebCore.Interfaces.Reports
 
         List<BasicReportData.RequirementControl> GetControls(string applicationMode);
         List<List<DiagramZones>> GetDiagramZones();
-        List<usp_getFinancialQuestions_Result> GetFinancialQuestions();
         List<StandardQuestions> GetQuestionsForEachStandard();
+        Task<List<StandardQuestions>> GetQuestionsForEachStandardAsync(CancellationToken cancellationToken = default);
         List<ComponentQuestion> GetComponentQuestions();
-        List<usp_GetOverallRankedCategoriesPage_Result> GetTop5Categories();
-        List<RankedQuestions> GetTop5Questions();
+        Task<List<ComponentQuestion>> GetComponentQuestionsAsync(CancellationToken cancellationToken = default);
+        List<RankedCategories> GetTop5Categories();
+        Task<List<RankedQuestions>> GetTop5QuestionsAsync();
         List<QuestionsWithAltJust> GetQuestionsWithAlternateJustification();
         List<QuestionsWithComments> GetQuestionsWithComments();
         List<QuestionsMarkedForReview> GetQuestionsMarkedForReview();
-        List<RankedQuestions> GetRankedQuestions();
-        List<DocumentLibraryTable> GetDocumentLibrary();
+        List<QuestionsMarkedForReview> GetQuestionsReviewed();
+        Task<List<RankedQuestions>> GetRankedQuestionsAsync();
+        List<DocumentLibraryEntry> GetDocumentLibrary();
         BasicReportData.OverallSALTable GetNistSals();
         List<BasicReportData.CNSSSALJustificationsTable> GetNistInfoTypes();
         BasicReportData.OverallSALTable GetSals();
         BasicReportData.INFORMATION GetInformation();
         List<Individual> GetObservationIndividuals();
+        Task<List<Individual>> GetObservationIndividualsAsync(CancellationToken cancellationToken = default);
         GenSALTable GetGenSals();
         MaturityReportData.MaturityModel GetBasicMaturityModel();
         List<MaturityReportData.MaturityModel> GetMaturityModelData();
@@ -61,8 +65,7 @@ namespace CSETWebCore.Interfaces.Reports
 
         IEnumerable<CONFIDENTIAL_TYPE> GetConfidentialTypes();
         List<BasicReportData.RequirementControl> GetControlsDiagram(string applicationMode);
-        List<MatAnsweredQuestionDomain> GetCieQuestionList(int matLevel, bool filterForNa = false);
-        List<MatAnsweredQuestionDomain> GetCieDocumentsForAssessment();
-        List<MatAnsweredQuestionDomain> GetCieMfrQuestionList();
+        Task<List<PhysicalQuestions>> GetQuestionsWithSupplementalsAsync();
+        Task<List<StandardQuestions>> GetStandardQuestionAnswers(int assessId);
     }
 }

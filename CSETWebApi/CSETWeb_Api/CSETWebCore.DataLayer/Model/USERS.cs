@@ -43,7 +43,7 @@ public partial class USERS
 
     public bool IsActive { get; set; }
 
-    public bool PreventEncrypt { get; set; }
+    public bool Encryption { get; set; }
 
     public bool CisaAssessorWorkflow { get; set; }
 
@@ -53,6 +53,8 @@ public partial class USERS
 
     public bool IsFirstLogin { get; set; }
 
+    public bool IsLocalAccount { get; set; }
+
     [InverseProperty("AssessmentCreator")]
     public virtual ICollection<ASSESSMENTS> ASSESSMENTS { get; set; } = new List<ASSESSMENTS>();
 
@@ -60,10 +62,16 @@ public partial class USERS
     public virtual ICollection<ASSESSMENT_CONTACTS> ASSESSMENT_CONTACTS { get; set; } = new List<ASSESSMENT_CONTACTS>();
 
     [InverseProperty("User")]
+    public virtual ICollection<GALLERY_ITEM_USER> GALLERY_ITEM_USER { get; set; } = new List<GALLERY_ITEM_USER>();
+
+    [InverseProperty("User")]
     public virtual ICollection<PASSWORD_HISTORY> PASSWORD_HISTORY { get; set; } = new List<PASSWORD_HISTORY>();
 
     [InverseProperty("User")]
     public virtual ICollection<USER_EMAIL_HISTORY> USER_EMAIL_HISTORY { get; set; } = new List<USER_EMAIL_HISTORY>();
+
+    [InverseProperty("User")]
+    public virtual ICollection<USER_ROLES> USER_ROLES { get; set; } = new List<USER_ROLES>();
 
     [InverseProperty("User")]
     public virtual USER_SECURITY_QUESTIONS USER_SECURITY_QUESTIONS { get; set; }

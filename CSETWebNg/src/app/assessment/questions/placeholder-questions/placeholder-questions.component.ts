@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,9 +27,10 @@ import { ConfigService } from '../../../services/config.service';
 import { NavigationService } from '../../../services/navigation/navigation.service';
 
 @Component({
-  selector: 'app-placeholder-questions',
-  templateUrl: './placeholder-questions.component.html',
-  styleUrls: ['./placeholder-questions.component.scss']
+    selector: 'app-placeholder-questions',
+    templateUrl: './placeholder-questions.component.html',
+    styleUrls: ['./placeholder-questions.component.scss'],
+    standalone: false
 })
 export class PlaceholderQuestionsComponent implements OnInit {
 
@@ -37,7 +38,7 @@ export class PlaceholderQuestionsComponent implements OnInit {
     private navSvc: NavigationService,
     private assessSvc: AssessmentService,
     public configSvc: ConfigService
-  ) { this.assessSvc.currentTab = 'questions'; }
+  ) { this.assessSvc.setCurrentTab('questions'); }
 
   ngOnInit(): void { }
 
@@ -45,10 +46,6 @@ export class PlaceholderQuestionsComponent implements OnInit {
    * Navigate the user to the Assessment Config page
    */
   navToAssessConfig() {
-    if (this.assessSvc.assessment.workflow == 'TSA') {
-      this.navSvc.navDirect('info-tsa');
-    } else {
-      this.navSvc.navDirect('info1');
-    }
+    this.navSvc.navDirect('info1');
   }
 }

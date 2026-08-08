@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -21,20 +21,20 @@
   SOFTWARE.
 -------------------------->
 <div class="bgc-gray50 d-flex flex-11a w-100">
-    <div class="p-4 pb-0 pr-0 d-flex flex-column flex-11a w-100">
+    <div class="p-4 pb-0 pe-0 d-flex flex-column flex-11a w-100">
         <h3 class="mb-4">Import New Module (Question/Requirements Set)</h3>
-        <div class="pr-4 oy-auto d-flex flex-11a w-100 h-0">
-            <div class="p-0 mr-4 col-md-4 d-flex flex-column flex-11a w-100" style="overflow:auto;">
+        <div class="pe-4 oy-auto d-flex flex-11a w-100 h-0">
+            <div class="p-0 me-4 col-md-4 d-flex flex-column flex-11a w-100" style="overflow:auto;">
                 <h4>Export</h4>
                 <ul class="list-group">
                     <ng-container *ngFor="let set of sets">
-                        <li class="list-group-item bgc-white">
+                        <li class="list-group-item">
                             <div style="display: flex; flex-flow:column">
                                 <h6>{{set.name}}</h6>
                                 <div class="d-flex mt-2">
                                     <span class="flex-11a mb-1">
                                         <button (click)="clickXMLLink(set.setName)"
-                                            class="btn btn-secondary mr-1">XML</button>
+                                            class="btn btn-secondary me-1">XML</button>
                                         <button (click)="clickJSONLink(set.setName)"
                                             class="btn btn-secondary">JSON</button>
                                     </span>
@@ -50,17 +50,6 @@
                 </ul>
             </div>
             <div class="p-0 col-md-8 d-flex flex-column flex-11a w-100">
-                <div>
-                    <div class="alert alert-success" role="alert" *ngIf="state=='Succeeded'">The module was imported
-                        successfully!</div>
-                    <div class="alert alert-info" role="alert" *ngIf="state=='Processing'">Module has been submitted
-                        for processing. This may take several minutes</div>
-                    <div class="alert alert-danger" role="alert" *ngIf="state=='Failed'">The module failed to import
-                        because an error occurred in processing.</div>
-                    <div class="alert alert-warning" role="alert" *ngIf="importNgForm.invalid">You must correct all
-                        errors before submitting the module for processing.</div>
-
-                </div>
                 <form #importNgForm='ngForm' class="d-flex flex-column flex-11a" (submit)="submitForm()">
                     <style>
                         .my-drop-zone {
@@ -94,6 +83,62 @@
                             background: white;
                             padding: 10px;
                         }
+
+                        ngs-code-editor .monaco-editor .decorationsOverviewRuler {
+                            pointer-events: none !important;
+                        }
+
+                        ngs-code-editor .monaco-editor .lines-content {
+                            pointer-events: auto !important;
+                        }
+
+                        ngs-code-editor .monaco-editor .view-lines {
+                            pointer-events: auto !important;
+                        }
+
+                        ngs-code-editor .monaco-editor .monaco-mouse-cursor-text {
+                            pointer-events: auto !important;
+                        }
+
+                        /* Fix text highlighting elements blocking clicks */
+                        ngs-code-editor .monaco-editor .mtk1,
+                        ngs-code-editor .monaco-editor .bracket-highlighting-0,
+                        ngs-code-editor .monaco-editor .bracket-highlighting-1,
+                        ngs-code-editor .monaco-editor .bracket-highlighting-2,
+                        ngs-code-editor .monaco-editor .bracket-highlighting-3 {
+                            pointer-events: none !important;
+                        }
+
+                        /* Ensure the input area can receive clicks */
+                        ngs-code-editor .monaco-editor .inputarea {
+                            pointer-events: auto !important;
+                        }
+
+                        /* Improved alert positioning for better UX */
+                        .import-alerts-container {
+                            min-height: 0;
+                            transition: all 0.3s ease-in-out;
+                        }
+
+                        .import-alerts-container .alert {
+                            margin-bottom: 0.5rem;
+                            animation: slideDown 0.3s ease-in-out;
+                        }
+
+                        .import-alerts-container .alert:last-child {
+                            margin-bottom: 0;
+                        }
+
+                        @keyframes slideDown {
+                            from {
+                                opacity: 0;
+                                transform: translateY(-10px);
+                            }
+                            to {
+                                opacity: 1;
+                                transform: translateY(0);
+                            }
+                        }
                     </style>
 
 
@@ -106,7 +151,7 @@
                             <h4>Drop code file here</h4>
                         </div>
                         <h4 class="d-flex" style="align-items:center">Module Code
-                            <div class="btn-group ml-3 mr-3 flex-11a" role="group" aria-label="...">
+                            <div class="btn-group ms-3 me-3 flex-11a" role="group" aria-label="...">
                                 <button (click)="switchToJson()" type="button" class="btn btn-secondary"
                                     [ngClass]="{'active': this.lang=='json'}">JSON</button>
                                 <button (click)="switchToXml()" type="button" class="btn btn-secondary"
@@ -119,7 +164,7 @@
                                 | <a style="font-size:12px;font-weight:normal;" role="button"
                                     (click)="getJsonSchema()">JSON</a>
                             </span>
-                            <button class="btn btn-secondary flex-01a ml-3" type="button" (click)="this.fullScreen()">
+                            <button class="btn btn-secondary flex-01a ms-3" type="button" (click)="this.fullScreen()">
                                 <span
                                     [ngClass]="{'cset-icons-resize-small':getFullScreen(), 'cset-icons-resize-full':!getFullScreen()}"></span>
                             </button>
@@ -151,7 +196,7 @@
                         *ngIf="state!='Processing'&&monaco&&monaco.editor&&monaco.editor.getModelMarkers({}).length">
                         <div class="panel-heading">
                             <h4 class="panel-title px-2 py-1" style="color:white">
-                                Validation messages
+                                Error messages
                             </h4>
                         </div>
                         <ul class="panel-body m-0" style="max-height:150px;overflow:auto;">
@@ -164,88 +209,38 @@
                             </li>
                         </ul>
                     </div>
-                    <h4>Supporting Documents</h4>
-                    <div class="mb-2">Any additional documents that are referenced by your module need to be added
-                        below by dropping the file onto the drop area.</div>
-                    <div *ngIf="isDocError" class="text-danger">An error occurred while processing documents. Please
-                        review the files below and try again</div>
-                    <div ng2FileDrop class="pb-2" style=" position:relative;min-height:100px;"
-                        (fileOver)="fileOverBase($event)">
-                        <div *ngIf="!uploader?.queue?.length||hasBaseDropZoneOver"
-                            [ngClass]="{'nv-file-over': hasBaseDropZoneOver }" class="well my-drop-zone">
-                            Drop reference files here
-                        </div>
-                        <div *ngIf="uploader?.queue?.length">
-                            <table class="table">
-                                <thead>
-                                    <tr>
-                                        <th width="50%">Name</th>
-                                        <th>Title</th>
-                                        <th>Short Name</th>
-                                        <th></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <ng-container *ngFor="let item of uploader.queue; index as i">
-                                        <tr [ngClass]="{'danger': item.isError, 'success': item.isSuccess }">
-                                            <td style="vertical-align:middle">
-                                                <span class="cset-icons-check-circle text-success pr-1"
-                                                    title="The file was uploaded successfully"
-                                                    *ngIf="item.isSuccess"></span>
-                                                <span class="cset-icons-exclamation-triangle text-danger pr-1"
-                                                    title="There was an error uploading the file.  Please try again."
-                                                    *ngIf="item.isError"></span>
-                                                <strong>{{ item?.file?.name }}</strong>
-                                                <div class="progress" style="margin-bottom: 0;"
-                                                    *ngIf="item.isUploading">
-                                                    <div class="progress-bar" role="progressbar"
-                                                        [ngStyle]="{ 'width': item.progress + '%' }"></div>
-                                                </div>
-                                            </td>
-                                            <td [ngClass]="{'has-error': name.invalid && (name.dirty || name.touched)}">
-                                                <input type="text" class="form-control" name="name{{i}}"
-                                                    [readOnly]="(item.isReady || item.isUploading || item.isSuccess)"
-                                                    #name="ngModel" style="vertical-align:middle"
-                                                    [(ngModel)]="this.items[item.file.name].name" required /></td>
-                                            <td
-                                                [ngClass]="{'has-error': shortName.invalid && (shortName.dirty || shortName.touched)}">
-                                                <input type="text" class="form-control" name="shortName{{i}}"
-                                                    [readOnly]="(item.isReady || item.isUploading || item.isSuccess)"
-                                                    style="vertical-align:middle" #shortName="ngModel"
-                                                    [(ngModel)]="this.items[item.file.name].shortName" required /></td>
 
-                                            <td nowrap style="vertical-align:middle">
-                                                <button type="button" class="btn btn-danger btn-sm"
-                                                    (click)="item.remove()" *ngIf="!item.isUploading">
-                                                    <span class="cset-icons-close-x"></span>
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    </ng-container>
-                                </tbody>
-                            </table>
-                        </div>
+                    <!-- Error/Success Messages positioned above action buttons -->
+                    <div class="mb-3 import-alerts-container">
+                        <div class="alert alert-success" role="alert" *ngIf="state=='Succeeded'">The module was imported
+                            successfully!</div>
+                        <div class="alert alert-info" role="alert" *ngIf="state=='Processing'">Module has been submitted
+                            for processing. This may take several minutes</div>
+                        <div class="alert alert-danger" role="alert" *ngIf="state=='Failed'">The module failed to import
+                            because an error occurred in processing.</div>
+                        <div class="alert alert-warning" role="alert" *ngIf="importNgForm.invalid">You need to resolve all
+                            errors before the module can be imported.</div>
                     </div>
+
                     <div style="margin: .5em 0">
                         <button [attr.disabled]="state=='Processing'||!importNgForm.valid?true:null" type="submit"
-                            class="btn btn-success btn-s mr-2" *ngIf="state!='Succeeded'"
-                            [ngClass]="{'p-0': state=='Processing', 'pr-2':state=='Processing'}"
+                            class="btn btn-success btn-s me-2" *ngIf="state!='Succeeded'"
+                            [ngClass]="{'p-0': state=='Processing', 'pe-2':state=='Processing'}"
                             style="display:inline-flex;align-items:center">
                             <span class="spinner-container" style="display:inline-block" *ngIf="state=='Processing'">
                                 <div class="spinner" style="max-width: 20px; max-height: 20px;"></div>
                             </span>
-                            <span class="cset-icons-import mr-1" *ngIf="state!='Processing'"></span>
+                            <span class="cset-icons-import me-1" *ngIf="state!='Processing'"></span>
                             <span *ngIf="state=='Failed'">Retry Import</span>
                             <span *ngIf="state=='Processing'">Processing</span>
                             <span *ngIf="state=='Ready'">Import</span>
                         </button>
                         <div class="d-flex align-items-center" *ngIf="state!='Processing' && state!='Ready'">
-                          <button class="btn btn-primary"
-                              (click)="clearForm()">Import another module
-                          </button>
-                          <div style="margin-bottom: 0" class="alert alert-warning ml-3">
-                            Warning: This will clear the code editor
-                          </div>
+                            <button class="btn btn-primary" (click)="clearForm()">Import another module
+                            </button>
+                            <div style="margin-bottom: 0" class="alert alert-warning ms-3">
+                                Warning: This will clear the code editor
+                            </div>
                         </div>
                     </div>
                 </form>

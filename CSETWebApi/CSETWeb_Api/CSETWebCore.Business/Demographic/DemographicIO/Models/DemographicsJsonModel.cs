@@ -1,50 +1,14 @@
-﻿using System;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
+using System;
 using System.ComponentModel.DataAnnotations;
 
 namespace CSETWebCore.Business.Demographic.DemographicIO.Models
 {
-
-    public class jDEMOGRAPHICS
-    {
-        [Required]
-        public Int32 Assessment_Id { get; set; }
-
-        public Int32? SectorId { get; set; }
-
-        public Int32? IndustryId { get; set; }
-
-        [MaxLength(50)]
-        public String Size { get; set; }
-
-        [MaxLength(50)]
-        public String AssetValue { get; set; }
-
-        public Boolean NeedsPrivacy { get; set; }
-
-        public Boolean NeedsSupplyChain { get; set; }
-
-        public Boolean NeedsICS { get; set; }
-
-        [MaxLength(150)]
-        public String OrganizationName { get; set; }
-
-        [MaxLength(150)]
-        public String Agency { get; set; }
-
-        public Int32? OrganizationType { get; set; }
-
-        public Int32? Facilitator { get; set; }
-
-        public Int32? PointOfContact { get; set; }
-
-        public Boolean? IsScoped { get; set; }
-
-        [MaxLength(100)]
-        public String CriticalService { get; set; }
-
-    }
-
-
     public class jDETAILS_DEMOGRAPHICS
     {
         [Required]
@@ -64,7 +28,21 @@ namespace CSETWebCore.Business.Demographic.DemographicIO.Models
         public Boolean? BoolValue { get; set; }
 
         public DateTime? DateTimeValue { get; set; }
+    }
 
+    public class jASSESSMENT_SECTOR_SUBSECTOR
+    {
+        [Required]
+        public Int32 AssessmentSectorSubsectorId { get; set; }
+
+        [Required]
+        public Int32 Assessment_Id { get; set; }
+
+        [Required]
+        public Int32 SectorId { get; set; }
+        public Int32 IndustryId { get; set; }
+        [Required]
+        public Int32 Sequence { get; set; }
     }
 
     public class jCIS_CSI_SERVICE_DEMOGRAPHICS
@@ -188,8 +166,6 @@ namespace CSETWebCore.Business.Demographic.DemographicIO.Models
 
         public Int32 eMass_Document_Id { get; set; }
 
-        public Boolean IsAcetOnly { get; set; }
-
         [MaxLength(30)]
         public String Workflow { get; set; }
 
@@ -207,20 +183,6 @@ namespace CSETWebCore.Business.Demographic.DemographicIO.Models
 
         public DateTime? Submitted_Date { get; set; }
 
-    }
-
-    //Do not export demographics full information. Instead export chunks
-
-    public class jORG_DETAILS
-    {
-        [MaxLength(100)]
-        public String Facility_Name { get; set; }
-
-        [MaxLength(100)]
-        public String City_Or_Site_Name { get; set; }
-
-        [MaxLength(100)]
-        public String State_Province_Or_Region { get; set; }
     }
 }
 

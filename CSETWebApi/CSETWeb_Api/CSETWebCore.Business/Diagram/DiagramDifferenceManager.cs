@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -12,7 +12,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Xml;
 using CSETWebCore.Business.Diagram.layers;
-using CSETWebCore.Constants;
 
 namespace CSETWebCore.Business.Diagram
 {

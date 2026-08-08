@@ -1,22 +1,26 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using Microsoft.AspNetCore.Mvc;
-using System.Collections.Generic;
-using System.Linq;
+using CSETWebCore.Business.Analytics;
 using CSETWebCore.Business.Authorization;
+using CSETWebCore.Business.Question;
+using CSETWebCore.DataLayer.Model;
+using CSETWebCore.Interfaces.Analytics;
 using CSETWebCore.Interfaces.Assessment;
 using CSETWebCore.Interfaces.Demographic;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Question;
-using CSETWebCore.Model.Analytics;
-using CSETWebCore.Model.Assessment;
-using CSETWebCore.Model.Question;
-using CSETWebCore.Business.Question;
-using CSETWebCore.Interfaces.Analytics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+
 
 namespace CSETWebCore.Api.Controllers
 {
@@ -31,10 +35,16 @@ namespace CSETWebCore.Api.Controllers
         private readonly IQuestionRequirementManager _questionRequirement;
         private readonly IQuestionBusiness _question;
         private readonly IAnalyticsBusiness _analytics;
+        private readonly IConfiguration _configuration;
+        private readonly CSETContext _context;
+
 
         public AnalyticsController(IRequirementBusiness requirement, IAssessmentBusiness assessment,
             ITokenManager token, IDemographicBusiness demographic,
-            IQuestionRequirementManager questionRequirement, IQuestionBusiness question, IAnalyticsBusiness analytics)
+            IQuestionRequirementManager questionRequirement,
+            IQuestionBusiness question, IAnalyticsBusiness analytics,
+            CSETContext context,
+            IConfiguration configuration)
         {
             _requirement = requirement;
             _assessment = assessment;
@@ -43,30 +53,10 @@ namespace CSETWebCore.Api.Controllers
             _questionRequirement = questionRequirement;
             _question = question;
             _analytics = analytics;
+            _configuration = configuration;
+            _context = context;
         }
 
-        /// <summary>
-        /// Get analytic information
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/analytics/getAnalytics")]
-        public IActionResult GetAnalytics()
-        {
-            var demographics = GetDemographics();
-            var assessment = GetAnalyticsAssessment();
-            assessment.Assets = demographics.AssetValue;
-            assessment.Size = demographics.Size;
-            assessment.IndustryId = demographics.IndustryId;
-            assessment.SectorId = demographics.SectorId;
-
-            return Ok(new Analytics
-            {
-                Assessment = assessment,
-                Demographics = demographics,
-                QuestionAnswers = GetQuestionsAnswers()
-            });
-        }
 
         [HttpGet]
         [Route("api/analytics/getAggregation")]
@@ -78,44 +68,131 @@ namespace CSETWebCore.Api.Controllers
             return Ok(agg);
         }
 
-        private AnalyticsAssessment GetAnalyticsAssessment()
-        {
-            int assessmentId = _token.AssessmentForUser();
-            var assessment = _assessment.GetAnalyticsAssessmentDetail(assessmentId);
-            return assessment;
-        }
 
         /// <summary>
-        /// Returns an instance of Demographics for Anonymous export 
-        /// </summary>        
-        /// <returns></returns>
-        private AnalyticsDemographic GetDemographics()
-        {
-            int assessmentId = _token.AssessmentForUser();
-            return _demographic.GetAnonymousDemographics(assessmentId);
-        }
-
-        /// <summary>
-        /// Returns questions/answers for current selected assessment
+        /// Gets a list of sectors and sample sizes of those sectors
         /// </summary>
-        /// <returns></returns>
-        private List<AnalyticsQuestionAnswer> GetQuestionsAnswers()
+        [HttpGet]
+        [Route("api/analytics/samplesizes")]
+        public IActionResult GetSampleSizes()
         {
             int assessmentId = _token.AssessmentForUser();
-            string applicationMode = _questionRequirement.GetApplicationMode(assessmentId);
 
-            if (applicationMode.ToLower().StartsWith("questions"))
-            {
-                _question.SetQuestionAssessmentId(assessmentId);
-                QuestionResponse resp = _question.GetQuestionListWithSet("*");
-                return _question.GetAnalyticQuestionAnswers(resp).OrderBy(x => x.QuestionId).ToList();
-            }
-            else
-            {
-                _requirement.SetRequirementAssessmentId(assessmentId);
-                QuestionResponse resp = _requirement.GetRequirementsList();
-                return _question.GetAnalyticQuestionAnswers(resp).OrderBy(x => x.QuestionId).ToList();
-            }
+            var biz = new AnalyticsBusiness(_context);
+            var resp = biz.GetSectorsAndSampleSizes(assessmentId, _token.GetCurrentLanguage());
+
+            return Ok(resp);
         }
+
+
+        [HttpGet]
+        [Route("api/analytics/maturity/bars")]
+        public IActionResult GetAnalyticsNew(int modelId, int? sectorId, int? industryId)
+        {
+            int assessmentId = _token.AssessmentForUser();
+            string connectionString = _configuration.GetConnectionString("CSET_DB") ?? "";
+
+            var dtPool = new DataTable();
+            var dtTargetAssessment = new DataTable();
+            var SampleSize = new DataTable();
+
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            {
+                connection.Open();
+
+                using (SqlCommand command = new SqlCommand("analytics_setup_maturity_groupings", connection))
+                {
+                    command.CommandType = CommandType.StoredProcedure;
+
+                    command.ExecuteNonQuery();
+                }
+
+
+                using (SqlCommand command = new SqlCommand("FillAll", connection))
+                {
+                    command.CommandType = CommandType.StoredProcedure;
+                    // Add input parameter
+                    command.Parameters.Add(new SqlParameter("@assessment_id", assessmentId));
+                    command.ExecuteNonQuery();
+                }
+
+
+                using (SqlCommand command = new SqlCommand("analytics_Compute_MaturityAll", connection))
+                {
+                    command.CommandType = CommandType.StoredProcedure;
+
+                    // Add input parameter
+                    command.Parameters.Add(new SqlParameter("@maturity_model_id", modelId));
+                    command.Parameters.Add(new SqlParameter("@sector_id", sectorId));
+                    //command.Parameters.Add(new SqlParameter("@industry_id", industryId));
+
+                    using (SqlDataReader reader = command.ExecuteReader())
+                    {
+                        dtPool.Load(reader);
+                    }
+                }
+
+
+                using (SqlCommand command = new SqlCommand("analytics_compute_single_averages_maturity", connection))
+                {
+                    command.CommandType = CommandType.StoredProcedure;
+
+                    // Add input parameter
+                    command.Parameters.Add(new SqlParameter("@assessment_id", assessmentId));
+                    command.Parameters.Add(new SqlParameter("@maturity_model_id", modelId));
+
+                    using (SqlDataReader reader = command.ExecuteReader())
+                    {
+                        dtTargetAssessment.Load(reader);
+                    }
+                }
+            }
+
+
+            var response = new NewResponse();
+
+            foreach (DataRow row in dtPool.Rows)
+            {
+                var cat = new Category();
+
+                response.Categories.Add(cat);
+
+                cat.Label = row["Question_Group_Heading"].ToString() ?? "[unknown]";
+
+                cat.Min = (double)row["minimum"];
+                cat.Max = (double)row["maximum"];
+                cat.Avg = (double)row["average"];
+                cat.Median = (double)row["median"];
+            }
+
+
+            foreach (DataRow row in dtTargetAssessment.Rows)
+            {
+                var r = response.Categories.FirstOrDefault(x => x.Label == row["title"].ToString());
+                if (r != null)
+                {
+                    r.MyScore = (double)row["Percentage"];
+                }
+            }
+
+            return Ok(response);
+        }
+    }
+
+
+    public class NewResponse
+    {
+        public List<Category> Categories { get; set; } = [];
+    }
+
+
+    public class Category
+    {
+        public string Label { get; set; }
+        public double Min { get; set; }
+        public double Max { get; set; }
+        public double Median { get; set; }
+        public double Avg { get; set; }
+        public double MyScore { get; set; }
     }
 }

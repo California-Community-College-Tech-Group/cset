@@ -51,11 +51,9 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<ASSESSMENT_DIAGRAM_COMPONENTS> ASSESSMENT_DIAGRAM_COMPONENTS { get; set; }
 
-    public virtual DbSet<ASSESSMENT_IRP> ASSESSMENT_IRP { get; set; }
-
-    public virtual DbSet<ASSESSMENT_IRP_HEADER> ASSESSMENT_IRP_HEADER { get; set; }
-
     public virtual DbSet<ASSESSMENT_ROLES> ASSESSMENT_ROLES { get; set; }
+
+    public virtual DbSet<ASSESSMENT_SECTOR_SUBSECTOR> ASSESSMENT_SECTOR_SUBSECTOR { get; set; }
 
     public virtual DbSet<ASSESSMENT_SELECTED_LEVELS> ASSESSMENT_SELECTED_LEVELS { get; set; }
 
@@ -149,14 +147,6 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<CUSTOM_STANDARD_BASE_STANDARD> CUSTOM_STANDARD_BASE_STANDARD { get; set; }
 
-    public virtual DbSet<DEMOGRAPHICS> DEMOGRAPHICS { get; set; }
-
-    public virtual DbSet<DEMOGRAPHICS_ASSET_VALUES> DEMOGRAPHICS_ASSET_VALUES { get; set; }
-
-    public virtual DbSet<DEMOGRAPHICS_ORGANIZATION_TYPE> DEMOGRAPHICS_ORGANIZATION_TYPE { get; set; }
-
-    public virtual DbSet<DEMOGRAPHICS_SIZE> DEMOGRAPHICS_SIZE { get; set; }
-
     public virtual DbSet<DEMOGRAPHIC_ANSWERS> DEMOGRAPHIC_ANSWERS { get; set; }
 
     public virtual DbSet<DETAILS_DEMOGRAPHICS> DETAILS_DEMOGRAPHICS { get; set; }
@@ -177,8 +167,6 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<DOCUMENT_FILE> DOCUMENT_FILE { get; set; }
 
-    public virtual DbSet<EXTRA_ACET_MAPPING> EXTRA_ACET_MAPPING { get; set; }
-
     public virtual DbSet<EXT_SECTOR> EXT_SECTOR { get; set; }
 
     public virtual DbSet<EXT_SUB_SECTOR> EXT_SUB_SECTOR { get; set; }
@@ -190,40 +178,6 @@ public partial class CsetwebContext : DbContext
     public virtual DbSet<FILE_REF_KEYS> FILE_REF_KEYS { get; set; }
 
     public virtual DbSet<FILE_TYPE> FILE_TYPE { get; set; }
-
-    public virtual DbSet<FINANCIAL_ASSESSMENT_FACTORS> FINANCIAL_ASSESSMENT_FACTORS { get; set; }
-
-    public virtual DbSet<FINANCIAL_ASSESSMENT_VALUES> FINANCIAL_ASSESSMENT_VALUES { get; set; }
-
-    public virtual DbSet<FINANCIAL_ATTRIBUTES> FINANCIAL_ATTRIBUTES { get; set; }
-
-    public virtual DbSet<FINANCIAL_COMPONENTS> FINANCIAL_COMPONENTS { get; set; }
-
-    public virtual DbSet<FINANCIAL_DETAILS> FINANCIAL_DETAILS { get; set; }
-
-    public virtual DbSet<FINANCIAL_DOMAINS> FINANCIAL_DOMAINS { get; set; }
-
-    public virtual DbSet<FINANCIAL_DOMAIN_FILTERS> FINANCIAL_DOMAIN_FILTERS { get; set; }
-
-    public virtual DbSet<FINANCIAL_DOMAIN_FILTERS_V2> FINANCIAL_DOMAIN_FILTERS_V2 { get; set; }
-
-    public virtual DbSet<FINANCIAL_FFIEC_MAPPINGS> FINANCIAL_FFIEC_MAPPINGS { get; set; }
-
-    public virtual DbSet<FINANCIAL_GROUPS> FINANCIAL_GROUPS { get; set; }
-
-    public virtual DbSet<FINANCIAL_HOURS> FINANCIAL_HOURS { get; set; }
-
-    public virtual DbSet<FINANCIAL_HOURS_COMPONENT> FINANCIAL_HOURS_COMPONENT { get; set; }
-
-    public virtual DbSet<FINANCIAL_MATURITY> FINANCIAL_MATURITY { get; set; }
-
-    public virtual DbSet<FINANCIAL_QUESTIONS> FINANCIAL_QUESTIONS { get; set; }
-
-    public virtual DbSet<FINANCIAL_REQUIREMENTS> FINANCIAL_REQUIREMENTS { get; set; }
-
-    public virtual DbSet<FINANCIAL_REVIEWTYPE> FINANCIAL_REVIEWTYPE { get; set; }
-
-    public virtual DbSet<FINANCIAL_TIERS> FINANCIAL_TIERS { get; set; }
 
     public virtual DbSet<FINDING> FINDING { get; set; }
 
@@ -242,6 +196,8 @@ public partial class CsetwebContext : DbContext
     public virtual DbSet<GALLERY_GROUP_DETAILS> GALLERY_GROUP_DETAILS { get; set; }
 
     public virtual DbSet<GALLERY_ITEM> GALLERY_ITEM { get; set; }
+
+    public virtual DbSet<GALLERY_ITEM_USER> GALLERY_ITEM_USER { get; set; }
 
     public virtual DbSet<GALLERY_LAYOUT> GALLERY_LAYOUT { get; set; }
 
@@ -263,11 +219,7 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<GLOSSARY> GLOSSARY { get; set; }
 
-    public virtual DbSet<HYDRO_DATA> HYDRO_DATA { get; set; }
-
-    public virtual DbSet<HYDRO_DATA_ACTIONS> HYDRO_DATA_ACTIONS { get; set; }
-
-    public virtual DbSet<HYDRO_PROGRESS> HYDRO_PROGRESS { get; set; }
+    public virtual DbSet<GROUPING_SELECTION> GROUPING_SELECTION { get; set; }
 
     public virtual DbSet<IMPORTANCE> IMPORTANCE { get; set; }
 
@@ -275,21 +227,7 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<INSTALLATION> INSTALLATION { get; set; }
 
-    public virtual DbSet<INTERNATIONALIZATION_VALUES> INTERNATIONALIZATION_VALUES { get; set; }
-
-    public virtual DbSet<IRP> IRP { get; set; }
-
-    public virtual DbSet<IRP_HEADER> IRP_HEADER { get; set; }
-
-    public virtual DbSet<ISE_ACTIONS> ISE_ACTIONS { get; set; }
-
-    public virtual DbSet<ISE_ACTIONS_FINDINGS> ISE_ACTIONS_FINDINGS { get; set; }
-
     public virtual DbSet<JWT> JWT { get; set; }
-
-    public virtual DbSet<LEVEL_BACKUP_ACET> LEVEL_BACKUP_ACET { get; set; }
-
-    public virtual DbSet<LEVEL_BACKUP_ACET_QUESTIONS> LEVEL_BACKUP_ACET_QUESTIONS { get; set; }
 
     public virtual DbSet<LEVEL_NAMES> LEVEL_NAMES { get; set; }
 
@@ -306,6 +244,8 @@ public partial class CsetwebContext : DbContext
     public virtual DbSet<MATURITY_DOMAIN_REMARKS> MATURITY_DOMAIN_REMARKS { get; set; }
 
     public virtual DbSet<MATURITY_EXTRA> MATURITY_EXTRA { get; set; }
+
+    public virtual DbSet<MATURITY_GLOBAL_SEQUENCES> MATURITY_GLOBAL_SEQUENCES { get; set; }
 
     public virtual DbSet<MATURITY_GROUPINGS> MATURITY_GROUPINGS { get; set; }
 
@@ -333,6 +273,10 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<MATURITY_SUB_MODEL_QUESTIONS> MATURITY_SUB_MODEL_QUESTIONS { get; set; }
 
+    public virtual DbSet<METRIC_COMPLETED_ENTRY> METRIC_COMPLETED_ENTRY { get; set; }
+
+    public virtual DbSet<METRIC_ENTRY_QUESTIONS> METRIC_ENTRY_QUESTIONS { get; set; }
+
     public virtual DbSet<METRO_ANSWERS> METRO_ANSWERS { get; set; }
 
     public virtual DbSet<METRO_AREA> METRO_AREA { get; set; }
@@ -343,9 +287,25 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<NCSF_CATEGORY> NCSF_CATEGORY { get; set; }
 
+    public virtual DbSet<NCSF_CONVERSION_MAPPINGS> NCSF_CONVERSION_MAPPINGS { get; set; }
+
+    public virtual DbSet<NCSF_CONVERSION_MAPPINGS_ENTRY> NCSF_CONVERSION_MAPPINGS_ENTRY { get; set; }
+
+    public virtual DbSet<NCSF_CONVERSION_MAPPINGS_FULL> NCSF_CONVERSION_MAPPINGS_FULL { get; set; }
+
+    public virtual DbSet<NCSF_CONVERSION_MAPPINGS_MID> NCSF_CONVERSION_MAPPINGS_MID { get; set; }
+
+    public virtual DbSet<NCSF_ENTRY_TO_MID> NCSF_ENTRY_TO_MID { get; set; }
+
+    public virtual DbSet<NCSF_FULL_TO_MID> NCSF_FULL_TO_MID { get; set; }
+
     public virtual DbSet<NCSF_FUNCTIONS> NCSF_FUNCTIONS { get; set; }
 
+    public virtual DbSet<NCSF_INDEX_ANSWERS> NCSF_INDEX_ANSWERS { get; set; }
+
     public virtual DbSet<NCSF_MIGRATION> NCSF_MIGRATION { get; set; }
+
+    public virtual DbSet<NCSF_MIGRATION2> NCSF_MIGRATION2 { get; set; }
 
     public virtual DbSet<NERC_RISK_RANKING> NERC_RISK_RANKING { get; set; }
 
@@ -366,8 +326,6 @@ public partial class CsetwebContext : DbContext
     public virtual DbSet<NIST_SAL_QUESTIONS> NIST_SAL_QUESTIONS { get; set; }
 
     public virtual DbSet<NIST_SAL_QUESTION_ANSWERS> NIST_SAL_QUESTION_ANSWERS { get; set; }
-
-    public virtual DbSet<Nlogs> Nlogs { get; set; }
 
     public virtual DbSet<PARAMETERS> PARAMETERS { get; set; }
 
@@ -429,6 +387,8 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<REQUIREMENT_SETS> REQUIREMENT_SETS { get; set; }
 
+    public virtual DbSet<ROLES> ROLES { get; set; }
+
     public virtual DbSet<RapidAssessmentControls> RapidAssessmentControls { get; set; }
 
     public virtual DbSet<SAL_DETERMINATION_TYPES> SAL_DETERMINATION_TYPES { get; set; }
@@ -489,6 +449,8 @@ public partial class CsetwebContext : DbContext
 
     public virtual DbSet<USER_EMAIL_HISTORY> USER_EMAIL_HISTORY { get; set; }
 
+    public virtual DbSet<USER_ROLES> USER_ROLES { get; set; }
+
     public virtual DbSet<USER_SECURITY_QUESTIONS> USER_SECURITY_QUESTIONS { get; set; }
 
     public virtual DbSet<VIEW_QUESTIONS_STATUS> VIEW_QUESTIONS_STATUS { get; set; }
@@ -496,6 +458,8 @@ public partial class CsetwebContext : DbContext
     public virtual DbSet<VISIO_MAPPING> VISIO_MAPPING { get; set; }
 
     public virtual DbSet<WEIGHT> WEIGHT { get; set; }
+
+    public virtual DbSet<vAllQuestionsOnly> vAllQuestionsOnly { get; set; }
 
     public virtual DbSet<vAllSimpleQuestions> vAllSimpleQuestions { get; set; }
 
@@ -509,8 +473,13 @@ public partial class CsetwebContext : DbContext
     {
         modelBuilder.Entity<ACCESS_KEY>(entity =>
         {
-            entity.Property(e => e.Lang).HasDefaultValue("en");
-            entity.Property(e => e.PreventEncrypt).HasDefaultValue(true);
+            entity.Property(e => e.CisaAssessorWorkflow).HasAnnotation("Relational:DefaultConstraintName", "DF_ACCESS_KEY_CisaAssessorWorkflow");
+            entity.Property(e => e.Encryption)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ACCESS_KEY_PreventEncrypt");
+            entity.Property(e => e.Lang)
+                .HasDefaultValue("en")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ACCESS_KEY_Lang");
         });
 
         modelBuilder.Entity<ACCESS_KEY_ASSESSMENT>(entity =>
@@ -568,9 +537,12 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Alternate_Justification).HasComment("The Alternate Justification is used to");
             entity.Property(e => e.Answer_Text)
                 .HasDefaultValue("U")
-                .HasComment("The Answer Text is used to");
+                .HasComment("The Answer Text is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ANSWER_Answer_Text");
             entity.Property(e => e.Comment).HasComment("The Comment is used to");
-            entity.Property(e => e.Component_Guid).HasComment("The Component Guid is used to");
+            entity.Property(e => e.Component_Guid)
+                .HasComment("The Component Guid is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ANSWER_Component_Guid");
             entity.Property(e => e.Is_Component).HasComputedColumnSql("(CONVERT([bit],case [Question_Type] when 'Component' then (1) else (0) end))", false);
             entity.Property(e => e.Is_Framework).HasComputedColumnSql("(CONVERT([bit],case [Question_Type] when 'Framework' then (1) else (0) end))", false);
             entity.Property(e => e.Is_Maturity).HasComputedColumnSql("(CONVERT([bit],case [Question_Type] when 'Maturity' then (1) else (0) end))", false);
@@ -578,6 +550,7 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Mark_For_Review).HasComment("The Mark For Review is used to");
             entity.Property(e => e.Question_Number).HasComment("The Question Number is used to");
             entity.Property(e => e.Question_Or_Requirement_Id).HasComment("The Question Or Requirement Id is used to");
+            entity.Property(e => e.Reviewed).HasAnnotation("Relational:DefaultConstraintName", "DF_ANSWER_Reviewed");
 
             entity.HasOne(d => d.Answer_TextNavigation).WithMany(p => p.ANSWER)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -611,7 +584,9 @@ public partial class CsetwebContext : DbContext
 
         modelBuilder.Entity<ANSWER_PROFILE>(entity =>
         {
-            entity.Property(e => e.Profile_Date).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.Profile_Date)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ANSWER_PROFILE_Profile_Date");
 
             entity.HasOne(d => d.Assessment).WithMany(p => p.ANSWER_PROFILE).HasConstraintName("FK_ANSWER_PROFILE_ASSESSMENTS");
         });
@@ -638,12 +613,34 @@ public partial class CsetwebContext : DbContext
                     tb.HasTrigger("document_cascade_delete");
                 });
 
-            entity.Property(e => e.AssessmentCreatedDate).HasDefaultValueSql("(getdate())");
-            entity.Property(e => e.Assessment_Date).HasDefaultValueSql("(getdate())");
-            entity.Property(e => e.Assessment_GUID).HasDefaultValueSql("(newid())");
-            entity.Property(e => e.ISE_StateLed).HasDefaultValue(false);
-            entity.Property(e => e.MatDetail_targetBandOnly).HasDefaultValue(true);
-            entity.Property(e => e.ModifiedSinceLastExport).HasDefaultValue(true);
+            entity.Property(e => e.AnalyzeDiagram).HasAnnotation("Relational:DefaultConstraintName", "DF__ASSESSMEN__Analy__188C8DD6");
+            entity.Property(e => e.AssessmentCreatedDate)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_AssessmentCreatedDate");
+            entity.Property(e => e.Assessment_Date)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_Assessment_Date");
+            entity.Property(e => e.Assessment_GUID)
+                .HasDefaultValueSql("(newid())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_Assessment_GUID");
+            entity.Property(e => e.AssessorMode).HasAnnotation("Relational:DefaultConstraintName", "DF__ASSESSMEN__Asses__62307D25");
+            entity.Property(e => e.Done)
+                .HasDefaultValue(false)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_Done");
+            entity.Property(e => e.ISE_StateLed)
+                .HasDefaultValue(false)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_ISE_StateLed");
+            entity.Property(e => e.Is_PCII).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_PCII");
+            entity.Property(e => e.LastUsedComponentNumber).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_LastUsedComponentNumber");
+            entity.Property(e => e.MatDetail_targetBandOnly)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_MatDetail_targetBandOnly");
+            entity.Property(e => e.ModifiedSinceLastExport)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_ModifiedSinceLastExport");
+            entity.Property(e => e.UseDiagram).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_UseDiagram");
+            entity.Property(e => e.UseMaturity).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_UseMaturity");
+            entity.Property(e => e.UseStandard).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_UseStandard");
 
             entity.HasOne(d => d.AssessmentCreator).WithMany(p => p.ASSESSMENTS)
                 .OnDelete(DeleteBehavior.SetNull)
@@ -656,7 +653,9 @@ public partial class CsetwebContext : DbContext
 
         modelBuilder.Entity<ASSESSMENTS_REQUIRED_DOCUMENTATION>(entity =>
         {
-            entity.Property(e => e.Answer).HasDefaultValue("U");
+            entity.Property(e => e.Answer)
+                .HasDefaultValue("U")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENTS_REQUIRED_DOCUMENTATION_Answer");
 
             entity.HasOne(d => d.Assessment).WithMany(p => p.ASSESSMENTS_REQUIRED_DOCUMENTATION).HasConstraintName("FK_ASSESSMENTS_REQUIRED_DOCUMENTATION_ASSESSMENTS");
 
@@ -666,6 +665,10 @@ public partial class CsetwebContext : DbContext
         modelBuilder.Entity<ASSESSMENT_CONTACTS>(entity =>
         {
             entity.ToTable(tb => tb.HasComment("A collection of ASSESSMENT_CONTACTS records"));
+
+            entity.Property(e => e.AssessmentRoleId).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENT_CONTACTS_AssessmentRole");
+            entity.Property(e => e.Is_Primary_POC).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENT_CONTACTS_Is_Primary_POC");
+            entity.Property(e => e.Is_Site_Participant).HasAnnotation("Relational:DefaultConstraintName", "DF_ASSESSMENT_CONTACTS_Is_Site_Participant");
 
             entity.HasOne(d => d.AssessmentRole).WithMany(p => p.ASSESSMENT_CONTACTS)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -698,35 +701,29 @@ public partial class CsetwebContext : DbContext
             entity.HasOne(d => d.Zone).WithMany(p => p.ASSESSMENT_DIAGRAM_COMPONENTSZone).HasConstraintName("FK_ASSESSMENT_DIAGRAM_COMPONENTS_DIAGRAM_CONTAINER1");
         });
 
-        modelBuilder.Entity<ASSESSMENT_IRP>(entity =>
-        {
-            entity.HasKey(e => new { e.Assessment_Id, e.IRP_Id }).HasName("PK_Assessment_IRP");
-
-            entity.ToTable(tb => tb.HasComment("A collection of ASSESSMENT_IRP records"));
-
-            entity.Property(e => e.Answer_Id).ValueGeneratedOnAdd();
-
-            entity.HasOne(d => d.Assessment).WithMany(p => p.ASSESSMENT_IRP).HasConstraintName("FK__Assessmen__Asses__5DEAEAF5");
-
-            entity.HasOne(d => d.IRP).WithMany(p => p.ASSESSMENT_IRP).HasConstraintName("FK__Assessmen__IRP_I__5EDF0F2E");
-        });
-
-        modelBuilder.Entity<ASSESSMENT_IRP_HEADER>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of ASSESSMENT_IRP_HEADER records"));
-
-            entity.HasOne(d => d.ASSESSMENT).WithMany(p => p.ASSESSMENT_IRP_HEADER).HasConstraintName("FK__ASSESSMEN__ASSES__658C0CBD");
-
-            entity.HasOne(d => d.IRP_HEADER).WithMany(p => p.ASSESSMENT_IRP_HEADER)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__ASSESSMEN__IRP_H__668030F6");
-        });
-
         modelBuilder.Entity<ASSESSMENT_ROLES>(entity =>
         {
             entity.HasKey(e => e.AssessmentRoleId).HasName("PK_ASSESSMENT_ROLES_1");
 
             entity.ToTable(tb => tb.HasComment("A collection of ASSESSMENT_ROLES records"));
+        });
+
+        modelBuilder.Entity<ASSESSMENT_SECTOR_SUBSECTOR>(entity =>
+        {
+            entity.HasKey(e => e.AssessmentSectorSubsectorId).HasName("PK__ASSESSME__43AF4010758B5AA6");
+
+            entity.HasOne(d => d.Assessment).WithMany(p => p.ASSESSMENT_SECTOR_SUBSECTOR)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__ASSESSMEN__Asses__4CCB4BEB");
+
+            entity.HasOne(d => d.Industry).WithMany(p => p.ASSESSMENT_SECTOR_SUBSECTOR)
+                .HasPrincipalKey(p => p.IndustryId)
+                .HasForeignKey(d => d.IndustryId)
+                .HasConstraintName("FK__ASSESSMEN__Indus__4EB3945D");
+
+            entity.HasOne(d => d.Sector).WithMany(p => p.ASSESSMENT_SECTOR_SUBSECTOR)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__ASSESSMEN__Secto__4DBF7024");
         });
 
         modelBuilder.Entity<ASSESSMENT_SELECTED_LEVELS>(entity =>
@@ -746,6 +743,8 @@ public partial class CsetwebContext : DbContext
         {
             entity.ToTable(tb => tb.HasComment("A collection of AVAILABLE_MATURITY_MODELS records"));
 
+            entity.Property(e => e.Selected).HasAnnotation("Relational:DefaultConstraintName", "DF_AVAILABLE_MATURITY_MODELS_Selected");
+
             entity.HasOne(d => d.Assessment).WithMany(p => p.AVAILABLE_MATURITY_MODELS).HasConstraintName("FK_AVAILABLE_MATURITY_MODELS_ASSESSMENTS");
 
             entity.HasOne(d => d.model).WithMany(p => p.AVAILABLE_MATURITY_MODELS)
@@ -758,7 +757,9 @@ public partial class CsetwebContext : DbContext
             entity.ToTable(tb => tb.HasComment("A collection of AVAILABLE_STANDARDS records"));
 
             entity.Property(e => e.Set_Name).HasComment("The Old Entity Name is used to");
-            entity.Property(e => e.Selected).HasComment("The Selected is used to");
+            entity.Property(e => e.Selected)
+                .HasComment("The Selected is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_AVAILABLE_STANDARDS_Selected");
 
             entity.HasOne(d => d.Assessment).WithMany(p => p.AVAILABLE_STANDARDS).HasConstraintName("FK_AVAILABLE_STANDARDS_ASSESSMENTS");
 
@@ -868,6 +869,8 @@ public partial class CsetwebContext : DbContext
         modelBuilder.Entity<CIS_CSI_CUSTOMER_COUNTS>(entity =>
         {
             entity.HasKey(e => e.Customer_Count).HasName("PK_CIS_CSI_CUSTOMER_AMOUNTS");
+
+            entity.Property(e => e.Sequence).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CSI_CUSTOMER_COUNTS_Sequence");
         });
 
         modelBuilder.Entity<CIS_CSI_ORGANIZATION_DEMOGRAPHICS>(entity =>
@@ -875,6 +878,16 @@ public partial class CsetwebContext : DbContext
             entity.HasKey(e => e.Assessment_Id).HasName("PK_CIS_CS_SITE_INFORMATION");
 
             entity.Property(e => e.Assessment_Id).ValueGeneratedNever();
+            entity.Property(e => e.Completed_For_Federal).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Completed_For_Federal");
+            entity.Property(e => e.Completed_For_National_Special_Event).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Completed_For_National_Special_Event");
+            entity.Property(e => e.Completed_For_SLTT).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Completed_For_SLTT");
+            entity.Property(e => e.Motivation_CRR).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Motivation_CRR");
+            entity.Property(e => e.Motivation_Direct_Threats).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Motivation_Direct_Threats");
+            entity.Property(e => e.Motivation_Law_Enforcement_Request).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Motivation_Law_Enforcement_Request");
+            entity.Property(e => e.Motivation_Organization_Request).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Motivation_Organization_Request");
+            entity.Property(e => e.Motivation_Other).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Motivation_Other");
+            entity.Property(e => e.Motivation_RRAP).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Motivation_RRAP");
+            entity.Property(e => e.Motivation_Special_Event).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_SITE_INFORMATION_Motivation_Special_Event");
 
             entity.HasOne(d => d.Assessment).WithOne(p => p.CIS_CSI_ORGANIZATION_DEMOGRAPHICS).HasConstraintName("FK_CIS_CS_SITE_INFORMATION_ASSESSMENTS");
 
@@ -904,6 +917,7 @@ public partial class CsetwebContext : DbContext
             entity.HasKey(e => e.Assessment_Id).HasName("PK_CIS_CS_DEMOGRAPHICS");
 
             entity.Property(e => e.Assessment_Id).ValueGeneratedNever();
+            entity.Property(e => e.Multi_Site).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CS_DEMOGRAPHICS_Multi_Site");
 
             entity.HasOne(d => d.Assessment).WithOne(p => p.CIS_CSI_SERVICE_DEMOGRAPHICS).HasConstraintName("FK_CIS_CS_DEMOGRAPHICS_ASSESSMENTS");
 
@@ -926,6 +940,8 @@ public partial class CsetwebContext : DbContext
         modelBuilder.Entity<CIS_CSI_USER_COUNTS>(entity =>
         {
             entity.HasKey(e => e.User_Count).HasName("PK_CIS_CSI_USER_AMOUNTS");
+
+            entity.Property(e => e.Sequence).HasAnnotation("Relational:DefaultConstraintName", "DF_CIS_CSI_USER_COUNTS_Sequence");
         });
 
         modelBuilder.Entity<CNSS_CIA_JUSTIFICATIONS>(entity =>
@@ -980,10 +996,17 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Abbreviation).HasComment("The Abbreviation is used to");
             entity.Property(e => e.Component_Family_Name).HasComment("The Component Family Name is used to");
             entity.Property(e => e.File_Name).HasComment("The File Name is used to");
-            entity.Property(e => e.Height).HasDefaultValue(60);
+            entity.Property(e => e.Height)
+                .HasDefaultValue(60)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_COMPONENT_SYMBOLS_Height");
+            entity.Property(e => e.IsService).HasAnnotation("Relational:DefaultConstraintName", "DF_COMPONENT_SYMBOLS_HasService");
             entity.Property(e => e.Symbol_Group_Id).HasComment("The Symbol Group Id is used to");
-            entity.Property(e => e.Symbol_Name).HasDefaultValue("");
-            entity.Property(e => e.Width).HasDefaultValue(60);
+            entity.Property(e => e.Symbol_Name)
+                .HasDefaultValue("")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_COMPONENT_SYMBOLS_Long_Name");
+            entity.Property(e => e.Width)
+                .HasDefaultValue(60)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_COMPONENT_SYMBOLS_WIdth");
 
             entity.HasOne(d => d.Component_Family_NameNavigation).WithMany(p => p.COMPONENT_SYMBOLS).HasConstraintName("FK_COMPONENT_SYMBOLS_COMPONENT_FAMILY");
 
@@ -1072,59 +1095,6 @@ public partial class CsetwebContext : DbContext
             entity.HasOne(d => d.Custom_Questionaire_NameNavigation).WithMany(p => p.CUSTOM_STANDARD_BASE_STANDARDCustom_Questionaire_NameNavigation).HasConstraintName("FK_CUSTOM_STANDARD_BASE_STANDARD_SETS1");
         });
 
-        modelBuilder.Entity<DEMOGRAPHICS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of DEMOGRAPHICS records"));
-
-            entity.Property(e => e.Assessment_Id).ValueGeneratedNever();
-            entity.Property(e => e.IsScoped).HasDefaultValue(false);
-
-            entity.HasOne(d => d.Assessment).WithOne(p => p.DEMOGRAPHICS).HasConstraintName("FK_DEMOGRAPHICS_ASSESSMENTS");
-
-            entity.HasOne(d => d.AssetValueNavigation).WithMany(p => p.DEMOGRAPHICS).HasConstraintName("FK_DEMOGRAPHICS_DEMOGRAPHICS_ASSET_VALUES");
-
-            entity.HasOne(d => d.FacilitatorNavigation).WithMany(p => p.DEMOGRAPHICSFacilitatorNavigation).HasConstraintName("FK_DEMOGRAPHICS_ASSESSMENT_CONTACTS_FACILITATOR");
-
-            entity.HasOne(d => d.Industry).WithMany(p => p.DEMOGRAPHICS)
-                .HasPrincipalKey(p => p.IndustryId)
-                .HasForeignKey(d => d.IndustryId)
-                .HasConstraintName("FK_DEMOGRAPHICS_SECTOR_INDUSTRY");
-
-            entity.HasOne(d => d.OrganizationTypeNavigation).WithMany(p => p.DEMOGRAPHICS).HasConstraintName("FK_DEMOGRAPHICS_DEMOGRAPHICS_ORGANIZATION_TYPE");
-
-            entity.HasOne(d => d.PointOfContactNavigation).WithMany(p => p.DEMOGRAPHICSPointOfContactNavigation).HasConstraintName("FK_DEMOGRAPHICS_ASSESSMENT_CONTACTS_POINTOFCONTACT");
-
-            entity.HasOne(d => d.Sector).WithMany(p => p.DEMOGRAPHICS).HasConstraintName("FK_DEMOGRAPHICS_SECTOR");
-
-            entity.HasOne(d => d.SizeNavigation).WithMany(p => p.DEMOGRAPHICS).HasConstraintName("FK_DEMOGRAPHICS_DEMOGRAPHICS_SIZE");
-        });
-
-        modelBuilder.Entity<DEMOGRAPHICS_ASSET_VALUES>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of DEMOGRAPHICS_ASSET_VALUES records"));
-
-            entity.Property(e => e.AppCode).HasDefaultValue("CSET");
-            entity.Property(e => e.DemographicsAssetId).ValueGeneratedOnAdd();
-
-            entity.HasOne(d => d.AppCodeNavigation).WithMany(p => p.DEMOGRAPHICS_ASSET_VALUES).HasConstraintName("FK_DEMOGRAPHICS_ASSET_VALUES_APP_CODE");
-        });
-
-        modelBuilder.Entity<DEMOGRAPHICS_ORGANIZATION_TYPE>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of DEMOGRAPHICS_ORGANIZATION_TYPE records"));
-
-            entity.Property(e => e.OrganizationTypeId).ValueGeneratedNever();
-        });
-
-        modelBuilder.Entity<DEMOGRAPHICS_SIZE>(entity =>
-        {
-            entity.HasKey(e => e.Size).HasName("PK_DemographicsSize");
-
-            entity.ToTable(tb => tb.HasComment("A collection of DEMOGRAPHICS_SIZE records"));
-
-            entity.Property(e => e.DemographicId).ValueGeneratedOnAdd();
-        });
-
         modelBuilder.Entity<DEMOGRAPHIC_ANSWERS>(entity =>
         {
             entity.HasKey(e => e.Assessment_Id).HasName("PK_FloridaDemographicRenameMe");
@@ -1152,8 +1122,13 @@ public partial class CsetwebContext : DbContext
         {
             entity.ToTable(tb => tb.HasComment("A collection of DIAGRAM_CONTAINER records"));
 
-            entity.Property(e => e.Universal_Sal_Level).HasDefaultValue("L");
-            entity.Property(e => e.Visible).HasDefaultValue(true);
+            entity.Property(e => e.Parent_Id).HasAnnotation("Relational:DefaultConstraintName", "DF_DIAGRAM_CONTAINER_Parent_Id");
+            entity.Property(e => e.Universal_Sal_Level)
+                .HasDefaultValue("L")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_DIAGRAM_CONTAINER_Universal_Sal_Level");
+            entity.Property(e => e.Visible)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_DIAGRAM_CONTAINER_Visible");
 
             entity.HasOne(d => d.ContainerTypeNavigation).WithMany(p => p.DIAGRAM_CONTAINER)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -1184,10 +1159,12 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.File_Name).HasComment("The File Name is used to");
             entity.Property(e => e.Is_Read_Only)
                 .HasDefaultValue(true)
-                .HasComment("The Is Read Only is used to");
+                .HasComment("The Is Read Only is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_DIAGRAM_TEMPLATES_Is_Read_Only");
             entity.Property(e => e.Is_Visible)
                 .HasDefaultValue(true)
-                .HasComment("The Is Visible is used to");
+                .HasComment("The Is Visible is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_DIAGRAM_TEMPLATES_Is_Visible");
             entity.Property(e => e.Template_Name).HasComment("The Template Name is used to");
         });
 
@@ -1216,23 +1193,19 @@ public partial class CsetwebContext : DbContext
             entity.ToTable(tb => tb.HasComment(""));
 
             entity.Property(e => e.Document_Id).HasComment("The Document Id is used to");
-            entity.Property(e => e.CreatedTimestamp).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.CreatedTimestamp)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_DOCUMENT_FILE_CreatedTimestamp");
+            entity.Property(e => e.IsGlobal).HasAnnotation("Relational:DefaultConstraintName", "DF__DOCUMENT___IsGlo__7F01C5FD");
             entity.Property(e => e.Path).HasComment("The Path is used to");
             entity.Property(e => e.Title).HasComment("The Title is used to");
-            entity.Property(e => e.UpdatedTimestamp).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.UpdatedTimestamp)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_DOCUMENT_FILE_UpdatedTimestamp");
 
             entity.HasOne(d => d.Assessment).WithMany(p => p.DOCUMENT_FILE)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_DOCUMENT_FILE_ASSESSMENTS");
-
-            entity.HasOne(d => d.AssessmentNavigation).WithMany(p => p.DOCUMENT_FILE)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_DOCUMENT_FILE_DEMOGRAPHICS");
-        });
-
-        modelBuilder.Entity<EXTRA_ACET_MAPPING>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of EXTRA_ACET_MAPPING records"));
         });
 
         modelBuilder.Entity<EXT_SECTOR>(entity =>
@@ -1285,162 +1258,13 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Mime_Type).HasComment("The Mime Type is used to");
         });
 
-        modelBuilder.Entity<FINANCIAL_ASSESSMENT_FACTORS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_ASSESSMENT_FACTORS records"));
-
-            entity.Property(e => e.AssessmentFactorId).ValueGeneratedNever();
-        });
-
-        modelBuilder.Entity<FINANCIAL_ASSESSMENT_VALUES>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_ASSESSMENT_VALUES records"));
-
-            entity.HasOne(d => d.Assessment).WithMany(p => p.FINANCIAL_ASSESSMENT_VALUES).HasConstraintName("FK_FINANCIAL_ASSESSMENT_VALUES_ASSESSMENTS");
-
-            entity.HasOne(d => d.AttributeNameNavigation).WithMany(p => p.FINANCIAL_ASSESSMENT_VALUES).HasConstraintName("FK_FINANCIAL_ASSESSMENT_VALUES_FINANCIAL_ATTRIBUTES");
-        });
-
-        modelBuilder.Entity<FINANCIAL_ATTRIBUTES>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_ATTRIBUTES records"));
-        });
-
-        modelBuilder.Entity<FINANCIAL_COMPONENTS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_COMPONENTS records"));
-
-            entity.Property(e => e.FinComponentId).ValueGeneratedNever();
-        });
-
-        modelBuilder.Entity<FINANCIAL_DETAILS>(entity =>
-        {
-            entity.HasKey(e => e.StmtNumber).HasName("PK_FINANCIAL_TIERS");
-
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_DETAILS records"));
-
-            entity.Property(e => e.StmtNumber).ValueGeneratedNever();
-
-            entity.HasOne(d => d.FinancialGroup).WithMany(p => p.FINANCIAL_DETAILS).HasConstraintName("FK_FINANCIAL_DETAILS_FINANCIAL_GROUPS");
-        });
-
-        modelBuilder.Entity<FINANCIAL_DOMAINS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_DOMAINS records"));
-
-            entity.Property(e => e.DomainId).ValueGeneratedNever();
-        });
-
-        modelBuilder.Entity<FINANCIAL_DOMAIN_FILTERS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_DOMAIN_FILTERS records"));
-
-            entity.HasOne(d => d.Assessment).WithMany(p => p.FINANCIAL_DOMAIN_FILTERS).HasConstraintName("FK_FINANCIAL_DOMAIN_FILTERS_ASSESSMENTS");
-
-            entity.HasOne(d => d.Domain).WithMany(p => p.FINANCIAL_DOMAIN_FILTERS)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_FINANCIAL_DOMAIN_FILTERS_FINANCIAL_DOMAINS");
-        });
-
-        modelBuilder.Entity<FINANCIAL_DOMAIN_FILTERS_V2>(entity =>
-        {
-            entity.HasKey(e => new { e.Assessment_Id, e.DomainId, e.Financial_Level_Id }).HasName("PK_FiltersNormalized");
-
-            entity.ToTable(tb => tb.HasComment("A collection of FiltersNormalized records"));
-
-            entity.HasOne(d => d.Domain).WithMany(p => p.FINANCIAL_DOMAIN_FILTERS_V2)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_FINANCIAL_DOMAIN_FILTERS_V2_FINANCIAL_DOMAINS");
-
-            entity.HasOne(d => d.Financial_Level).WithMany(p => p.FINANCIAL_DOMAIN_FILTERS_V2).HasConstraintName("FK_FINANCIAL_DOMAIN_FILTERS_V2_FINANCIAL_MATURITY");
-        });
-
-        modelBuilder.Entity<FINANCIAL_FFIEC_MAPPINGS>(entity =>
-        {
-            entity.HasKey(e => new { e.StmtNumber, e.FFIECBookletsMapping }).HasName("PK_FINANCIAL_FFIEC_MAPPINGS_1");
-
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_FFIEC_MAPPINGS records"));
-
-            entity.HasOne(d => d.StmtNumberNavigation).WithMany(p => p.FINANCIAL_FFIEC_MAPPINGS).HasConstraintName("FK_FINANCIAL_FFIEC_MAPPINGS_FINANCIAL_DETAILS");
-        });
-
-        modelBuilder.Entity<FINANCIAL_GROUPS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_GROUPS records"));
-
-            entity.HasOne(d => d.AssessmentFactor).WithMany(p => p.FINANCIAL_GROUPS).HasConstraintName("FK_FINANCIAL_GROUPS_FINANCIAL_ASSESSMENT_FACTORS");
-
-            entity.HasOne(d => d.Domain).WithMany(p => p.FINANCIAL_GROUPS).HasConstraintName("FK_FINANCIAL_GROUPS_FINANCIAL_DOMAINS");
-
-            entity.HasOne(d => d.FinComponent).WithMany(p => p.FINANCIAL_GROUPS).HasConstraintName("FK_FINANCIAL_GROUPS_FINANCIAL_COMPONENTS");
-
-            entity.HasOne(d => d.Financial_Level).WithMany(p => p.FINANCIAL_GROUPS).HasConstraintName("FK_FINANCIAL_GROUPS_FINANCIAL_MATURITY");
-        });
-
-        modelBuilder.Entity<FINANCIAL_HOURS>(entity =>
-        {
-            entity.HasKey(e => new { e.Assessment_Id, e.Component, e.ReviewType }).HasName("PK_FINANCIAL_ASSESSMENT_HOURS");
-
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_HOURS records"));
-
-            entity.HasOne(d => d.Assessment).WithMany(p => p.FINANCIAL_HOURS).HasConstraintName("FK_FINANCIAL_HOURS_ASSESSMENTS");
-
-            entity.HasOne(d => d.ComponentNavigation).WithMany(p => p.FINANCIAL_HOURS).HasConstraintName("FK_FINANCIAL_HOURS_FINANCIAL_HOURS_COMPONENT");
-
-            entity.HasOne(d => d.ReviewTypeNavigation).WithMany(p => p.FINANCIAL_HOURS).HasConstraintName("FK_FINANCIAL_HOURS_FINANCIAL_REVIEWTYPE");
-        });
-
-        modelBuilder.Entity<FINANCIAL_HOURS_COMPONENT>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_HOURS_COMPONENT records"));
-
-            entity.HasOne(d => d.Domain).WithMany(p => p.FINANCIAL_HOURS_COMPONENT).HasConstraintName("FK_FINANCIAL_HOURS_COMPONENT_FINANCIAL_DOMAINS");
-        });
-
-        modelBuilder.Entity<FINANCIAL_MATURITY>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_MATURITY records"));
-
-            entity.Property(e => e.Financial_Level_Id).ValueGeneratedNever();
-        });
-
-        modelBuilder.Entity<FINANCIAL_QUESTIONS>(entity =>
-        {
-            entity.HasKey(e => new { e.StmtNumber, e.Question_Id }).HasName("PK_FINANCIAL_QUESTIONS_1");
-
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_QUESTIONS records"));
-
-            entity.HasOne(d => d.Question).WithMany(p => p.FINANCIAL_QUESTIONS).HasConstraintName("FK_FINANCIAL_QUESTIONS_NEW_QUESTION");
-
-            entity.HasOne(d => d.StmtNumberNavigation).WithMany(p => p.FINANCIAL_QUESTIONS).HasConstraintName("FK_FINANCIAL_QUESTIONS_FINANCIAL_DETAILS");
-        });
-
-        modelBuilder.Entity<FINANCIAL_REQUIREMENTS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_REQUIREMENTS records"));
-
-            entity.HasOne(d => d.Requirement).WithMany(p => p.FINANCIAL_REQUIREMENTS).HasConstraintName("FK_FINANCIAL_REQUIREMENTS_NEW_REQUIREMENT");
-
-            entity.HasOne(d => d.StmtNumberNavigation).WithMany(p => p.FINANCIAL_REQUIREMENTS).HasConstraintName("FK_FINANCIAL_REQUIREMENTS_FINANCIAL_DETAILS");
-        });
-
-        modelBuilder.Entity<FINANCIAL_REVIEWTYPE>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_REVIEWTYPE records"));
-        });
-
-        modelBuilder.Entity<FINANCIAL_TIERS>(entity =>
-        {
-            entity.HasKey(e => new { e.StmtNumber, e.Label }).HasName("PK_FINANCIAL_TIERS_1");
-
-            entity.ToTable(tb => tb.HasComment("A collection of FINANCIAL_TIERS records"));
-
-            entity.HasOne(d => d.StmtNumberNavigation).WithMany(p => p.FINANCIAL_TIERS).HasConstraintName("FK_FINANCIAL_TIERS_FINANCIAL_DETAILS");
-        });
-
         modelBuilder.Entity<FINDING>(entity =>
         {
-            entity.HasOne(d => d.Answer).WithMany(p => p.FINDING).HasConstraintName("FK_FINDING_ANSWER");
+            entity.HasOne(d => d.Answer).WithMany(p => p.FINDING)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_FINDING_ANSWER");
+
+            entity.HasOne(d => d.Assessment).WithMany(p => p.FINDING).HasConstraintName("FK__FINDING__Assessm__1798699D");
 
             entity.HasOne(d => d.Importance).WithMany(p => p.FINDING)
                 .OnDelete(DeleteBehavior.SetNull)
@@ -1497,6 +1321,8 @@ public partial class CsetwebContext : DbContext
         {
             entity.HasKey(e => e.Group_Detail_Id).HasName("PK_GALLERY_GROUP_DETAILS_1");
 
+            entity.Property(e => e.Click_Count).HasAnnotation("Relational:DefaultConstraintName", "DF_GALLERY_GROUP_DETAILS_Click_Count");
+
             entity.HasOne(d => d.Gallery_Item).WithMany(p => p.GALLERY_GROUP_DETAILS).HasConstraintName("FK_GALLERY_GROUP_DETAILS_GALLERY_ITEM");
 
             entity.HasOne(d => d.Group).WithMany(p => p.GALLERY_GROUP_DETAILS).HasConstraintName("FK_GALLERY_GROUP_DETAILS_GALLERY_GROUP");
@@ -1505,8 +1331,25 @@ public partial class CsetwebContext : DbContext
         modelBuilder.Entity<GALLERY_ITEM>(entity =>
         {
             entity.Property(e => e.Gallery_Item_Guid).ValueGeneratedNever();
-            entity.Property(e => e.CreationDate).HasDefaultValueSql("(getdate())");
-            entity.Property(e => e.Is_Visible).HasDefaultValue(true);
+            entity.Property(e => e.CreationDate)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GALLERY_ITEM_CreationDate");
+            entity.Property(e => e.Is_Visible)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF__GALLERY_I__Is_Vi__3627DDB5");
+        });
+
+        modelBuilder.Entity<GALLERY_ITEM_USER>(entity =>
+        {
+            entity.HasIndex(e => new { e.UserId, e.IsFavorite }, "IX_GALLERY_ITEM_USER_Favorites").HasFilter("([IsFavorite]=(1))");
+
+            entity.HasOne(d => d.Gallery_Item).WithMany(p => p.GALLERY_ITEM_USER)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GALLERY_ITEM_USER_GALLERY_ITEM");
+
+            entity.HasOne(d => d.User).WithMany(p => p.GALLERY_ITEM_USER)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GALLERY_ITEM_USER_USERS");
         });
 
         modelBuilder.Entity<GALLERY_ROWS>(entity =>
@@ -1546,12 +1389,15 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Description).HasComment("The Description is used to");
             entity.Property(e => e.Doc_Num)
                 .HasDefaultValue("NONE")
-                .HasComment("The Doc Num is used to");
+                .HasComment("The Doc Num is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GEN_FILE_Doc_Num");
             entity.Property(e => e.Doc_Version).HasComment("The Doc Version is used to");
             entity.Property(e => e.File_Name).HasComment("The File Name is used to");
             entity.Property(e => e.File_Size).HasComment("The File Size is used to");
             entity.Property(e => e.File_Type_Id).HasComment("The File Type Id is used to");
-            entity.Property(e => e.Is_Uploaded).HasDefaultValue(true);
+            entity.Property(e => e.Is_Uploaded)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GEN_FILE_Is_Uploaded");
             entity.Property(e => e.Name).HasComment("The Name is used to");
             entity.Property(e => e.Publish_Date).HasComment("The Publish Date is used to");
             entity.Property(e => e.Short_Name).HasComment("The Short Name is used to");
@@ -1617,44 +1463,11 @@ public partial class CsetwebContext : DbContext
             entity.ToTable(tb => tb.HasComment("A collection of GLOSSARY records"));
         });
 
-        modelBuilder.Entity<HYDRO_DATA>(entity =>
+        modelBuilder.Entity<GROUPING_SELECTION>(entity =>
         {
-            entity.HasKey(e => e.Mat_Option_Id).IsClustered(false);
+            entity.HasOne(d => d.Assessment).WithMany(p => p.GROUPING_SELECTION).HasConstraintName("FK_GROUP_SELECT_ASSESSMENTS");
 
-            entity.HasIndex(e => new { e.Mat_Question_Id, e.Mat_Option_Id }, "IX_HYDRO_DATA")
-                .IsUnique()
-                .IsClustered();
-
-            entity.Property(e => e.Mat_Option_Id).ValueGeneratedNever();
-            entity.Property(e => e.Action_Items).IsFixedLength();
-
-            entity.HasOne(d => d.Mat_Option).WithOne(p => p.HYDRO_DATA)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__HYDRO_DAT__Mat_O__377107A9");
-
-            entity.HasOne(d => d.Mat_Question).WithMany(p => p.HYDRO_DATA)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__HYDRO_DAT__Mat_Q__38652BE2");
-        });
-
-        modelBuilder.Entity<HYDRO_DATA_ACTIONS>(entity =>
-        {
-            entity.HasKey(e => e.Answer_Id).HasName("PK__HYDRO_DA__36918F3818A6E56C");
-
-            entity.Property(e => e.Answer_Id).ValueGeneratedNever();
-
-            entity.HasOne(d => d.Answer).WithOne(p => p.HYDRO_DATA_ACTIONS).HasConstraintName("FK_HYDRO_DATA_ACTIONS_ANSWER");
-
-            entity.HasOne(d => d.Progress).WithMany(p => p.HYDRO_DATA_ACTIONS)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__HYDRO_DAT__Progr__76D69450");
-        });
-
-        modelBuilder.Entity<HYDRO_PROGRESS>(entity =>
-        {
-            entity.HasKey(e => e.Progress_Id).HasName("PK__HYDRO_PR__D558797A8254CF40");
-
-            entity.Property(e => e.Progress_Id).ValueGeneratedNever();
+            entity.HasOne(d => d.Grouping).WithMany(p => p.GROUPING_SELECTION).HasConstraintName("FK_GROUP_SELECT_GROUP");
         });
 
         modelBuilder.Entity<IMPORTANCE>(entity =>
@@ -1684,7 +1497,9 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Enterprise_Evaluation_Summary).HasComment("The Enterprise Evaluation Summary is used to");
             entity.Property(e => e.Executive_Summary).HasComment("The Executive Summary is used to");
             entity.Property(e => e.Facility_Name).HasComment("The Facility Name is used to");
-            entity.Property(e => e.IsAcetOnly).HasDefaultValue(false);
+            entity.Property(e => e.IsAcetOnly)
+                .HasDefaultValue(false)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_INFORMATION_IsAcetOnly");
             entity.Property(e => e.State_Province_Or_Region).HasComment("The State Province Or Region is used to");
 
             entity.HasOne(d => d.IdNavigation).WithOne(p => p.INFORMATION).HasConstraintName("FK_INFORMATION_ASSESSMENTS");
@@ -1699,54 +1514,9 @@ public partial class CsetwebContext : DbContext
             entity.ToTable(tb => tb.HasComment("A collection of INSTALLATION records"));
         });
 
-        modelBuilder.Entity<IRP>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of IRP records"));
-
-            entity.Property(e => e.IRP_ID).ValueGeneratedNever();
-            entity.Property(e => e.Risk_Type).HasDefaultValue("IRP");
-
-            entity.HasOne(d => d.Header).WithMany(p => p.IRP)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_IRP_IRP_HEADER");
-        });
-
-        modelBuilder.Entity<IRP_HEADER>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of IRP_HEADER records"));
-
-            entity.Property(e => e.IRP_Header_Id).ValueGeneratedNever();
-        });
-
-        modelBuilder.Entity<ISE_ACTIONS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("ISE specific fields for issues"));
-
-            entity.Property(e => e.Action_Item_Id).ValueGeneratedOnAdd();
-
-            entity.HasOne(d => d.Mat_Question).WithMany(p => p.ISE_ACTIONS)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_MATURITY_QUESTIONS_MAT_QUESTION_ID");
-        });
-
-        modelBuilder.Entity<ISE_ACTIONS_FINDINGS>(entity =>
-        {
-            entity.HasOne(d => d.Finding).WithMany(p => p.ISE_ACTIONS_FINDINGS).HasConstraintName("FK_ISE_ACTIONS_FINDINGS_FINDING");
-        });
-
         modelBuilder.Entity<JWT>(entity =>
         {
             entity.ToTable(tb => tb.HasComment("A collection of JWT records"));
-        });
-
-        modelBuilder.Entity<LEVEL_BACKUP_ACET>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of LEVEL_BACKUP_ACET records"));
-        });
-
-        modelBuilder.Entity<LEVEL_BACKUP_ACET_QUESTIONS>(entity =>
-        {
-            entity.ToTable(tb => tb.HasComment("A collection of LEVEL_BACKUP_ACET_QUESTIONS records"));
         });
 
         modelBuilder.Entity<LEVEL_NAMES>(entity =>
@@ -1768,9 +1538,21 @@ public partial class CsetwebContext : DbContext
             entity.HasOne(d => d.Assessment).WithMany(p => p.MALCOLM_ANSWERS).HasConstraintName("FK_MALCOLM_ANSWERS_ASSESSMENTS");
         });
 
+        modelBuilder.Entity<MALCOLM_MAPPING>(entity =>
+        {
+            entity.Property(e => e.Is_Component).HasAnnotation("Relational:DefaultConstraintName", "DF_MALCOLM_MAPPING_Is_Component");
+            entity.Property(e => e.Is_Maturity).HasAnnotation("Relational:DefaultConstraintName", "DF_MALCOLM_MAPPING_Is_Maturity");
+            entity.Property(e => e.Is_Standard).HasAnnotation("Relational:DefaultConstraintName", "DF_MALCOLM_MAPPING_Is_Requirement");
+            entity.Property(e => e.Rule_Violated).HasAnnotation("Relational:DefaultConstraintName", "DF_MALCOLM_MAPPING_Rule_Violated");
+        });
+
         modelBuilder.Entity<MATURITY_ANSWER_OPTIONS>(entity =>
         {
             entity.HasKey(e => e.Mat_Option_Id).HasName("PK_MATURITY_ANSWER_OPTIONS_1");
+
+            entity.Property(e => e.Answer_Sequence).HasAnnotation("Relational:DefaultConstraintName", "DF_MATURITY_ANSWER_OPTIONS_Answer_Sequence_1");
+            entity.Property(e => e.Has_Answer_Text).HasAnnotation("Relational:DefaultConstraintName", "DF__MATURITY___Has_A__7266E4EE");
+            entity.Property(e => e.Is_None).HasAnnotation("Relational:DefaultConstraintName", "DF__MATURITY___Is_No__259C7031");
 
             entity.HasOne(d => d.Mat_Question).WithMany(p => p.MATURITY_ANSWER_OPTIONS).HasConstraintName("FK_MATURITY_ANSWER_OPTIONS_MATURITY_QUESTIONS1");
         });
@@ -1802,6 +1584,17 @@ public partial class CsetwebContext : DbContext
         modelBuilder.Entity<MATURITY_EXTRA>(entity =>
         {
             entity.Property(e => e.Maturity_Question_Id).ValueGeneratedNever();
+
+            entity.HasOne(d => d.Maturity_Question).WithOne(p => p.MATURITY_EXTRA)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_mat_questions");
+        });
+
+        modelBuilder.Entity<MATURITY_GLOBAL_SEQUENCES>(entity =>
+        {
+            entity.HasKey(e => e.global_sequence).HasName("PK_Global_Sequence");
+
+            entity.Property(e => e.global_sequence).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<MATURITY_GROUPINGS>(entity =>
@@ -1814,7 +1607,9 @@ public partial class CsetwebContext : DbContext
                     tb.HasTrigger("trg_update_maturity_groupings");
                 });
 
-            entity.Property(e => e.Title_Id).HasDefaultValueSql("(NEXT VALUE FOR [MaturityNodeSequence])");
+            entity.Property(e => e.Title_Id)
+                .HasDefaultValueSql("(NEXT VALUE FOR [MaturityNodeSequence])")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_MATURITY_GROUPINGS_Unique_Node_Id");
 
             entity.HasOne(d => d.Maturity_Model).WithMany(p => p.MATURITY_GROUPINGS).HasConstraintName("FK_MATURITY_GROUPINGS_MATURITY_MODELS");
 
@@ -1839,7 +1634,8 @@ public partial class CsetwebContext : DbContext
 
             entity.Property(e => e.Analytics_Rollup_Level)
                 .HasDefaultValue(1)
-                .HasComment("This is used by the analytics side of CSET to indicate which grouping level should be used by the analytics when comparing assessments that use a certain maturity model");
+                .HasComment("This is used by the analytics side of CSET to indicate which grouping level should be used by the analytics when comparing assessments that use a certain maturity model")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_MATURITY_MODELS_Analytics_Rollup_Level");
 
             entity.HasOne(d => d.Maturity_Level_Usage_TypeNavigation).WithMany(p => p.MATURITY_MODELS).HasConstraintName("FK_MATURITY_MODELS_MATURITY_LEVEL_USAGE_TYPES");
         });
@@ -1850,6 +1646,7 @@ public partial class CsetwebContext : DbContext
 
             entity.ToTable(tb => tb.HasComment("A collection of MATURITY_QUESTIONS records"));
 
+            entity.Property(e => e.Is_Answerable).HasDefaultValue(true);
             entity.Property(e => e.Text_Hash).HasComputedColumnSql("(CONVERT([varbinary](20),hashbytes('SHA1',[Question_Text]),(0)))", true);
 
             entity.HasOne(d => d.Grouping).WithMany(p => p.MATURITY_QUESTIONS).HasConstraintName("FK_MATURITY_QUESTIONS_MATURITY_GROUPINGS");
@@ -1878,6 +1675,8 @@ public partial class CsetwebContext : DbContext
         {
             entity.ToTable(tb => tb.HasComment("A collection of MATURITY_REFERENCES records"));
 
+            entity.Property(e => e.Source).HasAnnotation("Relational:DefaultConstraintName", "DF__MATURITY___Sourc__25276EE5");
+
             entity.HasOne(d => d.Gen_File).WithMany(p => p.MATURITY_REFERENCES).HasConstraintName("FK_MATURITY_REFERENCES_GEN_FILE");
 
             entity.HasOne(d => d.Mat_Question).WithMany(p => p.MATURITY_REFERENCES).HasConstraintName("FK_MATURITY_REFERENCES_MATURITY_QUESTIONS");
@@ -1895,6 +1694,16 @@ public partial class CsetwebContext : DbContext
             entity.HasOne(d => d.Mat_Question).WithMany(p => p.MATURITY_SUB_MODEL_QUESTIONS).HasConstraintName("FK_MATURITY_SUB_MODEL_QUESTIONS_MATURITY_QUESTIONS");
 
             entity.HasOne(d => d.Sub_Model_NameNavigation).WithMany(p => p.MATURITY_SUB_MODEL_QUESTIONS).HasConstraintName("FK_MATURITY_SUB_MODEL_QUESTIONS_MATURITY_SUB_MODELS");
+        });
+
+        modelBuilder.Entity<METRIC_COMPLETED_ENTRY>(entity =>
+        {
+            entity.ToView("METRIC_COMPLETED_ENTRY");
+        });
+
+        modelBuilder.Entity<METRIC_ENTRY_QUESTIONS>(entity =>
+        {
+            entity.ToView("METRIC_ENTRY_QUESTIONS");
         });
 
         modelBuilder.Entity<METRO_ANSWERS>(entity =>
@@ -1932,7 +1741,9 @@ public partial class CsetwebContext : DbContext
 
         modelBuilder.Entity<NAVIGATION_STATE>(entity =>
         {
-            entity.Property(e => e.IsAvailable).HasDefaultValue(true);
+            entity.Property(e => e.IsAvailable)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_NAVIGATION_STATE_IsAvailable");
         });
 
         modelBuilder.Entity<NCSF_CATEGORY>(entity =>
@@ -1941,14 +1752,40 @@ public partial class CsetwebContext : DbContext
 
             entity.ToTable(tb => tb.HasComment("A collection of NCSF_CATEGORY records"));
 
-            entity.Property(e => e.Question_Group_Heading_Id).HasDefaultValue(50);
+            entity.Property(e => e.Question_Group_Heading_Id)
+                .HasDefaultValue(50)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_NCSF_CATEGORY_Question_Group_Heading_Id");
 
             entity.HasOne(d => d.NCSF_Function).WithMany(p => p.NCSF_CATEGORY).HasConstraintName("FK_NCSF_Category_NCSF_FUNCTIONS");
+        });
+
+        modelBuilder.Entity<NCSF_CONVERSION_MAPPINGS>(entity =>
+        {
+            entity.HasKey(e => e.Conversion_Id).HasName("PK_NCSF_ASSESSMENT_UPGRADE");
+        });
+
+        modelBuilder.Entity<NCSF_ENTRY_TO_MID>(entity =>
+        {
+            entity.HasOne(d => d.Entry_Level_TitlesNavigation).WithMany(p => p.NCSF_ENTRY_TO_MID).HasConstraintName("FK_NCSF_ENTRY_TO_MID_NCSF_CONVERSION_MAPPINGS_ENTRY");
+
+            entity.HasOne(d => d.Mid_Level_TitlesNavigation).WithMany(p => p.NCSF_ENTRY_TO_MID).HasConstraintName("FK_NCSF_ENTRY_TO_MID_NCSF_CONVERSION_MAPPINGS_MID");
+        });
+
+        modelBuilder.Entity<NCSF_FULL_TO_MID>(entity =>
+        {
+            entity.HasOne(d => d.Full_Level_TitlesNavigation).WithMany(p => p.NCSF_FULL_TO_MID).HasConstraintName("FK_NCSF_FULL_TO_MID_NCSF_CONVERSION_MAPPINGS_FULL");
+
+            entity.HasOne(d => d.Mid_Level_TitlesNavigation).WithMany(p => p.NCSF_FULL_TO_MID).HasConstraintName("FK_NCSF_FULL_TO_MID_NCSF_CONVERSION_MAPPINGS_MID");
         });
 
         modelBuilder.Entity<NCSF_FUNCTIONS>(entity =>
         {
             entity.ToTable(tb => tb.HasComment("A collection of NCSF_FUNCTIONS records"));
+        });
+
+        modelBuilder.Entity<NCSF_INDEX_ANSWERS>(entity =>
+        {
+            entity.Property(e => e.Raw_Answer_Value).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<NERC_RISK_RANKING>(entity =>
@@ -1981,7 +1818,9 @@ public partial class CsetwebContext : DbContext
 
             entity.Property(e => e.Question_Hash).HasComputedColumnSql("(CONVERT([varbinary](32),hashbytes('SHA1',left([Simple_Question],(8000))),(0)))", true);
             entity.Property(e => e.Std_Ref_Id).HasComputedColumnSql("(case when [std_ref]=NULL then NULL else ([Std_Ref]+'.')+CONVERT([nvarchar](50),[Std_Ref_Number],(0)) end)", false);
-            entity.Property(e => e.Universal_Sal_Level).HasDefaultValue("none");
+            entity.Property(e => e.Universal_Sal_Level)
+                .HasDefaultValue("none")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_NEW_QUESTION_Universal_Sal_Level");
 
             entity.HasOne(d => d.Heading_Pair).WithMany(p => p.NEW_QUESTION)
                 .HasPrincipalKey(p => p.Heading_Pair_Id)
@@ -2016,6 +1855,8 @@ public partial class CsetwebContext : DbContext
         modelBuilder.Entity<NEW_QUESTION_SETS>(entity =>
         {
             entity.HasKey(e => e.New_Question_Set_Id).HasName("PK_NEW_QUESTION_SETS_1");
+
+            entity.Property(e => e.New_Question_Set_Id).ValueGeneratedOnAdd();
 
             entity.ToTable(tb => tb.HasComment("A collection of NEW_QUESTION_SETS records"));
 
@@ -2064,7 +1905,9 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Availability_Value).HasComment("The Availability Value is used to");
             entity.Property(e => e.Confidentiality_Value).HasComment("The Confidentiality Value is used to");
             entity.Property(e => e.Integrity_Value).HasComment("The Integrity Value is used to");
-            entity.Property(e => e.Selected).HasComment("The Selected is used to");
+            entity.Property(e => e.Selected)
+                .HasComment("The Selected is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_NIST_SAL_INFO_TYPES_Selected");
 
             entity.HasOne(d => d.Assessment).WithMany(p => p.NIST_SAL_INFO_TYPES).HasConstraintName("FK_NIST_SAL_STANDARD_SELECTION");
         });
@@ -2089,7 +1932,9 @@ public partial class CsetwebContext : DbContext
 
         modelBuilder.Entity<NIST_SAL_QUESTION_ANSWERS>(entity =>
         {
-            entity.Property(e => e.Question_Answer).HasDefaultValue("No");
+            entity.Property(e => e.Question_Answer)
+                .HasDefaultValue("No")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_NIST_SAL_QUESTION_ANSWERS_Question_Answer");
 
             entity.HasOne(d => d.Assessment).WithMany(p => p.NIST_SAL_QUESTION_ANSWERS).HasConstraintName("FK_NIST_SAL_QUESTION_ANSWERS_STANDARD_SELECTION");
 
@@ -2098,16 +1943,13 @@ public partial class CsetwebContext : DbContext
                 .HasConstraintName("FK_NIST_SAL_QUESTION_ANSWERS_NIST_SAL_QUESTIONS");
         });
 
-        modelBuilder.Entity<Nlogs>(entity =>
-        {
-            entity.Property(e => e.Id).ValueGeneratedOnAdd();
-        });
-
         modelBuilder.Entity<PARAMETERS>(entity =>
         {
             entity.HasKey(e => e.Parameter_ID).HasName("PK_Parameters");
 
             entity.ToTable(tb => tb.HasComment("A collection of PARAMETERS records"));
+
+            entity.Property(e => e.Lang).HasDefaultValue("en");
         });
 
         modelBuilder.Entity<PARAMETER_ASSESSMENT>(entity =>
@@ -2132,6 +1974,8 @@ public partial class CsetwebContext : DbContext
 
         modelBuilder.Entity<PARAMETER_VALUES>(entity =>
         {
+            entity.Property(e => e.Parameter_Is_Default).HasAnnotation("Relational:DefaultConstraintName", "DF_PARAMETER_VALUES_Parameter_Is_Default_1");
+
             entity.HasOne(d => d.Answer).WithMany(p => p.PARAMETER_VALUES).HasConstraintName("FK_PARAMETER_VALUES_ANSWER");
 
             entity.HasOne(d => d.Parameter).WithMany(p => p.PARAMETER_VALUES).HasConstraintName("FK_PARAMETER_VALUES_PARAMETERS");
@@ -2139,6 +1983,8 @@ public partial class CsetwebContext : DbContext
 
         modelBuilder.Entity<PASSWORD_HISTORY>(entity =>
         {
+            entity.Property(e => e.Is_Temp).HasAnnotation("Relational:DefaultConstraintName", "DF_PASSWORD_HISTORY_Is_Temp");
+
             entity.HasOne(d => d.User).WithMany(p => p.PASSWORD_HISTORY)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_PASSWORD_HISTORY_USERS");
@@ -2215,6 +2061,7 @@ public partial class CsetwebContext : DbContext
             entity.ToTable(tb => tb.HasComment("A collection of QUESTION_GROUP_HEADING records"));
 
             entity.Property(e => e.Question_Group_Heading1).HasComment("The Question Group Heading is used to");
+            entity.Property(e => e.Is_Custom).HasAnnotation("Relational:DefaultConstraintName", "DF_QUESTION_GROUP_HEADING_Is_Custom");
             entity.Property(e => e.Question_Group_Heading_Id)
                 .ValueGeneratedOnAdd()
                 .HasComment("The Question Group Heading Id is used to");
@@ -2413,6 +2260,8 @@ public partial class CsetwebContext : DbContext
         {
             entity.ToTable(tb => tb.HasComment("A collection of REQUIREMENT_REFERENCES records"));
 
+            entity.Property(e => e.Source).HasAnnotation("Relational:DefaultConstraintName", "DF__REQUIREME__Sourc__7F01C5FD");
+
             entity.HasOne(d => d.Gen_File).WithMany(p => p.REQUIREMENT_REFERENCES).HasConstraintName("FK_REQUIREMENT_REFERENCES_GEN_FILE");
 
             entity.HasOne(d => d.Requirement).WithMany(p => p.REQUIREMENT_REFERENCES).HasConstraintName("FK_REQUIREMENT_REFERENCES_NEW_REQUIREMENT");
@@ -2431,6 +2280,7 @@ public partial class CsetwebContext : DbContext
 
             entity.Property(e => e.Requirement_Id).HasComment("The Requirement Id is used to");
             entity.Property(e => e.Set_Name).HasComment("The Set Name is used to");
+            entity.Property(e => e.Requirement_Sequence).HasAnnotation("Relational:DefaultConstraintName", "DF_REQUIREMENT_SETS_Requirement_Sequence");
 
             entity.HasOne(d => d.Requirement).WithMany(p => p.REQUIREMENT_SETS).HasConstraintName("FK_REQUIREMENT_SETS_NEW_REQUIREMENT");
 
@@ -2449,11 +2299,16 @@ public partial class CsetwebContext : DbContext
             entity.HasKey(e => e.SectorId).HasName("PK_SECTOR_1");
 
             entity.ToTable(tb => tb.HasComment("A collection of SECTOR records"));
+
+            entity.Property(e => e.Is_NIPP).HasAnnotation("Relational:DefaultConstraintName", "DF__SECTOR__Is_NIPP__4C214075");
         });
 
         modelBuilder.Entity<SECTOR_INDUSTRY>(entity =>
         {
             entity.ToTable(tb => tb.HasComment("A collection of SECTOR_INDUSTRY records"));
+
+            entity.Property(e => e.Is_NIPP).HasAnnotation("Relational:DefaultConstraintName", "DF__SECTOR_IN__Is_NI__4D1564AE");
+            entity.Property(e => e.Is_Other).HasAnnotation("Relational:DefaultConstraintName", "DF__SECTOR_IN__Is_Ot__4E0988E7");
 
             entity.HasOne(d => d.Sector).WithMany(p => p.SECTOR_INDUSTRY).HasConstraintName("FK_SECTOR_INDUSTRY_SECTOR");
         });
@@ -2471,7 +2326,9 @@ public partial class CsetwebContext : DbContext
         {
             entity.ToTable(tb => tb.HasComment("A collection of SECURITY_QUESTION records"));
 
-            entity.Property(e => e.IsCustomQuestion).HasDefaultValue(true);
+            entity.Property(e => e.IsCustomQuestion)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SECURITY_QUESTION_IsCustomQuestion");
         });
 
         modelBuilder.Entity<SETS>(entity =>
@@ -2480,11 +2337,24 @@ public partial class CsetwebContext : DbContext
 
             entity.Property(e => e.Set_Name).HasComment("The Set Name is used to");
             entity.Property(e => e.Full_Name).HasComment("The Full Name is used to");
-            entity.Property(e => e.IsEncryptedModuleOpen).HasDefaultValue(true);
-            entity.Property(e => e.Is_Displayed).HasDefaultValue(true);
-            entity.Property(e => e.Is_Pass_Fail).HasComment("The Is Pass Fail is used to");
+            entity.Property(e => e.IsEncryptedModule).HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_IsEncryptedModuleClosed");
+            entity.Property(e => e.IsEncryptedModuleOpen)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_IsEncryptedModuleOpen");
+            entity.Property(e => e.Is_Custom).HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_Is_Custom");
+            entity.Property(e => e.Is_Deprecated).HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_Is_Deprecated");
+            entity.Property(e => e.Is_Displayed)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_Is_Displayed");
+            entity.Property(e => e.Is_Pass_Fail)
+                .HasComment("The Is Pass Fail is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_Is_Pass_Fail");
+            entity.Property(e => e.Is_Question).HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_Is_Question");
+            entity.Property(e => e.Is_Requirement).HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_Is_Requirement");
             entity.Property(e => e.Old_Std_Name).HasComment("The Old Std Name is used to");
-            entity.Property(e => e.Short_Name).HasDefaultValue("NO SHORT NAME");
+            entity.Property(e => e.Short_Name)
+                .HasDefaultValue("NO SHORT NAME")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SETS_Short_Name");
 
             entity.HasOne(d => d.Set_Category).WithMany(p => p.SETS).HasConstraintName("FK_SETS_Sets_Category");
         });
@@ -2546,10 +2416,14 @@ public partial class CsetwebContext : DbContext
                 .HasComment("The Id is used to");
             entity.Property(e => e.Application_Mode)
                 .HasDefaultValue("Questions Based")
-                .HasComment("The Application Mode is used to");
+                .HasComment("The Application Mode is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SELECTION_Application_Mode");
+            entity.Property(e => e.Is_Advanced).HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SELECTION_Is_Instructions");
+            entity.Property(e => e.Only_Mode).HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SELECTION_Only_Mode");
             entity.Property(e => e.Selected_Sal_Level)
                 .HasDefaultValue("Low")
-                .HasComment("The Selected Sal Level is used to");
+                .HasComment("The Selected Sal Level is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SELECTION_Selected_Sal_Level");
 
             entity.HasOne(d => d.Assessment).WithOne(p => p.STANDARD_SELECTION).HasConstraintName("FK_STANDARD_SELECTION_ASSESSMENTS");
 
@@ -2581,12 +2455,19 @@ public partial class CsetwebContext : DbContext
             entity.ToTable(tb => tb.HasComment("A collection of STANDARD_SPECIFIC_LEVEL records"));
 
             entity.Property(e => e.Standard_Level).HasComment("The Standard Level is used to");
-            entity.Property(e => e.Display_Name).HasDefaultValue("No Display Name");
+            entity.Property(e => e.Display_Name)
+                .HasDefaultValue("No Display Name")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SPECIFIC_LEVEL_Display_Name");
             entity.Property(e => e.Full_Name).HasComment("The Full Name is used to");
-            entity.Property(e => e.Level_Order).HasComment("The Level Order is used to");
+            entity.Property(e => e.Is_Default_Value).HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SPECIFIC_LEVEL_Is_Default_Value");
+            entity.Property(e => e.Is_Mapping_Link).HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SPECIFIC_LEVEL_Is_Mapping_Link");
+            entity.Property(e => e.Level_Order)
+                .HasComment("The Level Order is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SPECIFIC_LEVEL_Level_Order");
             entity.Property(e => e.Standard)
                 .HasDefaultValue("No Standard")
-                .HasComment("The Standard is used to");
+                .HasComment("The Standard is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_STANDARD_SPECIFIC_LEVEL_Standard");
         });
 
         modelBuilder.Entity<STANDARD_TO_UNIVERSAL_MAP>(entity =>
@@ -2618,9 +2499,13 @@ public partial class CsetwebContext : DbContext
 
             entity.Property(e => e.Component_Guid)
                 .HasDefaultValueSql("((0))")
-                .HasComment("The Component Id is used to");
-            entity.Property(e => e.Is_Component).HasComment("The Is Component is used to");
+                .HasComment("The Component Id is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SUB_CATEGORY_ANSWERS_Component_Id");
+            entity.Property(e => e.Is_Component)
+                .HasComment("The Is Component is used to")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SUB_CATEGORY_ANSWERS_Is_Component");
             entity.Property(e => e.Answer_Text).HasComment("The Answer Text is used to");
+            entity.Property(e => e.Is_Override).HasAnnotation("Relational:DefaultConstraintName", "DF_SUB_CATEGORY_ANSWERS_Is_Override");
 
             entity.HasOne(d => d.Answer_TextNavigation).WithMany(p => p.SUB_CATEGORY_ANSWERS)
                 .OnDelete(DeleteBehavior.ClientSetNull)
@@ -2682,6 +2567,7 @@ public partial class CsetwebContext : DbContext
             entity.ToTable(tb => tb.HasComment("A collection of UNIVERSAL_SUB_CATEGORIES records"));
 
             entity.Property(e => e.Universal_Sub_Category).HasComment("The Universal Sub Category is used to");
+            entity.Property(e => e.Is_Custom).HasAnnotation("Relational:DefaultConstraintName", "DF_UNIVERSAL_SUB_CATEGORIES_Is_Custom");
             entity.Property(e => e.Universal_Sub_Category_Id)
                 .ValueGeneratedOnAdd()
                 .HasComment("The Universal Sub Category Id is used to");
@@ -2693,7 +2579,9 @@ public partial class CsetwebContext : DbContext
 
             entity.ToTable(tb => tb.HasComment("A collection of UNIVERSAL_SUB_CATEGORY_HEADINGS records"));
 
-            entity.Property(e => e.Set_Name).HasDefaultValue("Standards");
+            entity.Property(e => e.Set_Name)
+                .HasDefaultValue("Standards")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_UNIVERSAL_SUB_CATEGORY_HEADINGS_Set_Name");
             entity.Property(e => e.Display_Radio_Buttons).HasComputedColumnSql("(CONVERT([bit],case when [sub_heading_question_description] IS NULL OR len(rtrim(ltrim([sub_heading_question_description])))=(0) OR charindex('?',[sub_heading_question_description])=(0) then (0) else (1) end,(0)))", false);
             entity.Property(e => e.Heading_Pair_Id).ValueGeneratedOnAdd();
 
@@ -2718,21 +2606,47 @@ public partial class CsetwebContext : DbContext
 
             entity.ToTable(tb => tb.HasComment("A collection of USERS records"));
 
-            entity.Property(e => e.IsActive).HasDefaultValue(true);
-            entity.Property(e => e.IsFirstLogin).HasDefaultValue(true);
-            entity.Property(e => e.Lang).HasDefaultValue("en");
-            entity.Property(e => e.PasswordResetRequired).HasDefaultValue(true);
-            entity.Property(e => e.PreventEncrypt).HasDefaultValue(true);
+            entity.Property(e => e.CisaAssessorWorkflow).HasAnnotation("Relational:DefaultConstraintName", "DF_USERS_CisaAssessorWorkflow");
+            entity.Property(e => e.EmailSentCount).HasAnnotation("Relational:DefaultConstraintName", "DF_USERS_EmailSentCount");
+            entity.Property(e => e.Encryption)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_USERS_PreventEncryption");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF__USERS__IsActive__6849492E");
+            entity.Property(e => e.IsFirstLogin)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_USERS_IsFirstLogin");
+            entity.Property(e => e.IsSuperUser).HasAnnotation("Relational:DefaultConstraintName", "DF_USERS_IsSuperUser");
+            entity.Property(e => e.Lang)
+                .HasDefaultValue("en")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_USERS_Lang");
+            entity.Property(e => e.PasswordResetRequired)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_USERS_PasswordResetRequired");
         });
 
         modelBuilder.Entity<USER_DETAIL_INFORMATION>(entity =>
         {
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())");
+            entity.Property(e => e.Id)
+                .HasDefaultValueSql("(newid())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_USER_DETAIL_INFORMATION_Id");
         });
 
         modelBuilder.Entity<USER_EMAIL_HISTORY>(entity =>
         {
             entity.HasOne(d => d.User).WithMany(p => p.USER_EMAIL_HISTORY).HasConstraintName("FK_USER_EMAIL_HISTORY_USERS");
+        });
+
+        modelBuilder.Entity<USER_ROLES>(entity =>
+        {
+            entity.HasOne(d => d.Role).WithMany(p => p.USER_ROLES)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_USER_ROLES_ROLES");
+
+            entity.HasOne(d => d.User).WithMany(p => p.USER_ROLES)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_USER_ROLES_USERS");
         });
 
         modelBuilder.Entity<USER_SECURITY_QUESTIONS>(entity =>
@@ -2767,6 +2681,11 @@ public partial class CsetwebContext : DbContext
             entity.Property(e => e.Weight1).ValueGeneratedNever();
         });
 
+        modelBuilder.Entity<vAllQuestionsOnly>(entity =>
+        {
+            entity.ToView("vAllQuestionsOnly");
+        });
+
         modelBuilder.Entity<vAllSimpleQuestions>(entity =>
         {
             entity.ToView("vAllSimpleQuestions");
@@ -2788,7 +2707,7 @@ public partial class CsetwebContext : DbContext
         });
         modelBuilder.HasSequence<int>("MaturityNodeSequence");
 
-        OnModelCreatingGeneratedProcedures(modelBuilder);
+        OnModelCreatingGeneratedFunctions(modelBuilder);
         OnModelCreatingPartial(modelBuilder);
     }
 

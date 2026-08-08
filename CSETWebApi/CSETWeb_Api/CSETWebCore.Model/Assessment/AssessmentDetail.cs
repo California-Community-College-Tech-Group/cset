@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using CSETWebCore.Model.Maturity;
 using CSETWebCore.Model.Question;
+using CSETWebCore.Model.Demographic;
 
 namespace CSETWebCore.Model.Assessment
 {
@@ -20,6 +21,13 @@ namespace CSETWebCore.Model.Assessment
         public DateTime CreatedDate { get; set; }
         public int? CreatorId { get; set; }
         public string CreatorName { get; set; }
+
+        /// <summary>
+        /// Contains the name of the facilitator contact or the creator (fallback)
+        /// </summary>
+        public string FacilitatorName { get; set; }
+        public bool SelfAssessment { get; set; }
+
         public DateTime? AssessmentDate { get; set; }
         public DateTime? AssessmentEffectiveDate { get; set; }
         public string FacilityName { get; set; }
@@ -36,15 +44,19 @@ namespace CSETWebCore.Model.Assessment
         public string DiagramImage { get; set; }
 
 
-        public int? SectorId { get; set; }
-        public int? IndustryId { get; set; }
+        /// <summary>
+        /// A list of sector/subsector pairs 
+        /// </summary>
+        public List<SectorSubsector> SectorSubsectors { get; set; }
+
 
 
         // Selected features of the assessment
         public bool UseStandard { get; set; }
         public bool UseDiagram { get; set; }
         public bool UseMaturity { get; set; }
-        public bool? IsAcetOnly { get; set; }
+
+
         public bool? IseSubmitted { get; set; }
         public bool? ISE_StateLed { get; set; }
 
@@ -63,6 +75,9 @@ namespace CSETWebCore.Model.Assessment
         /// </summary>
         public string Origin { get; set; }
 
+        public bool AssessorMode { get; set; }
+
+        public bool? Done { get; set; }
         // Selected maturity model and the target level
         public MaturityModel MaturityModel { get; set; }
 

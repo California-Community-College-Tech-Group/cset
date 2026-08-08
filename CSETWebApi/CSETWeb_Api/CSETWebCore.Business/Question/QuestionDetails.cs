@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -19,6 +19,8 @@ namespace CSETWebCore.Business.Question
         public int AssessmentId { get; set; }
 
         public int QuestionId { get; set; }
+
+        public int AnswerId { get; set; }
 
         public int SelectedStandardTabIndex { get; set; }
 
@@ -39,6 +41,8 @@ namespace CSETWebCore.Business.Question
 
 
         public bool IsDetailAndInfo { get; set; }
+
+        public bool? overRide { get; set; }
 
 
         /// <summary>

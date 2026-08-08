@@ -1,43 +1,45 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Security.Principal;
-using System.Text.RegularExpressions;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Notification;
 using CSETWebCore.Interfaces.User;
+using CSETWebCore.Model.Auth;
 using CSETWebCore.Model.Authentication;
 using CSETWebCore.Model.Contact;
 using CSETWebCore.Model.User;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Logging;
+using SixLabors.ImageSharp;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
 
 namespace CSETWebCore.Helpers
 {
     public class UserAuthentication : IUserAuthentication
     {
+
         private readonly IPasswordHash _password;
         private readonly IUserBusiness _userBusiness;
         private readonly ILocalInstallationHelper _localInstallationHelper;
         private readonly ITokenManager _transactionSecurity;
         private readonly INotificationBusiness _notificationBusiness;
         private readonly IConfiguration _configuration;
+        private readonly ILogger<UserAuthentication> _logger;
         private CSETContext _context;
 
         public UserAuthentication(IPasswordHash password, IUserBusiness userBusiness,
             ILocalInstallationHelper localInstallationHelper, ITokenManager transactionSecurity,
             INotificationBusiness notificationBusiness, IConfiguration configuration,
-            CSETContext context)
+            CSETContext context, ILogger<UserAuthentication> logger)
         {
             _password = password;
             _transactionSecurity = transactionSecurity;
@@ -46,6 +48,7 @@ namespace CSETWebCore.Helpers
             _notificationBusiness = notificationBusiness;
             _configuration = configuration;
             _context = context;
+            _logger = logger;
         }
 
         public LoginResponse Authenticate(Login login)
@@ -61,6 +64,7 @@ namespace CSETWebCore.Helpers
             // Read directly from the database; UserManager does not read password and salt, in order to keep them more private
             loginUser = _context.USERS.Where(x => x.PrimaryEmail == login.Email).FirstOrDefault();
 
+
             if (loginUser == null)
             {
                 return null;
@@ -70,6 +74,12 @@ namespace CSETWebCore.Helpers
             {
                 return null;
             }
+
+            var roles = (from u in _context.USERS
+                         join ur in _context.USER_ROLES on u.UserId equals ur.UserId
+                         join r in _context.ROLES on ur.RoleId equals r.RoleId
+                         where u.UserId == loginUser.UserId
+                         select r.RoleName).ToList();
 
             List<PASSWORD_HISTORY> tempPasswords = _context.PASSWORD_HISTORY.Where(password => password.UserId == loginUser.UserId && password.Is_Temp).ToList();
 
@@ -127,7 +137,8 @@ namespace CSETWebCore.Helpers
                 ExportExtension = IOHelper.GetExportFileExtension(login.Scope),
                 ImportExtensions = IOHelper.GetImportFileExtensions(login.Scope),
                 LinkerTime = new BuildNumberHelper().GetLinkerTime(),
-                IsFirstLogin = loginUser.IsFirstLogin
+                IsFirstLogin = loginUser.IsFirstLogin,
+                Roles = roles.Any() ? roles : ["USER"]
             };
 
 
@@ -156,22 +167,34 @@ namespace CSETWebCore.Helpers
         /// </summary>
         /// <param name="login"></param>
         /// <returns></returns>
-        public LoginResponse AuthenticateStandalone(Login login, ITokenManager tokenManager)
+        public async Task<LoginResponse> AuthenticateStandalone(Login login, ITokenManager tokenManager)
         {
-            int? assessmentId = ((TokenManager)tokenManager).GetAssessmentId();
+            int? assessmentId = null;
 
-            assessmentId = assessmentId == 0 ? null : assessmentId;
-
-            int userIdSO = 100;
-            string primaryEmailSO = "";
+            // Safely try to get assessment ID from token if one exists
+            try
+            {
+                if (tokenManager is TokenManager tm)
+                {
+                    assessmentId = tm.GetAssessmentId();
+                    assessmentId = assessmentId == 0 ? null : assessmentId;
+                }
+            }
+            catch (Exception ex)
+            {
+                // If no valid token exists yet, assessmentId remains null
+                _logger.LogWarning(ex, "Failed to get assessment ID from token");
+                assessmentId = null;
+            }
 
             // Read the file system for the LOCAL-INSTALLATION file put there at install time
             if (!_localInstallationHelper.IsLocalInstallation())
             {
                 // this is not a local install.  Return what we know about this user (if anything).
-                if (tokenManager.Payload("userid") != null)
+                var userIdPayload = tokenManager.Payload("userid");
+                if (userIdPayload != null && int.TryParse(userIdPayload, out int userId))
                 {
-                    var loginUser = _context.USERS.Where(x => x.UserId == int.Parse(tokenManager.Payload("userid"))).FirstOrDefault();
+                    var loginUser = await _context.USERS.FirstOrDefaultAsync(x => x.UserId == userId);
 
                     if (loginUser != null)
                     {
@@ -198,59 +221,71 @@ namespace CSETWebCore.Helpers
             }
 
             string name = null;
+            string primaryEmailSO = "";
 
-            name = Environment.UserName;
+            name = SanitizeUsername(Environment.UserName);
             name = string.IsNullOrWhiteSpace(name) ? "Local" : name;
-
             primaryEmailSO = name;
-            //check for legacy default email for local installation and set to new standard
-            var userOrg = _context.USERS.Where(x => x.PrimaryEmail == primaryEmailSO + "@myorg.org").FirstOrDefault();
-            if (userOrg != null)
-            {
-                string tmp = userOrg.PrimaryEmail.Split('@')[0];
-                userOrg.PrimaryEmail = tmp;
-                if (_context.USERS.Where(x => x.PrimaryEmail == tmp).FirstOrDefault() == null)
-                    _context.SaveChanges();
-                primaryEmailSO = userOrg.PrimaryEmail;
-            }
-            else
-            {
-                //check for legacy default local usernames (in the form HOSTNAME\USERNAME)
-                string regex = @"^.*(\\)" + primaryEmailSO + "$";
-                var allUsers = _context.USERS.ToList();
-                var legacyUser = allUsers.Where(x => Regex.Match(x.PrimaryEmail, regex).Success).FirstOrDefault();
-                if (legacyUser != null)
-                {
-                    string tmp = legacyUser.PrimaryEmail.Split('\\')[1];
-                    legacyUser.PrimaryEmail = tmp;
-                    if (_context.USERS.Where(x => x.PrimaryEmail == tmp).FirstOrDefault() == null)
-                        _context.SaveChanges();
-                    primaryEmailSO = legacyUser.PrimaryEmail;
-                }
-            }
 
+            // Look for any local account user (IsLocalAccount == true)
+            var user = await _context.USERS.FirstOrDefaultAsync(x => x.IsLocalAccount);
 
-            var user = _context.USERS.Where(x => x.PrimaryEmail == primaryEmailSO).FirstOrDefault();
             if (user == null)
             {
+                // Create user if none exists, and mark it as local
                 UserDetail ud = new UserDetail()
                 {
                     Email = primaryEmailSO,
                     FirstName = name,
                     LastName = ""
                 };
-                UserCreateResponse userCreateResponse = _userBusiness.CreateUser(ud, _context);
 
-                _context.SaveChanges();
-                //update the userid 1 to the new user
-                var tempu = _context.USERS.Where(x => x.PrimaryEmail == primaryEmailSO).FirstOrDefault();
-                if (tempu != null)
-                    userIdSO = tempu.UserId;
-                _localInstallationHelper.determineIfUpgradedNeededAndDoSo(userIdSO, _context);
+                UserCreateResponse userCreateResponse = _userBusiness.CreateUser(ud, _context);
+                await _context.SaveChangesAsync();
+
+                // Fetch the newly created user (by PrimaryEmail) and set IsLocalAccount = true
+                user = await _context.USERS.FirstOrDefaultAsync(x => x.PrimaryEmail == primaryEmailSO);
+                if (user != null && !user.IsLocalAccount)
+                {
+                    user.IsLocalAccount = true;
+                    await _context.SaveChangesAsync();
+                }
+
+                if (user == null)
+                {
+                    // Could not create or find the user
+                    return null;
+                }
+
+                _localInstallationHelper.determineIfUpgradedNeededAndDoSo(user.UserId, _context);
             }
-            else
+
+            int localUserId = user.UserId;
+
+            // Add the local user to ASSESSMENT_CONTACTS if they're accessing an existing assessment
+            if (assessmentId.HasValue && assessmentId.Value > 0)
             {
-                userIdSO = user.UserId;
+                var existingContact = await _context.ASSESSMENT_CONTACTS
+                    .FirstOrDefaultAsync(ac => ac.Assessment_Id == assessmentId.Value && ac.UserId == localUserId);
+
+                if (existingContact == null)
+                {
+                    var assessmentContact = new ASSESSMENT_CONTACTS
+                    {
+                        Assessment_Id = assessmentId.Value,
+                        UserId = localUserId,
+                        FirstName = name,
+                        LastName = "",
+                        PrimaryEmail = primaryEmailSO,
+                        AssessmentRoleId = Constants.Constants.UserRoleAdmin, // Admin role
+                        Invited = true
+                    };
+
+                    // Commenting out for now.  Deleting an assessment and refreshing My Assessments 
+                    // results in this code creating a brand new A_C record, effectively "un-deleting it"
+                    //_context.ASSESSMENT_CONTACTS.Add(assessmentContact);
+                    //await _context.SaveChangesAsync();
+                }
             }
 
             if (string.IsNullOrEmpty(primaryEmailSO))
@@ -258,27 +293,25 @@ namespace CSETWebCore.Helpers
                 return null;
             }
 
-
             // Generate a token for this user
-            string token = _transactionSecurity.GenerateToken(userIdSO, null, login.TzOffset, -1, assessmentId, null, login.Scope);
+            string token = _transactionSecurity.GenerateToken(localUserId, null, login.TzOffset, -1, assessmentId, null, login.Scope);
 
             // Build response object
             var resp = new LoginResponse
             {
                 Token = token,
                 Email = primaryEmailSO,
-                Lang = user == null ? "en" : user.Lang ?? "en",
+                Lang = user.Lang ?? "en",
                 UserFirstName = name,
                 UserLastName = "",
                 IsSuperUser = false,
                 ResetRequired = false,
-                UserId = userIdSO,
+                UserId = localUserId,
                 ExportExtension = IOHelper.GetExportFileExtension(login.Scope),
                 ImportExtensions = IOHelper.GetImportFileExtensions(login.Scope),
                 LinkerTime = new BuildNumberHelper().GetLinkerTime(),
                 IsFirstLogin = user?.IsFirstLogin ?? false
             };
-
 
             return resp;
         }
@@ -315,6 +348,20 @@ namespace CSETWebCore.Helpers
             return key;
         }
 
+        /// <summary>
+        /// Sanitizes a username by removing potentially harmful characters.
+        /// </summary>
+        /// <param name="username">The username to sanitize</param>
+        /// <returns>Sanitized username</returns>
+        private string SanitizeUsername(string username)
+        {
+            if (string.IsNullOrWhiteSpace(username))
+                return username;
+
+            // Remove potentially harmful characters and limit length
+            var sanitized = System.Text.RegularExpressions.Regex.Replace(username, @"[^\w\-._@]", "");
+            return sanitized.Length > 50 ? sanitized.Substring(0, 50) : sanitized;
+        }
 
         /// <summary>
         /// Emulates credential authentication solely by providing
@@ -340,6 +387,87 @@ namespace CSETWebCore.Helpers
 
             // Generate a token for this user and add to the response
             string token = _transactionSecurity.GenerateToken(null, login.AccessKey, login.TzOffset, -1, null, null, login.Scope);
+            resp.Token = token;
+
+            return resp;
+        }
+
+
+        /// <summary>
+        /// Verifies the token issued by the OIDC IdP and returns a
+        /// CSET-issued token for use within the application.
+        ///
+        /// 1. Validate the OIDC token (handled by the [Authorize] attribute on the controller method)
+        /// 2. Look up the user based on the email claim in the OIDC token
+        /// 3. If the user exists, generate and return a CSET-signed token
+        /// </summary>
+        public async Task<LoginResponse> ExchangeToken(ClaimsPrincipal user, string tzOffset, string scope)
+        {
+            if (!user.Identity.IsAuthenticated)
+            {
+                throw new UnauthorizedAccessException("User not authenticated.");
+            }
+
+            var authSettings = _configuration
+                .GetSection("Auth")
+                .Get<AuthSettings>()
+                ?? throw new InvalidOperationException("Auth settings are missing.");
+
+            var userName = user.FindFirstValue(authSettings.OIDC.ClaimUsernameProperty ?? "preferred_username")
+                ?? throw new InvalidOperationException("Username claim not found in token.");
+
+            var email = user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email)
+                ?? throw new InvalidOperationException("Email claim not found in token.");
+
+           
+
+            // Locate the CSET user record via the email claim
+            var dbUser = _context.USERS.FirstOrDefault(x => x.PrimaryEmail == email);
+
+
+            // if the user is not yet defined in CSET, create them
+            if (!String.IsNullOrEmpty(email) && dbUser == null)
+            {
+                var givenName = user.FindFirstValue(ClaimTypes.GivenName);
+                var surname = user.FindFirstValue(ClaimTypes.Surname);
+
+                dbUser = new USERS { 
+                    PrimaryEmail = email, 
+                    FirstName = givenName, 
+                    LastName = surname 
+                };
+                _context.USERS.Add(dbUser);
+                _context.SaveChanges();
+
+
+                var dbUserRole = new USER_ROLES { 
+                    RoleId = Constants.Constants.UserRoleUser, 
+                    UserId = dbUser.UserId 
+                };
+                _context.USER_ROLES.Add(dbUserRole);
+                _context.SaveChanges();
+            }
+
+
+            // Build response object
+            var resp = new LoginResponse
+            {
+                UserId = dbUser.UserId,
+                Email = dbUser.PrimaryEmail,
+                Lang = dbUser.Lang,
+                UserFirstName = dbUser.FirstName,
+                UserLastName = dbUser.LastName,
+                IsSuperUser = dbUser.IsSuperUser,
+                ResetRequired = dbUser.PasswordResetRequired,
+                ExportExtension = IOHelper.GetExportFileExtension(""),
+                ImportExtensions = IOHelper.GetImportFileExtensions(""),
+                IsFirstLogin = dbUser.IsFirstLogin,
+                LinkerTime = new BuildNumberHelper().GetLinkerTime()
+            };
+
+
+            // Generate a token for this user and add to the response
+            string token = _transactionSecurity.GenerateToken(dbUser.UserId, null, tzOffset, -1, null, null, scope);
             resp.Token = token;
 
             return resp;

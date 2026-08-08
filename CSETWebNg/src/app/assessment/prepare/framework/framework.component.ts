@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,10 +28,11 @@ import { Frameworks, SelectedTier } from '../../../models/frameworks.model';
 import { NavigationService } from '../../../services/navigation/navigation.service';
 
 @Component({
-  selector: 'app-framework',
-  templateUrl: './framework.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-framework',
+    templateUrl: './framework.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class FrameworkComponent implements OnInit {
   frameworks: Frameworks;
@@ -54,8 +55,8 @@ export class FrameworkComponent implements OnInit {
         this.frameworks = data;
       },
       error => {
-        console.log('Error getting all frameworks: ' + (<Error>error).name + (<Error>error).message);
-        console.log('Error getting all frameworks: ' + (<Error>error).stack);
+        console.error('Error getting all frameworks: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error getting all frameworks: ' + (<Error>error).stack);
       });
   }
 

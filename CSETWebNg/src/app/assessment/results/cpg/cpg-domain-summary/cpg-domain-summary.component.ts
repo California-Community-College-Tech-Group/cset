@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,17 +21,22 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnChanges, OnInit, SimpleChanges, ViewEncapsulation } from '@angular/core';
 
 @Component({
-  selector: 'app-cpg-domain-summary',
-  templateUrl: './cpg-domain-summary.component.html',
-  styleUrls: ['./cpg-domain-summary.component.scss']
+    selector: 'app-cpg-domain-summary',
+    templateUrl: './cpg-domain-summary.component.html',
+    styleUrls: ['./cpg-domain-summary.component.scss'],
+    standalone: false,
+    encapsulation: ViewEncapsulation.None
 })
-export class CpgDomainSummaryComponent implements OnInit {
+export class CpgDomainSummaryComponent implements OnInit, OnChanges {
 
   @Input()
-  answerDistribByDomain = [];
+  distrib = [];
+
+  chartWidth = 700;
+  view = [this.chartWidth, 300];
 
   xAxisTicks = [0, 25, 50, 75, 100];
   answerDistribColorScheme = { domain: ['#28A745', '#007bff', '#FFC107', '#DC3545', '#c8c8c8'] };
@@ -43,6 +48,33 @@ export class CpgDomainSummaryComponent implements OnInit {
    * 
    */
   ngOnInit(): void {
+    this.resizeChart();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['answerDistribByDomain']) {
+      this.resizeChart();
+    }
+  }
+
+  /**
+   * Tries to calculate a reasonable consistent height for the chart 
+   * based on the number of bars displayed. 
+   */
+  resizeChart(): void {
+    const barHeight = 32; // appropriate for short non-wrapping domain names like CPG has
+    const barGap = 10;
+    const ticksHeight = 35;
+
+    if (!this.distrib) {
+      return;
+    }
+
+    let chartHeight = this.distrib.length * barHeight + 
+      (this.distrib.length - 1) * barGap +
+      ticksHeight;
+
+    this.view = [this.chartWidth, chartHeight];
   }
 
   /**

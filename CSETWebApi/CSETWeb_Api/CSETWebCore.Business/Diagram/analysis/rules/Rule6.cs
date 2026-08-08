@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -65,7 +65,7 @@ namespace CSETWeb_Api.BusinessLogic.BusinessManagers.Diagram.analysis.rules
                     }
 
                     String text = String.Format(rule6, headName, tailName).Replace("\n", " ");
-                    SetLineMessage(headComponent,tailComponent, text, 6); // 6 because rule6 was violated
+                    SetLineMessage(headComponent, tailComponent, text, 6); // 6 because rule6 was violated
                 }
             }
         }

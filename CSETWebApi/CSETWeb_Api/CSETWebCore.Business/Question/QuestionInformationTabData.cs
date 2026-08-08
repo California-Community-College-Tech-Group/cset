@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -9,15 +9,11 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
-using CSETWebCore.Business.Acet;
-using CSETWebCore.Business.Reports;
 using CSETWebCore.Constants;
-using CSETWebCore.DataLayer.Manual;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Helpers;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Model.Question;
-
 
 
 namespace CSETWebCore.Business.Question
@@ -190,6 +186,14 @@ namespace CSETWebCore.Business.Question
                     requirement.Supplemental_Info = reqOverlay.SupplementalInfo;
                 }
 
+                // We use an answerid of 0 because there is no need to resolve 
+                // parameters here -- we are in Questions mode, so just format the
+                // parameter tokens for display
+                var parmSub = new ParameterSubstitution(_context, _tokenManager);
+                requirement.Requirement_Text =
+                    parmSub.ResolveParameters(requirement.Requirement_Id, 0, requirement.Requirement_Text);
+
+
                 var cat = _overlay.GetPropertyValue("STANDARD_CATEGORY", requirement.Standard_Sub_Category.ToLower(), _lang);
                 if (cat != null)
                 {
@@ -220,7 +224,7 @@ namespace CSETWebCore.Business.Question
                 tabData.SupplementalInfo = FormatSupplementalInfo(tabData.SupplementalInfo);
 
 
-                var refBuilder = new Helpers.ReferencesBuilder(_context);
+                var refBuilder = new Helpers.ReferencesBuilder(_context, _tokenManager);
                 refBuilder.BuildReferenceDocuments(requirement.Requirement_Id,
                     out List<ReferenceDocLink> sourceDocList,
                     out List<ReferenceDocLink> additionalDocList);
@@ -263,7 +267,7 @@ namespace CSETWebCore.Business.Question
                             QuestionText = q.Simple_Question
                         };
 
-            this.QuestionsList = query.ToList();
+            this.QuestionsList = query.Distinct().ToList();
 
 
             RequirementTabData tabData = new RequirementTabData();
@@ -388,7 +392,7 @@ namespace CSETWebCore.Business.Question
             ShowSALLevel = true;
             ExaminationApproach = requirement.ExaminationApproach;
 
-            var refBuilder = new Helpers.ReferencesBuilder(_context);
+            var refBuilder = new Helpers.ReferencesBuilder(_context, _tokenManager);
             refBuilder.BuildReferenceDocuments(requirement.Requirement_Id,
                     out List<ReferenceDocLink> sourceDocList,
                     out List<ReferenceDocLink> additionalDocList);
@@ -456,7 +460,7 @@ namespace CSETWebCore.Business.Question
 
                     ShowSALLevel = true;
 
-                    var refBuilder = new Helpers.ReferencesBuilder(_context);
+                    var refBuilder = new Helpers.ReferencesBuilder(_context, _tokenManager);
                     refBuilder.BuildReferenceDocuments(frameworkData.RequirementID, out List<ReferenceDocLink> sourceDocList, out List<ReferenceDocLink> additionalDocList);
 
                     SetFrameworkQuestions(frameworkData.RequirementID);
@@ -486,11 +490,16 @@ namespace CSETWebCore.Business.Question
 
                 List<ComponentOverrideLinkInfo> tmpList = new List<ComponentOverrideLinkInfo>();
 
-
                 foreach (COMPONENT_QUESTIONS componentType in _context.COMPONENT_QUESTIONS.Where(x => x.Question_Id == info.QuestionID))
                 {
                     bool enabled = info.HasComponentsForTypeAtSal(componentType.Component_Symbol_Id, salLevel);
-                    COMPONENT_SYMBOLS componentTypeData = info.DictionaryComponentInfo[componentType.Component_Symbol_Id];
+
+                    var found = info.DictionaryComponentInfo.TryGetValue(componentType.Component_Symbol_Id, out COMPONENT_SYMBOLS componentTypeData);
+                    if (!found)
+                    {
+                        continue;
+                    }
+
                     tmpList.Add(new ComponentOverrideLinkInfo()
                     {
                         Component_Symbol_Id = componentTypeData.Component_Symbol_Id,
@@ -503,7 +512,7 @@ namespace CSETWebCore.Business.Question
                 var reqid = _context.REQUIREMENT_QUESTIONS_SETS.Where(x => x.Question_Id == info.QuestionID).First().Requirement_Id;
 
 
-                var refBuilder = new Helpers.ReferencesBuilder(_context);
+                var refBuilder = new Helpers.ReferencesBuilder(_context, _tokenManager);
                 refBuilder.BuildReferenceDocuments(reqid,
                     out List<ReferenceDocLink> sourceDocList,
                     out List<ReferenceDocLink> additionalDocList);
@@ -569,6 +578,12 @@ namespace CSETWebCore.Business.Question
                 tabData.ExaminationApproach = info.MaturityQuestion.Examination_Approach;
 
 
+                //Include details stored in MATURITY_QUESTION_PROPS
+                tabData.Measurement = info.MaturityQuestion.MATURITY_QUESTION_PROPS.FirstOrDefault(x => x.PropertyName == "MEASUREMENT")?.PropertyValue;
+                tabData.Attestation = info.MaturityQuestion.MATURITY_QUESTION_PROPS.FirstOrDefault(x => x.PropertyName == "ATTESTATION")?.PropertyValue;
+
+
+
                 // apply an overlay if one exists
                 var lang = _tokenManager.GetCurrentLanguage();
 
@@ -583,7 +598,7 @@ namespace CSETWebCore.Business.Question
                 RequirementsData = tabData;
 
 
-                var refBuilder = new Helpers.ReferencesBuilder(_context);
+                var refBuilder = new Helpers.ReferencesBuilder(_context, _tokenManager);
                 refBuilder.BuildRefDocumentsForMaturityQuestion(info.QuestionID,
                     out List<ReferenceDocLink> sourceDocList,
                     out List<ReferenceDocLink> additionalDocList);
@@ -595,7 +610,7 @@ namespace CSETWebCore.Business.Question
 
                 // Translation of Quesiton Reference Text
                 var translatedGroup = _overlay.GetMaturityQuestion(info.QuestionID, lang);
-                for (int i  = 0; i < ReferenceTextList.Count; i++)
+                for (int i = 0; i < ReferenceTextList.Count; i++)
                 {
                     if (translatedGroup?.ReferenceText != null)
                     {

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -69,3 +69,15 @@ export interface PotentialQuestions {
   answer?: string;
 }
 
+export interface UserRole {
+  firstName: string;
+  lastName: string;
+  primaryEmail: string;
+  roleName: string;
+  roleId: number;
+  userId: number;
+}
+export interface Roles {
+  roleName: string;
+  roleId: number;
+}

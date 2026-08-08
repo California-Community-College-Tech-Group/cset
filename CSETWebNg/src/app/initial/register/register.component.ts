@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,14 +27,15 @@ import { AuthenticationService } from '../../services/authentication.service';
 import { EmailService } from '../../services/email.service';
 import { AlertComponent } from '../../dialogs/alert/alert.component';
 import { MatDialog } from '@angular/material/dialog';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { ConfigService } from '../../services/config.service';
 
 @Component({
-  selector: 'app-register',
-  templateUrl: './register.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-register',
+    templateUrl: './register.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 
 export class RegisterComponent implements OnInit {
@@ -109,7 +110,7 @@ export class RegisterComponent implements OnInit {
           data: { messageText: this.errorMessage }
         })
           .afterClosed().subscribe();
-        console.log('Error Creating User Account: ' + error.message);
+        console.error('Error Creating User Account: ' + error.message);
       });
   }
 
@@ -124,7 +125,7 @@ export class RegisterComponent implements OnInit {
           this.SecurityQuestions = data;
           this.model.securityQuestion1 = data[0].securityQuestion;
         },
-        error => console.log('Error retrieving security questions: ' + error.message)
+        error => console.error('Error retrieving security questions: ' + error.message)
       );
   }
 }

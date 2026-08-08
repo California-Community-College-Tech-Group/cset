@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -25,6 +25,7 @@ namespace CSETWebCore.Model.Set
         public bool IsUploaded { get; set; }
         public bool Selected { get; set; }
 
+        public string Language { get; set; }
         /// <summary>
         /// To distinguish the documents whose information can be edited.
         /// </summary>

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,29 +21,31 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { ReportAnalysisService } from '../../../services/report-analysis.service';
 import { ReportService } from '../../../services/report.service';
 import { QuestionsService } from '../../../services/questions.service';
 import { ConfigService } from '../../../services/config.service';
 import { MaturityService } from '../../../services/maturity.service';
 import { AssessmentService } from '../../../services/assessment.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { Title } from '@angular/platform-browser';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-sd-owner-comments-mfr',
   templateUrl: './sd-owner-comments-mfr.component.html',
-  styleUrls: ['../../reports.scss']
+  styleUrls: ['../../reports.scss'],
+  standalone: false
 })
 
 export class SdOwnerCommentsMfrComponent {
-  translationTabTitle: any;
   response: any = null;
   remarks: string;
   loading: boolean = false;
   questionAliasSingular: string;
   aliasTranslated: string;
+  info: AssessmentDetail;
 
   constructor(
     public analysisSvc: ReportAnalysisService,
@@ -58,17 +60,15 @@ export class SdOwnerCommentsMfrComponent {
 
   ngOnInit(): void {
     this.loading = true;
-    
-    this.translationTabTitle = this.tSvc.selectTranslate('reports.core.rra.cmfr.report title')
-    .subscribe(value =>
-      this.titleService.setTitle(this.tSvc.translate('reports.core.rra.cmfr.report title') + ' - ' + this.configSvc.behaviors.defaultTitle));
-  
 
-    this.maturitySvc.getCommentsMarked().subscribe(
+    this.tSvc.selectTranslate('core.rra.cmfr.report title', {}, { scope: 'reports' })
+      .subscribe(title =>
+        this.titleService.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle));
+
+
+    this.maturitySvc.getReportComments().subscribe(
       (r: any) => {
         this.response = r;
-        console.log("this.response");
-        console.log(this.response);
 
         // until we define a singular version in the maturity model database table, just remove (hopefully) the last 's'
         this.questionAliasSingular = this.response?.information.questionsAlias.slice(0, -1);
@@ -76,12 +76,17 @@ export class SdOwnerCommentsMfrComponent {
 
         this.loading = false;
       },
-      error => console.log('Comments Marked Report Error: ' + (<Error>error).message)
+      error => console.error('Comments Marked Report Error: ' + (<Error>error).message)
     );
 
     this.assessSvc.getOtherRemarks().subscribe((resp: any) => {
       this.remarks = resp;
     });
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
+    );
   }
 
   getQuestion(q) {

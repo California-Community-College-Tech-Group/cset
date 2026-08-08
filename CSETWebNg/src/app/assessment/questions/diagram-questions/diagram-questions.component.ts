@@ -1,7 +1,7 @@
 import { CompletionService } from './../../../services/completion.service';
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -33,10 +33,13 @@ import { MatDialogRef, MatDialog } from '@angular/material/dialog';
 import { QuestionFiltersComponent } from '../../../dialogs/question-filters/question-filters.component';
 import { QuestionFilterService } from '../../../services/filtering/question-filter.service';
 import { ConfigService } from '../../../services/config.service';
+import { lastValueFrom } from 'rxjs';
+import { TranslocoService } from '@jsverse/transloco';
 
 @Component({
   selector: 'app-diagram-questions',
-  templateUrl: './diagram-questions.component.html'
+  templateUrl: './diagram-questions.component.html',
+  standalone: false
 })
 export class DiagramQuestionsComponent implements OnInit {
 
@@ -46,6 +49,8 @@ export class DiagramQuestionsComponent implements OnInit {
 
   filterDialogRef: MatDialogRef<QuestionFiltersComponent>;
 
+  msgUnansweredEqualsNo = '';
+
   constructor(
     public assessSvc: AssessmentService,
     public configSvc: ConfigService,
@@ -54,6 +59,7 @@ export class DiagramQuestionsComponent implements OnInit {
     public completionSvc: CompletionService,
     public filterSvc: QuestionFilterService,
     public navSvc: NavigationService,
+    public tSvc: TranslocoService,
     private dialog: MatDialog
   ) {
     if (this.assessSvc.assessment == null) {
@@ -63,11 +69,18 @@ export class DiagramQuestionsComponent implements OnInit {
         });
     }
     localStorage.setItem("questionSet", "Component");
-    this.assessSvc.currentTab = 'questions';
+    this.assessSvc.setCurrentTab('questions');
   }
 
   ngOnInit() {
     this.loadQuestions();
+
+    // listen for changes to overrides so that we can reload
+    this.questionsSvc.questionOverrideSubject.subscribe((x) => {
+      if (x) {
+        this.loadQuestions();
+      }
+    });
   }
 
   /**
@@ -80,29 +93,30 @@ export class DiagramQuestionsComponent implements OnInit {
   /**
    * Retrieves the complete list of questions
    */
-  loadQuestions() {
-    const magic = this.navSvc.getMagic();
-    this.questionsSvc.getComponentQuestionsList().subscribe(
-      (response: QuestionResponse) => {
-        this.questionsSvc.questions = response;
-        this.categories = response.categories;
-        this.loaded = true;
+  async loadQuestions() {
+    try {
+      // set the message with the current "no" answer value.
+      this.msgUnansweredEqualsNo = this.tSvc.translate('questions.unanswered equals no', { 'no-ans': this.questionsSvc.answerButtonLabel('', 'N') });
 
-        this.completionSvc.setQuestionArray(response);
+      const response: QuestionResponse = await lastValueFrom(this.questionsSvc.getComponentQuestionsList());
 
-        this.refreshQuestionVisibility();
-      },
-      error => {
-        console.log(
-          'Error getting questions: ' +
-          (<Error>error).name +
-          (<Error>error).message
-        );
-        console.log('Error getting questions: ' + (<Error>error).stack);
-      }
-    );
+      this.questionsSvc.questions = response;
+      this.categories = response.categories;
+      this.loaded = true;
+
+      this.completionSvc.structure = response;
+      this.completionSvc.setQuestionArray();
+
+      this.refreshQuestionVisibility();
+    } catch (error) {
+      console.error(
+        'Error getting questions: ' +
+        (<Error>error).name +
+        (<Error>error).message
+      );
+      console.error('Error getting questions: ' + (<Error>error).stack);
+    }
   }
-
 
   /**
    * Controls the mass expansion/collapse of all subcategories on the screen.
@@ -117,8 +131,8 @@ export class DiagramQuestionsComponent implements OnInit {
   }
 
   /**
- *
- */
+   *
+   */
   showFilterDialog() {
     this.filterDialogRef = this.dialog.open(QuestionFiltersComponent);
     this.filterDialogRef.componentInstance.filterChanged.asObservable().subscribe(() => {
@@ -132,11 +146,11 @@ export class DiagramQuestionsComponent implements OnInit {
   }
 
   /**
-  * Re-evaluates the visibility of all questions/subcategories/categories
-  * based on the current filter settings.
-  * Also re-draws the sidenav category tree, skipping categories
-  * that are not currently visible.
-  */
+    * Re-evaluates the visibility of all questions/subcategories/categories
+    * based on the current filter settings.
+    * Also re-draws the sidenav category tree, skipping categories
+    * that are not currently visible.
+    */
   refreshQuestionVisibility() {
     this.filterSvc.evaluateFiltersForCategories(this.categories);
   }

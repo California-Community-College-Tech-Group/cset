@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,17 +24,17 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CodeEditorComponent, CodeEditorService, CodeModel } from '@ngstack/code-editor';
 import { saveAs } from 'file-saver';
-import { editor } from 'monaco-editor/esm/vs/editor/editor.api';
+import type { editor } from 'monaco-editor';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
-import * as screenfull from "screenfull";
-import { Screenfull } from "screenfull";
-import { FileItem, FileUploader } from 'ng2-file-upload';
+import { FileItem, FileUploader } from '../modules/ng2-file-upload';
 import { XmlCompletionItemProvider } from '../models/xmlCompletionItemProvider.model';
 import { ConfigService } from '../services/config.service';
 import { FileUploadClientService, LinkedSet } from '../services/file-client.service';
+import { ThemeService } from '../services/theme.service';
 import { XmlFormatterFactory } from './formatting/xml-formatter';
 import { XmlFormattingEditProvider } from './formatting/xml-formatting-edit-provider';
+
 
 export class ImportFormData {
   public name: string;
@@ -45,7 +45,8 @@ export class ImportFormData {
   selector: 'app-import',
   templateUrl: './import.component.html',
   // eslint-disable-next-line
-  host: { class: 'd-flex flex-11a w-100' }
+  host: { class: 'd-flex flex-11a w-100' },
+  standalone: false,
 })
 export class ImportComponent implements OnInit, OnDestroy {
   public uploader: FileUploader;
@@ -88,9 +89,7 @@ export class ImportComponent implements OnInit, OnDestroy {
     schemas: []
   };
 
-  public fileOverBase(e: any): void {
-    this.fileOverStateObservable.next(e);
-  }
+
 
   public fileOverModuleBase(e: any): void {
     this.fileOverModuleStateObservable.next(e);
@@ -98,10 +97,6 @@ export class ImportComponent implements OnInit, OnDestroy {
 
   public onModelChange(event) {
     this.moduleCode = event;
-  }
-
-  public fileOverAnother(e: any): void {
-    this.hasAnotherDropZoneOver = e;
   }
 
   public onModuleFileChanged(event) {
@@ -127,7 +122,19 @@ export class ImportComponent implements OnInit, OnDestroy {
       formatOnPaste: true,
       formatOnType: true,
       automaticLayout: true,
-      quickSuggestions: true
+      quickSuggestions: true,
+      readOnly: false,
+      selectOnLineNumbers: true,
+      minimap: { enabled: false },
+      scrollbar: {
+        vertical: 'auto',
+        horizontal: 'auto',
+        useShadows: false
+      },
+      overviewRulerLanes: 0,
+      hideCursorInOverviewRuler: true,
+      overviewRulerBorder: false,
+      fixedOverflowWidgets: true
     };
   }
   get codeChecked(): boolean {
@@ -161,13 +168,14 @@ export class ImportComponent implements OnInit, OnDestroy {
 
     if (this.lang === 'json') {
       this.fileClient.getJSONExportSet(setName).subscribe(s => {
+        const formattedJson = JSON.stringify(JSON.parse(s), null, '\t');
         this.codeModel = {
           language: 'json',
           uri: 'main.json',
-          value: JSON.stringify(JSON.parse(s), null, '\t'),
+          value: formattedJson,
           schemas: this.jsonCodeModel.schemas
         };
-
+        this.moduleCode = formattedJson;
 
       });
     } else {
@@ -178,6 +186,7 @@ export class ImportComponent implements OnInit, OnDestroy {
           value: s,
           schemas: this.xmlCodeModel.schemas
         };
+        this.moduleCode = s;
       });
     }
   }
@@ -213,10 +222,33 @@ export class ImportComponent implements OnInit, OnDestroy {
         }
       },
       e => {
-        console.error(e)
-        for (let key in e.error.errors) {
-          this.errors.push(`${e.error.errors[key]}`);
+        console.error(e);
+        
+        // Handle 409 Conflict responses with ProblemDetails format
+        if (e.status === 409 && e.error) {
+          if (e.error.detail) {
+            this.errors.push(`Module conflict: ${e.error.detail}`);
+          } else if (e.error.title) {
+            this.errors.push(`Module conflict: ${e.error.title}`);
+          } else {
+            this.errors.push('A module with this name already exists. Please use a different name or remove the existing module first.');
+          }
         }
+        // Handle validation errors format
+        else if (e.error && e.error.errors) {
+          for (let key in e.error.errors) {
+            this.errors.push(`${e.error.errors[key]}`);
+          }
+        }
+        // Handle other error formats
+        else if (e.error && e.error.message) {
+          this.errors.push(e.error.message);
+        }
+        // Fallback for any other error structure
+        else {
+          this.errors.push('An error occurred while processing the module. Please check the module format and try again.');
+        }
+        
         this.state = 'Failed';
       }
     );
@@ -231,16 +263,20 @@ export class ImportComponent implements OnInit, OnDestroy {
     this.subscriptions.forEach(s => s.unsubscribe());
   }
 
-  public getFullScreen() {
-    return screenfull && (screenfull as Screenfull).isFullscreen;
+  public getFullScreen(): boolean {
+    return !!document.fullscreenElement;
   }
 
-  public fullScreen() {
-    if (screenfull) {
-      if (!(screenfull as Screenfull).isFullscreen) {
-        (screenfull as Screenfull).request(this.codeContainer.nativeElement);
-      } else {
-        (screenfull as Screenfull).exit();
+  public async fullScreen(): Promise<void> {
+    const element = this.codeContainer.nativeElement;
+    
+    if (!document.fullscreenElement) {
+      if (element.requestFullscreen) {
+        await element.requestFullscreen();
+      }
+    } else {
+      if (document.exitFullscreen) {
+        await document.exitFullscreen();
       }
     }
   }
@@ -248,7 +284,8 @@ export class ImportComponent implements OnInit, OnDestroy {
   constructor(
     private configSvc: ConfigService,
     private fileClient: FileUploadClientService,
-    private editorService: CodeEditorService
+    private editorService: CodeEditorService,
+    public themeSvc: ThemeService
   ) {
     // hardcoding the polyfill here, as ugly as that is TODO:  Remove
     Promise.all = function (values: any): Promise<any> {
@@ -308,12 +345,26 @@ export class ImportComponent implements OnInit, OnDestroy {
   ngOnInit() {
     if (this.uploader === undefined) {
       this.initializeUploader();
-    };
+    }
+    // Subscribe to theme changes to update Monaco editor theme
+    this.subscriptions.push(
+      this.themeSvc.theme$.subscribe(() => {
+        this.updateMonacoTheme();
+      })
+    );
   }
 
   ngOnDestroy() {
     this.subscriptions.forEach(s => s.unsubscribe());
   }
+
+  private updateMonacoTheme() {
+    if (this.monaco?.editor) {
+      const theme = this.themeSvc.isDarkMode() ? 'vs-dark' : 'vs';
+      this.monaco.editor.setTheme(theme);
+    }
+  }
+
 
   private initializeUploader() {
     this.referenceUrl = this.configSvc.refDocUrl;
@@ -356,32 +407,41 @@ export class ImportComponent implements OnInit, OnDestroy {
     });
     this.codeModel = { ...this.jsonCodeModel };
     this.editorService.loaded.subscribe(t => {
-      this.fileClient.getSchema().subscribe(s => {
-        this.jsonCodeModel.schemas.push({
-          uri: 'http://custom/schema.json',
-          schema: s
+      try {
+        this.fileClient.getSchema().subscribe(s => {
+          this.jsonCodeModel.schemas.push({
+            uri: 'http://custom/schema.json',
+            schema: s
+          });
+          this.codeModel = { ...this.jsonCodeModel };
         });
+        this.fileClient.getText('assets/Standard.xsd').subscribe(s => {
+          this.xmlCodeModel.schemas.push({
+            uri: 'http://custom/schema.xsd',
+            schema: s
+          });
+
+          if (t?.monaco) {
+            this.monaco = t.monaco;
+            this.registerXmlProviders(s);
+            this.updateMonacoTheme();
+          } else {
+            console.warn("Monaco not fully initialized, retrying...");
+            // Retry initialization after a short delay
+            setTimeout(() => {
+              if ((window as any).monaco) {
+                this.monaco = (window as any).monaco;
+                this.registerXmlProviders(s);
+                this.updateMonacoTheme();
+              }
+            }, 1000);
+          }
+        });
+      } catch (error) {
+        console.error('Error initializing Monaco Editor:', error);
+        // Set a basic code model even if Monaco fails to load completely
         this.codeModel = { ...this.jsonCodeModel };
-      });
-      this.fileClient.getText('assets/Standard.xsd').subscribe(s => {
-        this.xmlCodeModel.schemas.push({
-          uri: 'http://custom/schema.xsd',
-          schema: s
-        });
-        this.monaco = t.monaco;
-        t.monaco.languages.registerCompletionItemProvider(
-          'xml',
-          new XmlCompletionItemProvider(t, s)
-        );
-        t.monaco.languages.registerDocumentFormattingEditProvider(
-          'xml',
-          new XmlFormattingEditProvider(XmlFormatterFactory.getXmlFormatter())
-        );
-        t.monaco.languages.registerDocumentRangeFormattingEditProvider(
-          'xml',
-          new XmlFormattingEditProvider(XmlFormatterFactory.getXmlFormatter())
-        );
-      });
+      }
     });
 
     this.fileOverModuleStateObservable.pipe(debounceTime(10)).subscribe(t => {
@@ -393,7 +453,32 @@ export class ImportComponent implements OnInit, OnDestroy {
     });
   }
 
-  public showError() {
-    return this.state != 'Processing' && editor && editor.getModelMarkers({}).length || this.errors.length;
+  private registerXmlProviders(schemaContent: string) {
+    try {
+      if (this.monaco?.languages) {
+        this.monaco.languages.registerCompletionItemProvider(
+          'xml',
+          new XmlCompletionItemProvider(this.monaco, schemaContent)
+        );
+        this.monaco.languages.registerDocumentFormattingEditProvider(
+          'xml',
+          new XmlFormattingEditProvider(XmlFormatterFactory.getXmlFormatter())
+        );
+        this.monaco.languages.registerDocumentRangeFormattingEditProvider(
+          'xml',
+          new XmlFormattingEditProvider(XmlFormatterFactory.getXmlFormatter())
+        );
+      }
+    } catch (err) {
+      console.error('Failed to register XML providers:', err);
+    }
+  }
+
+  public showError(): boolean {
+    if (this.state === 'Processing') {
+      return false;
+    }
+    const markers = this.monaco && this.monaco.editor ? this.monaco.editor.getModelMarkers({}) : [];
+    return markers.length > 0 || this.errors.length > 0;
   }
 }

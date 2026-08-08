@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -29,18 +29,30 @@ import { ConfigService } from '../../services/config.service';
 import { Title } from '@angular/platform-browser';
 import { MaturityService } from '../../services/maturity.service';
 import { AssessmentService } from '../../services/assessment.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentDetail } from '../../models/assessment-info.model';
+import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-commentsmfr',
   templateUrl: './commentsmfr.component.html',
-  styleUrls: ['../reports.scss', '../acet-reports.scss']
+  styleUrls: ['../reports.scss'],
+  standalone: false,
+  // eslint-disable-next-line
+  host: {
+    'class': 'force-light-mode',
+    '[attr.data-theme]': '"light"',
+    '[attr.data-bs-theme]': '"light"'
+  }
 })
 export class CommentsMfrComponent implements OnInit {
-  translationTabTitle: any;
   response: any = null;
-  remarks: string;
 
+  comments: any[] | undefined = undefined;
+  markedForReview: any[] | undefined = undefined;
+
+  remarks: string;
+  info: AssessmentDetail;
   loading: boolean = false;
 
   questionAliasSingular: string;
@@ -56,7 +68,7 @@ export class CommentsMfrComponent implements OnInit {
     public reportSvc: ReportService,
     public questionsSvc: QuestionsService,
     public configSvc: ConfigService,
-    private titleService: Title,
+    private readonly titleService: Title,
     public maturitySvc: MaturityService,
     public tSvc: TranslocoService
   ) { }
@@ -65,25 +77,46 @@ export class CommentsMfrComponent implements OnInit {
    * 
    */
   ngOnInit(): void {
+    this.initAsync();
+  }
+
+  /**
+   * 
+   */
+  async initAsync() {
     this.loading = true;
-    
-    this.translationTabTitle = this.tSvc.selectTranslate('reports.core.rra.cmfr.report title')
-    .subscribe(value =>
-      this.titleService.setTitle(this.tSvc.translate('reports.core.rra.cmfr.report title') + ' - ' + this.configSvc.behaviors.defaultTitle));
-  
 
-    this.maturitySvc.getCommentsMarked().subscribe(
-      (r: any) => {
-        this.response = r;
+    this.tSvc.selectTranslate('comments and marked for review', {}, { scope: 'reports' })
+      .subscribe(title =>
+        this.titleService.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle));
 
-        // until we define a singular version in the maturity model database table, just remove (hopefully) the last 's'
-        this.questionAliasSingular = this.response?.information.questionsAlias.slice(0, -1);
-        this.aliasTranslated = this.tSvc.translate(`titles.${this.response?.information.questionsAlias.toLowerCase()}`);
-
-        this.loading = false;
-      },
-      error => console.log('Comments Marked Report Error: ' + (<Error>error).message)
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
     );
+
+    // get comments
+    try {
+      this.response = await firstValueFrom(this.maturitySvc.getReportComments());
+      this.comments = this.response.comments;
+
+      this.questionAliasSingular = this.response?.information.questionsAlias.slice(0, -1);
+      this.aliasTranslated = this.tSvc.translate(`titles.${this.response?.information.questionsAlias.toLowerCase()}`);
+      this.loading = false;
+    } catch (error) {
+      console.error('Comments Marked Report Error: ' + (<Error>error).message);
+    }
+
+    // get marked for review
+    try {
+      const respMfr: any = await firstValueFrom(this.maturitySvc.getMarkedForReview());
+      this.markedForReview = respMfr.markedForReviewList;
+      this.loading = false;
+    } catch (error) {
+      console.error('Comments Marked Report Error: ' + (<Error>error).message);
+    }
+
 
     this.assessSvc.getOtherRemarks().subscribe((resp: any) => {
       this.remarks = resp;
@@ -94,7 +127,12 @@ export class CommentsMfrComponent implements OnInit {
    * Typically the question will have either question_Text or security_Practice.
    */
   getQuestionText(q) {
-    const text = ((q.question_Text ?? '') + ' ' + (q.security_Practice ?? '')).trim();
+    let text = q.question_Text.trim();
+
+    if (q.security_Practice) {
+      text = q.security_Practice.trim();
+    }
+
     return this.reportSvc.scrubGlossaryMarkup(text);
   }
 

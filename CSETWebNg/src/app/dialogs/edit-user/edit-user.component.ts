@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -29,10 +29,11 @@ import { SecurityQuestion } from '../../models/reset-pass.model';
 import { NgForm } from '@angular/forms';
 
 @Component({
-  selector: 'app-edit-user',
-  templateUrl: './edit-user.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-edit-user',
+    templateUrl: './edit-user.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class EditUserComponent implements OnInit {
   model: CreateUser = {};
@@ -65,7 +66,7 @@ export class EditUserComponent implements OnInit {
         (data: SecurityQuestion[]) => {
           this.securityQuestions = data;
         },
-        error => console.log('Error retrieving security questions: ' + error.message)
+        error => console.error('Error retrieving security questions: ' + error.message)
       );
   }
 
@@ -78,7 +79,7 @@ export class EditUserComponent implements OnInit {
         (data: CreateUser) => {
           this.model = data;
         },
-        error => console.log('Error retrieving security questions: ' + error.message)
+        error => console.error('Error retrieving security questions: ' + error.message)
       );
   }
 
@@ -91,7 +92,7 @@ export class EditUserComponent implements OnInit {
         () => {
           this.auth.setUserInfo(this.model)
         },
-        error => console.log('Error updating the user information' + error.message)
+        error => console.error('Error updating the user information' + error.message)
       );
       this.dialog.close(this.model);
     }

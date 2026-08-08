@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,7 +21,7 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { AfterViewInit, Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, OnDestroy, OnInit } from '@angular/core';
 import { NavigationService } from '../../../services/navigation/navigation.service';
 import { AssessmentService } from '../../../services/assessment.service';
 import { MaturityService } from '../../../services/maturity.service';
@@ -34,41 +34,55 @@ import { ConfigService } from '../../../services/config.service';
 import { MaturityFilteringService } from '../../../services/filtering/maturity-filtering/maturity-filtering.service';
 import { GlossaryService } from '../../../services/glossary.service';
 import { CisService } from '../../../services/cis.service';
-import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs/operators';
-import { Subscription } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router, UrlSegment, UrlSegmentGroup, UrlTree } from '@angular/router';
+import { filter, takeUntil } from 'rxjs/operators';
+import { Subject, Subscription } from 'rxjs';
 import { CompletionService } from '../../../services/completion.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { DemographicService } from '../../../services/demographic.service';
 import { DemographicIodService } from '../../../services/demographic-iod.service';
 import { SsgService } from '../../../services/ssg.service';
+import { ModuleBehavior } from '../../../models/module-config.model';
+import { SelectableGroupingsService } from '../../../services/selectable-groupings.service';
 
 @Component({
   selector: 'app-maturity-questions',
-  templateUrl: './maturity-questions.component.html'
+  templateUrl: './maturity-questions.component.html',
+  standalone: false
 })
-export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
+export class MaturityQuestionsComponent implements OnInit, AfterViewInit, OnDestroy {
 
-  groupings: QuestionGrouping[] = [];
+  private routerSubscription: Subscription;
+  private destroy$ = new Subject<void>();
+  navTarget: string | null; // this is a string to be able to support 'bonus' or 'm23'
+
+  groupings: QuestionGrouping[] | null = [];
+  groupingsAreMil = false;
+
   pageTitle: string = '';
-  modelId: number;
+  moduleBehavior?: ModuleBehavior;
+  modelId?: number;
   modelName: string = '';
   groupingTitle: string = '';
   questionsAlias: string = '';
   showTargetLevel = false;    // TODO: set this from a new column in the DB
+  modelSupportsTargetLevel = false;
 
   loaded = false;
 
   grouping: QuestionGrouping | null;
-  groupingId: string; // this is a string to be able to support 'bonus'
+  showGroupingSelector = false;
+
   title: string;
 
   msgUnansweredEqualsNo = '';
 
   filterDialogRef: MatDialogRef<QuestionFiltersComponent>;
 
-  private _routerSub = Subscription.EMPTY;
 
+  /**
+   * 
+   */
   constructor(
     public assessSvc: AssessmentService,
     public demoSvc: DemographicService,
@@ -77,6 +91,7 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
     public maturitySvc: MaturityService,
     public questionsSvc: QuestionsService,
     public completionSvc: CompletionService,
+    public selectableGroupingSvc: SelectableGroupingsService,
     public cisSvc: CisService,
     public ssgSvc: SsgService,
     public maturityFilteringSvc: MaturityFilteringService,
@@ -84,21 +99,21 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
     public glossarySvc: GlossaryService,
     public navSvc: NavigationService,
     private dialog: MatDialog,
-    private route: ActivatedRoute,
     private router: Router,
     private tSvc: TranslocoService
   ) {
+    this.routerSubscription = this.router.events
+      .pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe((event: NavigationEnd) => {
+        this.setNavTarget(event);
+        this.load();
+      });
+  }
 
-    // listen for NavigationEnd to know when the page changed
-    this._routerSub = this.router.events.pipe(
-      filter(event => event instanceof NavigationEnd)
-    ).subscribe((e: any) => {
-      if (e.urlAfterRedirects.includes('/maturity-questions/')) {
-        this.groupingId = this.route.snapshot.params['grp'];
-        this.loadGrouping(+this.groupingId);
-      }
-    });
-
+  /**
+   *
+   */
+  ngOnInit() {
     if (this.assessSvc.assessment == null) {
       this.assessSvc.getAssessmentDetail().subscribe(
         (data: any) => {
@@ -106,28 +121,37 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
         });
     }
 
+    // listen for grouping selector changes
+    this.selectableGroupingSvc.selectionChanged$.subscribe(() => {
+      this.refreshQuestionVisibility();
+    });
+
+
+    // Refresh the page in case of display language change.  
+    // The more complex event analysis is needed because
+    // the Transloco service will also emit langChanges$ when the
+    // component is initialized.  We only care about a true language 
+    // change to avoid calling the API multiple times.
+    this.tSvc.events$
+      .pipe(
+        filter(event => event.type === 'langChanged'),
+        takeUntil(this.destroy$)
+      )
+      .subscribe(() => {
+        if (this.assessSvc.assessment) {
+          this.load();
+        }
+      });
+
+
     localStorage.setItem("questionSet", "Maturity");
-    this.assessSvc.currentTab = 'questions';
+    this.assessSvc.setCurrentTab('questions');
   }
+
 
   /**
-   *
+   * 
    */
-  ngOnInit() {
-    // refresh the page in case of language change
-    // NOTE: langChanges$ will emit the active language on subscription,
-    // so load() will always fire on initial page load
-    this.tSvc.langChanges$.subscribe(() => {
-
-      // check for assessment existence so that this isn't triggered when logging
-      // in after a timeout.  In that scenario there is no assessment ID in the JWT
-      // and the call to load questions or groupings will crash.
-      if (!!this.assessSvc.assessment) {
-        this.load();
-      }
-    });
-  }
-
   ngAfterViewInit() {
     setTimeout(() => {
       this.scrollToResumeQuestionsTarget();
@@ -135,25 +159,30 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
   }
 
   /**
+   * 
+   */
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+
+
+    if (this.routerSubscription) {
+      this.routerSubscription.unsubscribe();
+    }
+  }
+
+  /**
    *
    */
   load() {
     // determine whether displaying a grouping or all questions for the model
-    this.grouping = null;
-    this.groupingId = this.route.snapshot.params['grp'];
-
-    if (!this.groupingId || this.groupingId.toLowerCase() == 'bonus') {
+    if (!this.navTarget || this.navTarget.toLowerCase() == 'bonus' || this.navTarget.toLowerCase().startsWith('m')) {
       this.loadQuestions();
     } else {
-      this.loadGrouping(+this.groupingId);
+      this.loadGrouping(+this.navTarget);
     }
-  }
 
-  isNcuaModel() {
-    if (this.modelName == 'ACET' || this.modelName == 'ISE') {
-      return true;
-    }
-    return false;
+    this.refreshQuestionVisibility();
   }
 
   /**
@@ -174,56 +203,71 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
 
 
     // determine which endpoint to call to get the question list
-    var obsGetQ = this.maturitySvc.getQuestionsList(false);
+    var obsGetQ;
 
-
-    if (this.groupingId?.toLowerCase() == 'bonus') {
-      const bonusModelId = this.ssgSvc.ssgBonusModel()
+    if (this.navTarget?.toLowerCase().startsWith('m')) {
+      const bonusModelId = +this.navTarget.substring(1);
       obsGetQ = this.maturitySvc.getBonusQuestionList(bonusModelId);
+    } else {
+      obsGetQ = this.maturitySvc.getQuestionsList(false);
     }
 
-    obsGetQ.subscribe(
-      (response: MaturityQuestionResponse) => {
-        this.modelId = response.modelId;
-        this.modelName = response.modelName;
-        this.questionsAlias = response.questionsAlias;
-        this.groupings = response.groupings;
+    obsGetQ.subscribe((response: MaturityQuestionResponse) => {
+      this.modelId = response.modelId;
+
+      this.moduleBehavior = this.configSvc.getModuleBehavior(this.modelId);
+
+      // Show the selector for CRE+ Optional Domain Questions (model 23)
+      // and CRE+ Optional MIL Questions (model 24)
+      this.showGroupingSelector = this.moduleBehavior.mustSelectGroupings ?? false;
+      this.groupingsAreMil = this.moduleBehavior.groupingsAreMil ?? false;
+      this.modelName = response.modelName;
+      this.questionsAlias = response.questionsAlias;
+      this.groupings = response.groupings;
+      this.selectableGroupingSvc.setModelGroupings(this.modelId, response.groupings);
+
+      if (this.assessSvc.assessment && this.assessSvc.assessment.maturityModel) {
         this.assessSvc.assessment.maturityModel.maturityTargetLevel = response.maturityTargetLevel;
-        
         this.assessSvc.assessment.maturityModel.answerOptions = response.answerOptions;
-        this.filterSvc.answerOptions = response.answerOptions;
-        this.filterSvc.maturityModelId = response.modelId;
-        this.filterSvc.maturityModelName = response.modelName;
-
-        if (this.groupingId?.toLowerCase() == 'bonus') {
-          this.pageTitle = this.tSvc.translate(`titles.ssg.${this.ssgSvc.ssgSimpleSectorLabel()}`);
-        } else {
-          this.pageTitle = this.tSvc.translate('titles.' + this.questionsAlias.toLowerCase().trim()) + ' - ' + this.modelName;
-        }
-
-
-        this.glossarySvc.glossaryEntries = response.glossary;
-
-        // set the message with the current "no" answer value
-        const codeForNo = this.assessSvc.assessment?.maturityModel?.modelId == 12 ? 'NI' : 'N';
-        const noValue = this.questionsSvc.answerButtonLabel(this.modelName, codeForNo);
-        this.msgUnansweredEqualsNo = this.tSvc.translate('questions.unanswered equals no', { 'no-ans': noValue });
-
-        this.loaded = true;
-
-        this.completionSvc.setQuestionArray(response);
-
-        this.refreshQuestionVisibility();
-      },
-      error => {
-        console.log(
-          'Error getting questions: ' +
-          (<Error>error).name +
-          (<Error>error).message
-        );
-        console.log('Error getting questions: ' + (<Error>error).stack);
       }
-    );
+
+      // 100 is the default level if the model does not support a target
+      this.modelSupportsTargetLevel = response.maturityTargetLevel < 100;
+
+      this.filterSvc.answerOptions = response.answerOptions.slice();
+      this.filterSvc.maturityModelId = response.modelId;
+      this.filterSvc.maturityModelName = response.modelName;
+      this.filterSvc.maturityTargetLevel = response.maturityTargetLevel;
+
+      // Adding Maturity Levels to the filters
+      this.filterSvc.refreshAllowableFilters();
+      this.filterSvc.forceRefresh();
+      this.displayTitle();
+
+      this.glossarySvc.glossaryEntries = response.glossary;
+
+      // set the message with the current "no" answer value
+      let codeForNo = this.moduleBehavior.answerOptions?.find(o => o.unansweredEquivalent)?.code ?? 'N';
+      const valueForNo = this.questionsSvc.answerButtonLabel(this.modelName, codeForNo);
+      this.msgUnansweredEqualsNo = this.tSvc.translate('questions.unanswered equals no', { 'no-ans': valueForNo });
+
+      this.loaded = true;
+
+      this.completionSvc.structure = response;
+      this.completionSvc.setQuestionArray();
+
+      this.refreshQuestionVisibility();
+    },
+    
+    error => {
+      console.error(
+        'Error getting questions: ' +
+        (<Error>error).name +
+        (<Error>error).message
+      );
+      
+      console.error('Error getting questions: ' + (<Error>error).stack);
+    });
   }
 
   /**
@@ -235,37 +279,69 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
     }
 
     this.completionSvc.reset();
+    this.groupings = null;
 
     this.maturitySvc.getGroupingQuestions(groupingId).subscribe((response: MaturityQuestionResponse) => {
-
       this.modelId = response.modelId;
       this.modelName = response.modelName;
       this.questionsAlias = response.questionsAlias;
       this.groupings = response.groupings;
-      this.assessSvc.assessment.maturityModel.maturityTargetLevel = response.maturityTargetLevel;
 
-      this.assessSvc.assessment.maturityModel.answerOptions = response.answerOptions;
-      this.filterSvc.answerOptions = response.answerOptions;
+      if (this.assessSvc.assessment && this.assessSvc.assessment.maturityModel) {
+        this.assessSvc.assessment.maturityModel.maturityTargetLevel = response.maturityTargetLevel;
+        this.assessSvc.assessment.maturityModel.answerOptions = response.answerOptions;
+      }
+
+      this.filterSvc.answerOptions = response.answerOptions.slice();
       this.filterSvc.maturityModelId = response.modelId;
+      
+      // Adding this for MVRA to include all filters. 
+      // MVRA is a maturity that uses the loadGrouping route instead of loadQuestions
+      if (this.assessSvc.assessment.maturityModel.modelName == 'MVRA') {
+        this.filterSvc.forceRefresh();
+      }
 
       this.pageTitle = this.questionsAlias + ' - ' + this.modelName;
-      this.groupingTitle = response.title;
+
+      if (this.moduleBehavior?.questionPageTitleKey) {
+        this.pageTitle = this.tSvc.translate(this.moduleBehavior.questionPageTitleKey);
+      }
+
       this.glossarySvc.glossaryEntries = response.glossary;
 
       this.loaded = true;
 
-      this.completionSvc.setQuestionArray(response);
+      this.completionSvc.structure = response;
+      this.completionSvc.setQuestionArray();
 
       this.refreshQuestionVisibility();
     },
       error => {
-        console.log(
+        console.error(
           'Error getting questions: ' +
           (<Error>error).name +
           (<Error>error).message
         );
-        console.log('Error getting questions: ' + (<Error>error).stack);
+        console.error('Error getting questions: ' + (<Error>error).stack);
       });
+  }
+
+  /**
+   *
+   */
+  displayTitle() {
+    let displayName = this.modelName;
+
+    if (this.moduleBehavior?.displayNameKey != null) {
+      displayName = this.tSvc.translate(this.moduleBehavior.displayNameKey);
+    }
+
+    this.pageTitle = this.tSvc.translate('titles.' + this.questionsAlias.toLowerCase().trim()) + ' - ' + displayName;
+
+    // override with a specific title, if defined
+    if (this.moduleBehavior.questionPageTitleKey) {
+      this.pageTitle = this.tSvc.translate(this.moduleBehavior.questionPageTitleKey);
+    }
   }
 
   /**
@@ -273,7 +349,7 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
      * @param mode
      */
   expandAll(mode: boolean) {
-    this.groupings.forEach((g: QuestionGrouping) => {
+    this.groupings?.forEach((g: QuestionGrouping) => {
       this.recurseExpansion(g, mode);
     });
   }
@@ -303,13 +379,16 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
     let mq = scrollTarget.split(',').find(x => x.startsWith('MQ:'))?.replace('MQ:', '');
 
     // expand the question's group
-    var groupToExpand = this.findGroupingById(Number(mg), this.groupings);
+    var groupToExpand = this.findGroupingById(Number(mg), this.groupings ?? []);
     if (!!groupToExpand) {
       groupToExpand.expanded = true;
     }
 
     // scroll to the question
     let qqElement = document.getElementById(`mq${mq}`);
+    if (qqElement == null) {
+      return;
+    }
     setTimeout(() => {
       qqElement.scrollIntoView({ behavior: 'smooth' });
       return;
@@ -320,7 +399,7 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
    * Recurse grouping tree, looking for the ID
    */
   findGroupingById(id: number, groupings: any[]) {
-    var grp = groupings.find(x => x.groupingID == id);
+    var grp = groupings.find(x => x.groupingId == id);
     if (!!grp) {
       return grp;
     }
@@ -366,6 +445,72 @@ export class MaturityQuestionsComponent implements OnInit, AfterViewInit {
    * @returns
    */
   areGroupingsVisible() {
-    return this.groupings.some(g => g.visible);
+    return this.groupings?.some(g => g.visible);
+  }
+
+  /**
+   * Show the selector for CRE+ Optional Domain Questions (model 23)
+   * and CRE+ Optional MIL Questions (model 24)
+   */
+  showCreSelector(modelId: number): boolean {
+    return (modelId == 23 || modelId == 24);
+  }
+
+
+  /**
+   * This component can load the entire model, a specific model
+   * or a particular grouping.
+   * Parses the URL to determine how to format the API call.
+   * navTarget is the property that gets set.
+   */
+  setNavTarget(event: any) {
+    const currentUrl = event.urlAfterRedirects;
+    if (!currentUrl.endsWith('/maturity-questions') && !currentUrl.includes('/maturity-questions/')) {
+      return;
+    }
+
+    // get the next URL segment, if there is one and set the navTarget
+    const mqIndex = this.findSegmentIndex(currentUrl, 'maturity-questions');
+    const t = this.getSegment(currentUrl, mqIndex + 1);
+    if (!!t) {
+      this.navTarget = t;
+    } else {
+      this.navTarget = null;
+    }
+  }
+
+  /**
+   * Helper method for parsing routing URLs.
+   */
+  findSegmentIndex(url: string, segmentToFind: string): number {
+    const urlTree: UrlTree = this.router.parseUrl(url);
+    const primaryGroup: UrlSegmentGroup = urlTree.root.children['primary'];
+
+    if (primaryGroup) {
+      const segments = primaryGroup.segments;
+      for (let i = 0; i < segments.length; i++) {
+        if (segments[i].path === segmentToFind) {
+          return i;
+        }
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * Helper method for parsing routing URLs.
+   */
+  getSegment(url: string, idx: number): string | null {
+    const urlTree: UrlTree = this.router.parseUrl(url);
+    const primaryGroup: UrlSegmentGroup = urlTree.root.children['primary'];
+
+    if (primaryGroup) {
+      const segments = primaryGroup.segments;
+      if (segments.length > idx) {
+        return segments[idx].toString();
+      }
+    }
+
+    return null;
   }
 }

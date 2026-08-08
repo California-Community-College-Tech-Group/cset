@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,9 +28,10 @@ import { ReportService } from '../../../services/report.service';
 import { QuestionsService } from '../../../services/questions.service';
 
 @Component({
-  selector: 'app-edm-domain-detail',
-  templateUrl: './edm-domain-detail.component.html',
-  styleUrls: ['../../reports.scss']
+    selector: 'app-edm-domain-detail',
+    templateUrl: './edm-domain-detail.component.html',
+    styleUrls: ['../../reports.scss'],
+    standalone: false
 })
 export class EdmDomainDetailComponent implements OnInit {
 
@@ -68,7 +69,7 @@ export class EdmDomainDetailComponent implements OnInit {
       case 'N':
         return 'red-score';
       case 'U':
-        return 'default-score';
+        return 'unanswered-score';
     }
   }
 

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,17 +24,18 @@
 import { AfterContentInit, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { MaturityService } from '../../services/maturity.service';
-import { ACETService } from '../../services/acet.service';
 import { DemographicService } from '../../services/demographic.service';
 import { MaturityQuestionResponse } from '../../models/questions.model';
 import { Demographic } from '../../models/assessment-info.model';
 import { ReportService } from '../../services/report.service';
 import { saveAs } from "file-saver";
+import { AssessmentService } from '../../services/assessment.service';
 
 @Component({
-  selector: 'edm',
-  templateUrl: './edm.component.html',
-  styleUrls: ['../reports.scss', 'edm.component.scss']
+    selector: 'edm',
+    templateUrl: './edm.component.html',
+    styleUrls: ['../reports.scss', 'edm.component.scss'],
+    standalone: false
 })
 export class EdmComponent implements OnInit, AfterContentInit {
 
@@ -56,8 +57,8 @@ export class EdmComponent implements OnInit, AfterContentInit {
    */
   constructor(
     private titleService: Title,
+    private assessSvc: AssessmentService,
     public maturitySvc: MaturityService,
-    public acetSvc: ACETService,
     public demoSvc: DemographicService,
     public reportSvc: ReportService
   ) { }
@@ -133,7 +134,9 @@ export class EdmComponent implements OnInit, AfterContentInit {
         this.demoSvc.getDemographic().subscribe(
           (data: Demographic) => {
             this.demographicData = data;
+            this.assessSvc.assessment.ssgModelIds = data.ssgModelIds;
             this.orgName = this.demographicData.organizationName;
+
             if (this.demographicData.organizationName?.length > 0) {
               this.displayName = this.orgName;
             }
@@ -143,10 +146,10 @@ export class EdmComponent implements OnInit, AfterContentInit {
               this.displayName = this.assesmentInfo.assessment_Name;
             }
           },
-          error => console.log('Demographic load Error: ' + (<Error>error).message)
+          error => console.error('Demographic load Error: ' + (<Error>error).message)
         );
       },
-      error => console.log('Assesment Information Error: ' + (<Error>error).message)
+      error => console.error('Assesment Information Error: ' + (<Error>error).message)
     );
   }
 

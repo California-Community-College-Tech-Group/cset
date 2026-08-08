@@ -1,6 +1,6 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -10,6 +10,6 @@ namespace CSETWebCore.Business.Contact
     {
         public bool IsEntry { get; set; } = false;
         public int AssessmentId { get; set; }
-        
+
     }
 }

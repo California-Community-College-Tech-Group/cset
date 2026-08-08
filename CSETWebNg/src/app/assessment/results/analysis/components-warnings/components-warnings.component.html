@@ -1,6 +1,6 @@
 <!---------------------- 
 
-   Copyright 2024 Battelle Energy Alliance, LLC  
+   Copyright 2026 Battelle Energy Alliance, LLC  
 
   Permission is hereby granted, free of charge, to any person obtaining a copy 
   of this software and associated documentation files (the "Software"), to deal 
@@ -22,21 +22,22 @@
 -------------------------->
 <div class="assess-component d-flex flex-column justify-content-start flex-11a" *transloco="let t">
   <div class="white-panel d-flex flex-column justify-content-start flex-11a">
-
-    <h3>{{t('titles.network warnings')}}</h3>
-
     <div *ngIf="initialized">
       <p>All identified network analysis problems.</p>
 
       <table class="table" *ngIf="!!warnings && warnings.length > 0">
-        <tr>
-          <th class="align-right">ID</th>
-          <th>{{t('titles.network warnings')}}</th>
-        </tr>
-        <tr *ngFor="let w of warnings">
-          <td class="align-right">{{w.id}}</td>
-          <td class="warning-text" [innerHtml]="fixWarningNewlines(w.warningText)"></td>
-        </tr>
+        <thead>
+          <tr>
+            <th class="align-right pe-4">ID</th>
+            <th>{{t('titles.network warnings')}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let w of warnings">
+            <td class="align-right pe-4">{{w.id}}</td>
+            <td class="warning-text" [innerHtml]="fixWarningNewlines(w.warningText)"></td>
+          </tr>
+        </tbody>
       </table>
 
       <div class="mt-4 mb-4" *ngIf="!!warnings && warnings.length === 0">
@@ -49,8 +50,6 @@
         <div style="max-width: 50px; max-height: 50px;"></div>
       </div>
     </div>
-
-    <app-nav-back-next [page]="'components-warnings'"></app-nav-back-next>
-
   </div>
+  <app-nav-back-next [page]="'components-warnings'"></app-nav-back-next>
 </div>

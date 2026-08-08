@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -23,14 +23,14 @@
 
 <ng-container *transloco="let t">
     <h4>{{t('demographics')}}</h4>
-    <div class="assess-component d-flex flex-column justify-content-start flex-11a mb-4">
+    <div class="assess-component d-flex flex-column justify-content-start flex-11a">
         <div class="button-container">
             <table>
                 <th>
                     <button class="icon-link-button-text-dark" tabindex="0" id="demographic-import"
                         class="icon-link-button-dark btn bgc-trans d-flex justify-content-center align-items-center flex-00a"
                         matTooltip="{{t('buttons.import demographics')}}" (click)="uploader.click()">
-                        <span class="mr-2 fs-base cset-icons-import"></span>
+                        <span class="me-2 fs-base cset-icons-import"></span>
                         <input #uploader hidden type="file" tabindex="0" class="hidden-input" id="importFile" multiple
                             accept=".json" (change)="importClick($event)">
                         <span class="icon-link-button-text-dark">{{t('buttons.import')}}</span>
@@ -40,7 +40,7 @@
                     <button tabindex="0" id="demographic-export"
                         class="icon-link-button-dark btn bgc-trans d-flex justify-content-center align-items-center flex-00a"
                         (click)="exportClick()" matTooltip="{{t('buttons.export demographics')}}">
-                        <span class="cset-icons-export-up fs-base-2 mr-2"></span>
+                        <span class="cset-icons-export-up fs-base-2 me-2"></span>
                         <span class="icon-link-button-text-dark">{{t('buttons.export')}}</span>
                     </button>
                 </th>
@@ -48,103 +48,101 @@
         </div>
     </div>
     <form>
-        <div class="form-row">
-            <div class="form-group col-md-6">
-                <label class="mb-1" for="sector">{{t('sector')}}</label>
-                <select class="form-control" id="sector" name="sector" tabindex="0"
-                    (change)="onSelectSector($event.target.value)" [(ngModel)]="demographicData.sectorId">
-                    <option [ngValue]="null">-- {{ t('select sector') }} --</option>
-                    <option *ngFor="let sector of sectorsList" [value]="sector.sectorId">{{sector.sectorName}}</option>
-                </select>
-            </div>
-            <div class="form-group col-md-6">
-                <label class="mb-1" for="industry">{{t('industry')}}</label>
-                <select class="form-control" id="industry" name="industry" tabindex="0"
-                    [(ngModel)]="demographicData.industryId" (change)="update($event)">
-                    <option [ngValue]="null">-- {{ t('select industry') }} --</option>
-                    <option *ngFor="let industry of industryList" [value]="industry.industryId">
-                        {{industry.industryName}}
-                    </option>
-                </select>
+        <div class="row mb-3">
+            <app-sector-subsector [demographicData]="demographicData" [multi]="false" [required]="false"></app-sector-subsector>
+        </div>
+
+        <!-- show SSG sector selection control for CPG2 assessments -->
+        <div class="row mb-4"
+            *ngIf="assessSvc.assessment?.maturityModel?.modelId == 21 || assessSvc.assessment?.maturityModel?.modelId == 11">
+            <div class="mx-1 fst-italic" [innerHTML]="t('titles.ssg.guidance')">
             </div>
         </div>
-        <div class="form-group">
-            <label for="assetValue">{{t('asset gross value')}}</label>
-            <select #assetValueSelect class="form-control" id="assetValue" tabindex="0" name="assetValue"
-                (change)="update($event)" [(ngModel)]="demographicData.assetValue">
-                <option [ngValue]="null">-- {{t('select gross value')}} --</option>
-                <option *ngFor="let asset of assetValues" [value]="asset.demographicsAssetId"
+
+        <div class="mb-3">
+            <label class="form-label" for="assetValue">{{t('asset gross value')}}</label>
+            <select #assetValueSelect class="form-select" id="assetValue" tabindex="0" name="assetValue"
+                [(ngModel)]="demographicData.assetValue" (ngModelChange)="update($event)">
+                <option [ngValue]="null">-- {{t('select')}} --</option>
+                <option *ngFor="let asset of assetValues" [ngValue]="asset.demographicsAssetId"
                     [selected]="asset.demographicsAssetId === demographicData.assetValue">{{asset.assetValue}}</option>
             </select>
         </div>
 
-        <div class="form-group">
-            <label for="size">{{t('expected effort')}}</label>
-            <select class="form-control" id="size" tabindex="0" name="size" (change)="update($event)"
-                [(ngModel)]="demographicData.size">
-                <option [ngValue]="null">-- {{t('select effort')}} --</option>
-                <option *ngFor="let s of sizeList" [value]="s.demographicId">{{s.description}}</option>
+        <div class="mb-3">
+            <label class="form-label" for="size">{{t('expected effort')}}</label>
+            <select class="form-select" id="size" tabindex="0" name="size" [(ngModel)]="demographicData.size"
+                (ngModelChange)="update($event)">
+                <option [ngValue]="null">-- {{t('select')}} --</option>
+                <option *ngFor="let s of sizeList" [ngValue]="s.sizeId">{{s.description}}</option>
             </select>
         </div>
-        <div class="form-group" *ngIf="showOrganizationName()">
-            <label for="edmOrganizationName">{{t('org name')}}</label>
+
+        <div *ngIf="showFacilitator()" class="mb-3">
+            <label class="form-label" for="facilitator">{{t('contact.facilitator')}}</label>
+            <select class="form-select" id="facilitator" tabindex="0" name="facilitator"
+                [(ngModel)]="demographicData.facilitatorId" (ngModelChange)="update($event)">
+                <option [ngValue]="null">-- {{t('select')}} --</option>
+                <option *ngFor="let contact of contacts" [ngValue]="contact.assessmentContactId">
+                    {{contact.firstName}} {{contact.lastName}}</option>
+            </select>
+        </div>
+
+        <div *ngIf="showOrganizationName()" class="mb-3">
+            <label class="form-label" for="edmOrganizationName">{{t('org name')}}</label>
             <input class="form-control" autocomplete="off" tabindex="0" type="text" maxlength="150"
                 name="edmOrganizationName" id="edmOrganizationName" [(ngModel)]="demographicData.organizationName"
                 #edmOrganizationName="ngModel" placeholder="{{t('org name')}}" (blur)="update($event)">
         </div>
-        <div class="form-group" *ngIf="showBusinessAgencyName()">
-            <label for="edmAgency">{{t('business unit agency')}}</label>
+
+        <div *ngIf="showBusinessAgencyName()" class="mb-3">
+            <label class="form-label" for="edmAgency">{{t('business unit agency')}}</label>
             <input class="form-control" autocomplete="off" tabindex="0" type="text" maxlength="150" name="edmAgency"
                 id="edmAgency" [(ngModel)]="demographicData.agency" #edmAgancy="ngModel"
                 placeholder="{{t('business unit agency')}}" (blur)="update($event)">
         </div>
-        <div class="form-group">
-            <label for="edmOrganizationType">{{t('org type')}}</label>
-            <select *ngIf="isSLTT" class="form-control" id="edmOrganizationType" tabindex="0" name="edmOrganizationType"
-                (change)="update($event)" [(ngModel)]="demographicData.organizationType">
-                <option [ngValue]="null">-- {{t('select type')}} --</option>
-                <option *ngFor="let t of orgTypes" [value]="t.organizationTypeId">{{t.organizationType}}</option>
+
+        <div class="mb-3">
+            <label class="form-label" for="edmOrganizationType">{{t('org type')}}</label>
+            <select *ngIf="isSLTT" class="form-select" id="edmOrganizationType" tabindex="0" name="edmOrganizationType"
+                [(ngModel)]="demographicData.organizationType" (ngModelChange)="update($event)">
+                <option [ngValue]="null">-- {{t('select')}} --</option>
+                <option *ngFor="let t of orgTypes" [ngValue]="t.id">{{t.text}}</option>
             </select>
-            <select *ngIf="!isSLTT" class="form-control" id="edmOrganizationType" tabindex="0"
-                name="edmOrganizationType" (change)="update($event)" [(ngModel)]="demographicData.organizationType">
-                <option [ngValue]="null">-- {{t('select type')}} --</option>
+            <select *ngIf="!isSLTT" class="form-select" id="edmOrganizationType" tabindex="0" name="edmOrganizationType"
+                [(ngModel)]="demographicData.organizationType" (ngModelChange)="update($event)">
+                <option [ngValue]="null">-- {{t('select')}} --</option>
                 <ng-container *ngFor="let t of orgTypes">
-                    <option *ngIf="t.organizationTypeId!==3" [value]="t.organizationTypeId">{{t.organizationType}}
+                    <option *ngIf="t.id!==3" [ngValue]="t.id">{{t.text}}
                     </option>
                 </ng-container>
             </select>
         </div>
-        <div class="form-group" *ngIf="true">
-            <label class="mb-1" for="orgPointOfContact">{{t('org poc')}}</label>
-            <select class="form-control" id="orgPointOfContact" tabindex="0" name="orgPointOfContact"
-                (change)="update($event)" [(ngModel)]="demographicData.orgPointOfContact">
-                <option [ngValue]="null">-- {{t('select contact')}} --</option>
-                <option *ngFor="let contact of contacts" [value]="contact.assessmentContactId">{{contact.firstName}}
+
+        <div *ngIf="true" class="mb-3">
+            <label class="form-label" for="orgPointOfContact">{{t('org poc')}}</label>
+            <select class="form-select" id="orgPointOfContact" tabindex="0" name="orgPointOfContact"
+                [(ngModel)]="demographicData.orgPointOfContact" (ngModelChange)="update($event)">
+                <option [ngValue]="null">-- {{t('select')}} --</option>
+                <option *ngFor="let contact of contacts" [ngValue]="contact.assessmentContactId">{{contact.firstName}}
                     {{contact.lastName}}</option>
             </select>
         </div>
-        <div class="form-group" *ngIf="showFacilitator()">
-            <label class="mb-1" for="edmFacilitator">{{t('contact.facilitator')}}</label>
-            <select class="form-control" id="edmFacilitator" tabindex="0" name="edmFacilitator"
-                (change)="update($event)" [(ngModel)]="demographicData.facilitator">
-                <option [ngValue]="null">-- {{t('select facilitator')}} --</option>
-                <option *ngFor="let contact of contacts" [value]="contact.assessmentContactId">{{contact.firstName}}
-                    {{contact.lastName}}</option>
-            </select>
-        </div>
-        <div class="form-row" *ngIf="showCriticalService()">
-            <div class="form-group col-md-6">
-                <label class="mb-1" for="criticalService">{{t('critical service name')}}</label>
+
+        <div class="row mb-3" *ngIf="showCriticalService()">
+            <div class="col">
+                <label class="form-label" for="criticalService">{{t('critical service name')}}</label>
                 <textarea appAutoSize class="form-control" autocomplete="off" tabindex="0" maxlength="100"
                     name="criticalService" id="criticalService" [(ngModel)]="demographicData.criticalService"
                     placeholder="{{t('critical service name')}}" (blur)="update($event)"></textarea>
             </div>
-            <div class="form-group col-md-6">
-                <label class="mb-1" for="critSvcPointOfContact">{{t('crit svc poc')}}</label>
-                <select class="form-control" id="critSvcPointOfContact" tabindex="0" name="critSvcPointOfContact"
-                    (change)="update($event)" [(ngModel)]="demographicData.pointOfContact">
-                    <option [ngValue]="null">-- {{t('select contact')}} --</option>
-                    <option *ngFor="let contact of contacts" [value]="contact.assessmentContactId">{{contact.firstName}}
+            <div class="col">
+                <label class="form-label" for="critSvcPointOfContact">{{t('crit svc poc')}}</label>
+                <select class="form-select" id="critSvcPointOfContact" tabindex="0" name="critSvcPointOfContact"
+                    [(ngModel)]="demographicData.criticalServicePointOfContact" (ngModelChange)="update($event)">
+                    <option [ngValue]="null">-- {{t('select')}} --</option>
+                    <option *ngFor="let contact of contacts" [ngValue]="contact.assessmentContactId">
+                        {{contact.firstName}}
                         {{contact.lastName}}</option>
                 </select>
             </div>
@@ -155,7 +153,7 @@
                     <input type="checkbox" id="edmIsScoped" name="edmIsScoped" tabindex="0" class="checkbox-custom mt-1"
                         (change)="update($event)" [(ngModel)]="demographicData.isScoped"
                         [checked]="demographicData.isScoped">
-                    <label for="edmIsScoped" class="checkbox-custom-label">
+                    <label class="form-label checkbox-custom-label" for="edmIsScoped">
                         Suppliers are scoped to include other enterprise business units
                     </label>
                 </div>

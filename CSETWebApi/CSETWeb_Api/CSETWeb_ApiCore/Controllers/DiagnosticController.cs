@@ -1,15 +1,17 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using Microsoft.AspNetCore.Mvc;
-using System;
-using CSETWebCore.Interfaces.Notification;
-using NLog;
+using CSETWebCore.Business.Authorization;
+using CSETWebCore.Business.Diagnostic;
 using CSETWebCore.DataLayer.Model;
-using System.Linq;
+using CSETWebCore.Interfaces.Notification;
+using Microsoft.AspNetCore.Mvc;
+using NLog;
+using System;
+
 
 namespace CSETWebCore.Api.Controllers
 {
@@ -39,9 +41,9 @@ namespace CSETWebCore.Api.Controllers
             {
                 _notification.SendTestEmail(recip);
             }
-            catch (Exception Exc)
+            catch (Exception exc)
             {
-                return Exc.Message;
+                return exc.Message;
             }
 
             return "Test email sent successfully";
@@ -63,23 +65,34 @@ namespace CSETWebCore.Api.Controllers
             var logToFile = LogManager.GetLogger("DBManager");
             logToFile.Info(text);
 
-            return Ok();
+            return Ok($"Complete at {DateTime.UtcNow} UTC");
         }
 
+
+        /// <summary>
+        /// This endpoint is useful when preparing for release.  It looks
+        /// for data that needs to be addressed or deleted, like temporary
+        /// sets, custom sets, stranded requirements, temporary requirements, etc.
+        /// It requires a valid token to invoke.
+        /// </summary>
+        /// <param name="text"></param>
+        /// <returns></returns>
         [HttpGet]
-        [Route("api/version")]
-        public IActionResult GetCsetVersion()
+        [Route("api/diagnostic/data/audit")]
+        [CsetAuthorize]
+        public IActionResult AuditData([FromQuery] string text)
         {
             try
             {
-                var dbVersion = _context.CSET_VERSION.FirstOrDefault();
-                return Ok(dbVersion);
+                var audit = new DatabaseAuditor(_context);
+                var result = audit.Run();
+                return Ok(result);
             }
             catch (Exception exc)
             {
-                var logToDb = LogManager.GetCurrentClassLogger();
-                logToDb.Error(exc.ToString());
-                return Ok(exc.ToString());
+                NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
+
+                throw;
             }
         }
     }

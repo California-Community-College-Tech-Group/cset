@@ -1,16 +1,17 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
-//////////////////////////////// 
-
+/////////////////////////////////
 using System;
 using System.Collections.Generic;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Model.Assessment;
+using CSETWebCore.Model.Demographic;
 using CSETWebCore.Model.Observations;
 using CSETWebCore.Model.Document;
+using CSETWebCore.Model.Question;
 
 
 namespace CSETWebCore.Interfaces.Assessment
@@ -28,22 +29,25 @@ namespace CSETWebCore.Interfaces.Assessment
         void GetSelectedStandards(ref AssessmentDetail assessment);
         void SetFeaturesOnAssessmentRecord(int assessmentId);
 
-        List<DEMOGRAPHICS_ORGANIZATION_TYPE> GetOrganizationTypes();
+        List<DetailsDemographicsOptionsDTO> GetOrganizationTypes();
         bool IsCurrentUserOnAssessment(int assessmentId);
-        ASSESSMENTS GetAssessmentById(int assessmentId);
         DateTime GetLastModifiedDateUtc(int assessmentId);
-        IEnumerable<usp_Assessments_Completion_For_UserResult> GetAssessmentsCompletionForUser(int userId);
-        IEnumerable<usp_Assessments_Completion_For_UserResult> GetAssessmentsCompletionForAccessKey(string accessKey);
+        CompletionCounts GetAssessmentCompletion(int assessmentId);
+        IEnumerable<CompletionCounts> GetAssessmentsCompletionForUser(int userId);
+        IEnumerable<CompletionCounts> GetAssessmentsCompletionForAccessKey(string accessKey);
 
         IList<string> GetNames(int id1, int id2, int? id3, int? id4, int? id5, int? id6, int? id7, int? id8, int? id9, int? id10);
 
         string GetOtherRemarks(int assessmentId);
+
+        int? GetAssessmentCreator(int assessmentId);
         void SaveOtherRemarks(int assessmentId, string remark);
         void clearFirstTime(int userid, int assessmentId);
-
-        void MoveHydroActionsOutOfIseActions();
         IEnumerable<MergeObservation> GetAssessmentObservations(int id1, int id2, int? id3, int? id4, int? id5, int? id6, int? id7, int? id8, int? id9, int? id10);
         IEnumerable<MergeDocuments> GetAssessmentDocuments(int id1, int id2, int? id3, int? id4, int? id5, int? id6, int? id7, int? id8, int? id9, int? id10);
-
+        void ConvertAssessment(int assessmentId, int originalAssessmentId, string targetAssessment);
+        void SetAssessorMode(int assessmentId, string mode);
+        void SetAssessmentDone(int assessmentId, bool isDone);
+        void SetAssessmentFavorite(int assessmentId, bool isFavorite);
     }
 }

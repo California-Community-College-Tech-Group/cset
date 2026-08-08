@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -62,23 +62,26 @@
                             <b>{{ cat.name }} ({{ cat.code }}):</b> {{ cat.desc }}
                         </div>
                         <ng-container *ngIf="cat.catChart">
-                            <span class="font-weight-bold">{{ e.function.Function.code }}.{{ cat.code }}:</span>
+                            <span class="fw-bold">{{ e.function.Function.code }}.{{ cat.code }}:</span>
                             <div [innerHtml]="cat.catChart | safe"></div>
                         </ng-container>
                         <br />
                     </td>
                     <td colspan="2" class="p-0 align-top border-0">
-                        <table class="m-0 border-0">
-                            <tr *ngFor="let subCat of cat.subCats; let i = index" class="p-3 border-0"
+                        <div class="m-0">
+                            <div *ngFor="let subCat of cat.subCats; let i = index" class="d-flex p-3"
                                 [ngClass]="i + 1 != cat.subCats.length ? 'bb-1' : ''">
-                                <td class="px-1 pt-1 pb-3 border-0" style="width: 210px; font-size: 10px; ">
+
+                                <div style="width: 210px; font-size: 10px;" class="px-1 pt-1 pb-3">
                                     <b>{{ subCat.subCat.Subcategory.title }}:</b> {{ subCat.subCat.Subcategory.desc }}
-                                </td>
-                                <td class="align-top pb-3" style="width: 280px; border: none;">
-                                    <div [innerHtml]="subCat.chartSubCat | safe" class="ml-1"></div>
-                                </td>
-                            </tr>
-                        </table>
+                                </div>
+
+                                <div style="width: 280px;" class="align-top pb-3">
+                                    <div [innerHtml]="subCat.chartSubCat | safe" class="ms-1"></div>
+                                </div>
+
+                            </div>
+                        </div>
                     </td>
                 </tr>
                 <div *ngIf="e.function.Function.code !== 'RC'" class="break"></div>

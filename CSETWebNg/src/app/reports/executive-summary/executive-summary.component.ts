@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,27 +25,33 @@ import { Component, OnInit } from '@angular/core';
 import { ReportAnalysisService } from '../../services/report-analysis.service';
 import { ReportService } from '../../services/report.service';
 import { Title } from '@angular/platform-browser';
-import { AcetDashboard } from '../../models/acet-dashboard.model';
-import { ACETService } from '../../services/acet.service';
 import Chart from 'chart.js/auto';
 import { ConfigService } from '../../services/config.service';
 import { AssessmentService } from '../../services/assessment.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentDetail } from '../../models/assessment-info.model';
 
 
 @Component({
   selector: 'executive-summary',
   templateUrl: './executive-summary.component.html',
-  styleUrls: ['../reports.scss']
+  styleUrls: ['../reports.scss'],
+  standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class ExecutiveSummaryComponent implements OnInit {
   response: any;
+  info: AssessmentDetail;
 
   chartPercentCompliance: Chart;
   chartStandardsSummary: Chart;
   //canvasStandardResultsByCategory: Chart;
   responseResultsByCategory: any;
-  translationSub: any; 
 
   // Charts for Components
   componentCount = 0;
@@ -59,33 +65,35 @@ export class ExecutiveSummaryComponent implements OnInit {
 
   pageInitialized = false;
 
-  acetDashboard: AcetDashboard;
-
 
   constructor(
     public reportSvc: ReportService,
     public analysisSvc: ReportAnalysisService,
     private titleService: Title,
-    public acetSvc: ACETService,
-    private assessmentSvc: AssessmentService,
+    private assessSvc: AssessmentService,
     public configSvc: ConfigService,
-    public tSvc: TranslocoService, 
-    private translocoService: TranslocoService
+    public tSvc: TranslocoService,
   ) { }
 
   ngOnInit() {
 
     this.titleService.setTitle("Executive Summary - " + this.configSvc.behaviors.defaultTitle);
 
-    this.translationSub = this.translocoService.selectTranslate('')
-        .subscribe(value => 
-        this.titleService.setTitle(this.tSvc.translate('reports.core.executive summary.report title') + ' - ' + this.configSvc.behaviors.defaultTitle));
+    this.tSvc.selectTranslate('core.executive summary.report title', {}, { scope: 'reports' })
+      .subscribe(title =>
+        this.titleService.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle));
+
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
+    );
 
     this.reportSvc.getReport('executive').subscribe(
       (r: any) => {
         this.response = r;
       },
-      error => console.log('Executive report load Error: ' + (<Error>error).message)
+      error => console.error('Executive report load Error: ' + (<Error>error).message)
     );
 
 
@@ -101,29 +109,9 @@ export class ExecutiveSummaryComponent implements OnInit {
         this.chartComponentsTypes = this.analysisSvc.buildComponentTypes('canvasComponentTypes', x);
       }, 0);
     });
-
-    if (['ACET', 'ISE'].includes(this.assessmentSvc.assessment?.maturityModel?.modelName)) {
-      this.acetSvc.getAcetDashboard().subscribe(
-        (data: AcetDashboard) => {
-          this.acetDashboard = data;
-
-          for (let i = 0; i < this.acetDashboard.irps.length; i++) {
-            this.acetDashboard.irps[i].comment = this.acetSvc.interpretRiskLevel(this.acetDashboard.irps[i].riskLevel);
-          }
-        },
-        error => {
-          console.log('Error getting all documents: ' + (<Error>error).name + (<Error>error).message);
-          console.log('Error getting all documents: ' + (<Error>error).stack);
-        });
-    }
   }
 
   usesRAC() {
     return !!this.responseResultsByCategory?.dataSets.find(e => e.label === 'RAC');
   }
-
-  ngOnDestroy() {
-    this.translationSub.unsubscribe()
-}
-
 }

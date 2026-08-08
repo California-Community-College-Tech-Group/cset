@@ -1,6 +1,6 @@
 /* 
 
-  Copyright 2024 Battelle Energy Alliance, LLC  
+  Copyright 2025 Battelle Energy Alliance, LLC  
 
 Permission is hereby granted, free of charge, to any person obtaining a copy 
 of this software and associated documentation files (the "Software"), to deal 
@@ -102,4 +102,24 @@ SOFTWARE.
 
 .supplemental ul {
     padding-inline-start: 1rem;
+}
+
+/* Hover styles for observation edit/delete buttons */
+button[aria-label="Edit"]:hover {
+    color: #0273ba !important;
+}
+
+button[aria-label="Delete"] {
+    color: #dc3545 !important;
+}
+
+button[aria-label="Delete"]:hover {
+    opacity: 0.8;
+}
+
+/* Dark mode support for delete button */
+.dark-theme button[aria-label="Delete"],
+[data-theme="dark"] button[aria-label="Delete"],
+[data-bs-theme="dark"] button[aria-label="Delete"] {
+    color: #ff6b6b !important;
 }

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,7 +22,7 @@
 //
 ////////////////////////////////
 import { Injectable } from '@angular/core';
-
+import { Subject } from 'rxjs';
 /**
  * This service tracks questions for the current page and
  * tallies answer completion.  This feeds the "0/100" display
@@ -43,7 +43,9 @@ export class CompletionService {
 
   answeredCount = 0;
   totalCount = 0;
-
+  private completionChanged = new Subject<void>();
+  public completionChanged$ = this.completionChanged.asObservable();
+  public structure: any;
   questionflat: any[];
 
   /**
@@ -64,13 +66,16 @@ export class CompletionService {
   /**
    * Converts a question structure into a bag of IDs so that
    * we can quickly calculate answer counts.
+   *
+   * NOTE:  this service's 'structure' property must be set before
+   * calling this function.
    */
-  setQuestionArray(data) {
+  setQuestionArray() {
     this.reset();
 
     // this version gathers questions from a Standard response structure
-    if (!!data.categories) {
-      data.categories.forEach(element => {
+    if (!!this.structure.categories) {
+      this.structure.categories.forEach(element => {
         element.subCategories.forEach(sub => {
           sub.questions.forEach(q => {
             this.questionflat.push({
@@ -81,13 +86,13 @@ export class CompletionService {
           });
         })
       });
-    } else if (!!data.groupings) {
+    } else if (!!this.structure.groupings) {
       // this version gathers questions from a Maturity response structure
-      this.targetMaturityLevel = data.maturityTargetLevel;
+      this.targetMaturityLevel = this.structure.maturityTargetLevel;
 
-      data.groupings.forEach(g => {
+      this.structure.groupings.filter(x => x.selected).forEach(g => {
         g.questions.forEach(q => {
-          if (q.maturityLevel <= this.targetMaturityLevel && q.countable) {
+          if (q.maturityLevel <= this.targetMaturityLevel && (g.selected && q.countable)) {
             this.questionflat.push({
               id: q.questionId,
               answer: q.answer,
@@ -105,10 +110,12 @@ export class CompletionService {
   /**
    * Loops through a maturity grouping's subgroups,
    * adding its questions to the collection.
-   * Only questions within the maturity level that are not parent questions are collected.
+   *
+   * Only questions within the maturity level that are
+   * in selected groupings and are considered 'countable' are collected.
    */
-  recurseSubgroups(gg) {
-    gg.subGroupings?.forEach(g => {
+  private recurseSubgroups(gg) {
+    gg.subGroupings?.filter(x => x.selected).forEach(g => {
       g.questions.forEach(q => {
         // how do we only consider 'countable' questions?  For VADR the parents are countable, but for others, parents are not.
         // so we can't blindly treat parents one way for all models.
@@ -125,6 +132,14 @@ export class CompletionService {
   }
 
   /**
+   * Recalculate question completion numbers
+   */
+  toggleGroupSelection() {
+    // rebuild from scratch to get an accurate number for the new selected groupings
+    this.setQuestionArray();
+  }
+
+  /**
    *
    */
   setAnswer(id: number, value: string) {
@@ -132,8 +147,8 @@ export class CompletionService {
     if (!!ans) {
       ans.answer = value;
     }
-
     this.countAnswers();
+    this.completionChanged.next();
   }
 
   /**

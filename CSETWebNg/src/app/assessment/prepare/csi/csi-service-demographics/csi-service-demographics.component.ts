@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -32,12 +32,14 @@ import {
 import { CsiService } from '../../../../services/cis-csi.service';
 import { ConfigService } from './../../../../services/config.service';
 import { DemographicService } from '../../../../services/demographic.service';
+import { AssessmentService } from '../../../../services/assessment.service';
 
 @Component({
-  selector: 'app-csi-service-demographics',
-  templateUrl: './csi-service-demographics.component.html',
-  host: { class: 'd-flex flex-column flex-11a' },
-  styleUrls: ['./csi-service-demographics.component.scss']
+    selector: 'app-csi-service-demographics',
+    templateUrl: './csi-service-demographics.component.html',
+    host: { class: 'd-flex flex-column flex-11a' },
+    styleUrls: ['./csi-service-demographics.component.scss'],
+    standalone: false
 })
 export class CsiServiceDemographicsComponent implements OnInit {
   csiServiceDemographic: CsiServiceDemographic = {};
@@ -91,7 +93,12 @@ export class CsiServiceDemographicsComponent implements OnInit {
 
   demographics: any = {};
 
-  constructor(private csiSvc: CsiService, private demoSvc: DemographicService, private configSvc: ConfigService) { }
+  constructor(
+    private assessSvc: AssessmentService,
+    private csiSvc: CsiService, 
+    private demoSvc: DemographicService, 
+    private configSvc: ConfigService
+  ) { }
 
   ngOnInit(): void {
     this.csiSvc.getAllCsiBudgetBases().subscribe(
@@ -99,7 +106,7 @@ export class CsiServiceDemographicsComponent implements OnInit {
         this.budgetBasisList = data;
       },
       (error) => {
-        console.log('Error getting all CSI budget basis options: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error getting all CSI budget basis options: ' + (<Error>error).name + (<Error>error).message);
       }
     );
     this.csiSvc.getAllCsiStaffCounts().subscribe(
@@ -108,7 +115,7 @@ export class CsiServiceDemographicsComponent implements OnInit {
         this.cyberSecurityItIcsStaffCountList = this.filterCybersecurityItIcsStaffCounts(data);
       },
       (error) => {
-        console.log('Error getting all CSI staff count options: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error getting all CSI staff count options: ' + (<Error>error).name + (<Error>error).message);
       }
     );
     this.csiSvc.getAllCsiUserCounts().subscribe(
@@ -117,7 +124,7 @@ export class CsiServiceDemographicsComponent implements OnInit {
         this.authorizedNonOrganizationalUserCountList = this.filterNonOrganizationalUserCounts(data);
       },
       (error) => {
-        console.log('Error getting all CSI user count options: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error getting all CSI user count options: ' + (<Error>error).name + (<Error>error).message);
       }
     );
     this.csiSvc.getAllCsiCustomerCounts().subscribe(
@@ -125,7 +132,7 @@ export class CsiServiceDemographicsComponent implements OnInit {
         this.customersCountList = this.sortCustomerCounts(data);
       },
       (error) => {
-        console.log('Error getting all CSI customer count options: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error getting all CSI customer count options: ' + (<Error>error).name + (<Error>error).message);
       }
     );
 
@@ -135,6 +142,7 @@ export class CsiServiceDemographicsComponent implements OnInit {
 
     this.demoSvc.getDemographic().subscribe((data: any) => {
       this.demographics = data;
+      this.assessSvc.assessment.ssgModelIds = data.ssgModelIds;
     });
   }
 

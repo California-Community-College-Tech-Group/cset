@@ -1,5 +1,10 @@
+////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
 using System;
-using System.ComponentModel.DataAnnotations;
 
 namespace CSETWebCore.Model.Analytics;
 

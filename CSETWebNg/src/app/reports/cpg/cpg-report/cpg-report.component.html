@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,57 +20,115 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
-<div class="report-body mb-5" *transloco="let t">
+<div class="light-mode-wrapper" data-theme="light" data-bs-theme="light">
+    <div class="report-body mb-5" *transloco="let t">
 
-    <app-cover-sheet-a title="{{ 'reports.core.cpg.report title' | transloco | uppercase }}" [assessmentName]="assessmentName"
-        [assessmentDate]="assessmentDate" [assessorName]="assessorName"
-        [facilityName]="facilityName"></app-cover-sheet-a>
-
-    <div class="page-break" *ngIf="configSvc.behaviors.showDisclaimer">
-        <app-report-disclaimer></app-report-disclaimer>
-    </div>
-
-    <div class="page-break">
-        <app-report-advisory></app-report-advisory>
-    </div>
+        <app-cover-page [assessDetail]="info" [title]="'reports.core.cpg.report title' | transloco | uppercase" />
 
 
-    <div class="page-break">
-        <h1>{{t('reports.core.cpg.report.performance summary')}}</h1>
+        <div class="page-break">
+            <h1>{{t('reports.core.cpg.report.performance summary')}}</h1>
+            <p>
+                {{t('reports.core.cpg.report.p.a')}}
+            </p>
 
-        <p>
-            {{t('reports.core.cpg.report.p.1')}}
-            <ng-container *ngIf="isSsgApplicable">
-                {{t('reports.core.cpg.report.ssg.includes ssg')}}
+            <!-- CPG 1.1 chart/table -->
+            <ng-container *ngIf="modelId == 11">
+                <app-cpg-domain-summary [distrib]="answerDistribByDomain?.distrib"></app-cpg-domain-summary>
+
+                <p>{{t('reports.core.cpg.report.p.2')}}</p>
+                <app-cpg-domain-summary-table [data]="answerDistribByDomain?.distrib"></app-cpg-domain-summary-table>
             </ng-container>
-        </p>
 
-        <div class="chart mb-5 d-inline-block w-100">
-            <app-cpg-domain-summary [answerDistribByDomain]="answerDistribByDomain"
-                class="mb-5"></app-cpg-domain-summary>
+
+            <!-- CPG 2.0 chart/table -->
+            @if(modelId == 21) {
+            <div style="margin-top: 4rem; margin-bottom: 4rem"
+                *ngIf="techDomain == 'IT' || techDomain == 'OT+IT' || techDomain == null">
+                <div style="page-break-inside: avoid">
+                    <h4>{{t('reports.core.cpg.it')}}</h4>
+                    <app-cpg-domain-summary [distrib]="answerDistribByDomainIt?.distrib"></app-cpg-domain-summary>
+                </div>
+
+                <p>{{t('reports.core.cpg.report.p.2')}}</p>
+                <app-cpg-domain-summary-table [data]="answerDistribByDomainIt?.distrib"></app-cpg-domain-summary-table>
+            </div>
+
+            <div style="margin-top: 4rem; margin-bottom: 4rem"
+                *ngIf="techDomain == 'OT' || techDomain == 'OT+IT' || techDomain == null">
+                <div style="page-break-inside: avoid">
+                    <h4>{{t('reports.core.cpg.ot')}}</h4>
+                    <app-cpg-domain-summary [distrib]="answerDistribByDomainOt?.distrib"></app-cpg-domain-summary>
+                </div>
+
+                <p>{{t('reports.core.cpg.report.p.2')}}</p>
+                <app-cpg-domain-summary-table [data]="answerDistribByDomainOt?.distrib"></app-cpg-domain-summary-table>
+            </div>
+            }
+
+
+            <!-- SSG chart/table -->
+            <ng-container *ngFor="let dssg of answerDistribsSsg">
+                <div style="margin-top: 4rem; margin-bottom: 4rem">
+                    <div style="page-break-inside: avoid">
+                        <h4>{{t('reports.core.ssg.ssg1')}} - {{t(`reports.core.ssg.${dssg.modelId}`)}}</h4>
+                        <app-cpg-domain-summary [distrib]="dssg.distribution.distrib"></app-cpg-domain-summary>
+                    </div>
+
+                    <p>{{t('reports.core.cpg.report.p.2')}}</p>
+                    <app-cpg-domain-summary-table [data]="dssg.distribution.distrib"></app-cpg-domain-summary-table>
+                </div>
+            </ng-container>
         </div>
 
-        <div>
-            <h4>{{t('reports.core.cpg.report.chart detail')}}</h4>
 
-            <p>{{t('reports.core.cpg.report.p.2')}}</p>
+        <div class="page-break">
+            <h1>{{t('reports.core.cpg.report.cpg checklist')}}</h1>
+            <p>{{t('reports.core.cpg.report.p.b')}}</p>
 
-            <app-cpg-domain-summary-table [data]="answerDistribByDomain"
-                [inReport]="true"></app-cpg-domain-summary-table>
+            <app-cpg-practice-table [modelId]="modelId"></app-cpg-practice-table>
         </div>
+
+
+        <div class="page-break">
+            <!-- heatmap -->
+            <h2 style="font-size: 1.4rem">{{ t('reports.core.heatmap.title') }}</h2>
+            <div class="d-flex flex-row">
+                <p style="width: 70%" class="me-4">
+                    {{ t('reports.core.heatmap.p1') }}
+                </p>
+                <app-key-display-1></app-key-display-1>
+            </div>
+
+            <div *ngFor="let d of heatmapModelCpg" class="mb-3">
+                <app-heatmap [scores]="[d]"></app-heatmap>
+            </div>
+        </div>
+
+
+        <!-- a table for SSG answers, if applicable -->
+        <div class="page-break" *ngFor="let s of ssgBonusModelIds" [id]="'ssg-section-' + s">
+            <h1>{{t('reports.core.cpg.report.ssg.2')}} - {{t(`reports.core.ssg.${s}`)}}</h1>
+            <p>{{t('reports.core.cpg.report.ssg.1')}}</p>
+
+            <app-cpg-practice-table [ssgModelId]="s"></app-cpg-practice-table>
+
+            <div class="page-break">
+                <!-- heat map -->
+                <h2 style="font-size: 1.4rem">{{ t('reports.core.heatmap.title') }}</h2>
+                <div class="d-flex flex-row">
+                    <p style="width: 70%" class="me-4">
+                        {{ t('reports.core.heatmap.p1') }}
+                    </p>
+                    <app-key-display-1></app-key-display-1>
+                </div>
+
+                <div *ngFor="let d of ssgHeatmaps[s]" class="mb-3">
+                    <app-heatmap [scores]="[d]"></app-heatmap>
+                </div>
+
+            </div>
+        </div>
+
     </div>
-
-
-    <div class="page-break">
-        <h1>{{t('reports.core.cpg.report.security practice checklist')}}</h1>
-        <p class="mb-0">{{t('reports.core.cpg.report.p.3')}}</p>
-        <app-cpg-practice-table></app-cpg-practice-table>
-    </div>
-
-    <div class="page-break" *ngIf="isSsgApplicable">
-        <h1>{{t('reports.core.cpg.report.ssg.ssg security practice checklist')}}</h1>
-        <p class="mb-0"> {{t('reports.core.cpg.report.ssg.1')}}</p>
-        <app-cpg-practice-table [ssgModelId]="ssgBonusModel"></app-cpg-practice-table>
-    </div>
-
 </div>

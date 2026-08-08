@@ -1,11 +1,10 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using System.Collections.Generic;
-using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Model.Question;
 
 namespace CSETWebCore.Interfaces.Question
@@ -23,12 +22,5 @@ namespace CSETWebCore.Interfaces.Question
         QuestionGroup BuildCategoryResponse();
         QuestionSubCategory BuildSubcategoryResponse();
         List<int> GetActiveAnswerIds();
-        void LoadParametersList();
-        public List<ParameterToken> GetTokensForRequirement(int reqId, int ansId);
-        List<ParameterToken> GetDefaultParametersForAssessment();
-        ParameterToken SaveAssessmentParameter(int parameterId, string newText);
-        ParameterToken SaveAnswerParameter(int requirementId, int parameterId, int answerId, string newText);
-        string ResolveParameters(int reqId, int ansId, string requirementText);
-        string RichTextParameters(int reqId, int ansId, string requirementText);
     }
 }

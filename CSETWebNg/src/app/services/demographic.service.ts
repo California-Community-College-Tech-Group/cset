@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,10 +25,11 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ConfigService } from './config.service';
 import { Demographic } from '../models/assessment-info.model';
-import { AuthenticationService } from './authentication.service';
 import { FileUploadClientService } from './file-client.service';
 import { AssessmentService } from './assessment.service';
-import { BehaviorSubject } from 'rxjs';
+import { FileExportService } from './file-export.service';
+import { ConstantsService } from './constants.service';
+import { Subject } from 'rxjs';
 
 
 const headers = {
@@ -38,37 +39,47 @@ const headers = {
 
 @Injectable()
 export class DemographicService {
-  apiUrl: string;
   id: number;
-  shortLivedToken: any;
-  
+
+  public demographicUpdateCompleted$ = new Subject<void>();
+
+  private get apiUrl(): string {
+    return this.configSvc.apiUrl + 'demographics/';
+  }
 
   constructor(
     private http: HttpClient,
     private configSvc: ConfigService,
-    private authSvc: AuthenticationService,
     public fileSvc: FileUploadClientService,
-    public assessSvc: AssessmentService
-  )
-  {
-    this.apiUrl = this.configSvc.apiUrl + 'Demographics/';
+    private fileExportSvc: FileExportService,
+    public assessSvc: AssessmentService,
+    private c: ConstantsService
+  ) {
+  }
+
+
+  /**
+   *
+   */
+  getOrganizationTypes() {
+    return this.http.get(this.apiUrl + 'organization-types');
   }
 
   // calls to retrieve static data
   getAllSectors() {
-    return this.http.get(this.apiUrl + 'Sectors');
+    return this.http.get(this.apiUrl + 'sectors');
   }
 
   getAllAssetValues() {
-    return this.http.get(this.apiUrl + 'AssetValues');
+    return this.http.get(this.apiUrl + 'asset-values');
   }
 
-  getAllStatesAndProvinces() {
-    return this.http.get(this.apiUrl + 'StatesAndProvinces');
-  }
+  // getAllStatesAndProvinces() {
+  //   return this.http.get(this.apiUrl + 'StatesAndProvinces');
+  // }
 
   getSizeValues() {
-    return this.http.get(this.apiUrl + 'Size');
+    return this.http.get(this.apiUrl + 'size');
   }
 
   // calls to dependent data
@@ -88,29 +99,30 @@ export class DemographicService {
    * @param demographic
    */
   updateDemographic(demographic: Demographic) {
-    this.assessSvc.assessment.sectorId = demographic.sectorId;
-    this.assessSvc.assessmentStateChanged$.next(126);
-    
-    this.http.post(this.apiUrl, JSON.stringify(demographic), headers)
-      .subscribe(() => {
-        if (this.configSvc.cisaAssessorWorkflow) {
+    this.assessSvc.assessmentStateChanged$.next(this.c.NAV_REFRESH_TREE_ONLY);
 
-        }
+    this.http.post(this.apiUrl, JSON.stringify(demographic), headers)
+      .subscribe((demographic: Demographic) => {
+        this.assessSvc.assessment.ssgModelIds = demographic.ssgModelIds;
+
+        this.demographicUpdateCompleted$.next();
       });
   }
 
-  importDemographics(demographic: Demographic){
+  getJsonUploaded() {
+    return this.http.get<boolean>(this.apiUrl + 'json-uploaded');
+  }
+
+  saveJsonUploaded(value: boolean) {
+    return this.http.post(this.apiUrl + 'json-uploaded', value, headers);
+  }
+
+  importDemographics(demographic: Demographic) {
     return this.http.post(this.apiUrl + 'import', JSON.stringify(demographic), headers)
-    .subscribe(() => {
-
-    });
-
+      .subscribe(() => { });
   }
 
-  exportDemographics(){
-    let token = localStorage.getItem('userToken')
-    let url = this.apiUrl + 'export' + "?token=" + token;
-    window.location.href = url;
+  exportDemographics() {
+    this.fileExportSvc.fetchAndSaveFile(this.apiUrl + 'export');
   }
-
 }

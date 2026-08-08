@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,9 +25,10 @@ import { Component, Input, OnChanges } from '@angular/core';
 import { MaturityService } from '../../../../services/maturity.service';
 
 @Component({
-  selector: 'edm-q-blocks-horizontal',
-  templateUrl: './edm-q-blocks-horizontal.component.html',
-  styleUrls: ['./edm-q-blocks-horizontal.component.scss', '../../../../reports/reports.scss']
+    selector: 'edm-q-blocks-horizontal',
+    templateUrl: './edm-q-blocks-horizontal.component.html',
+    styleUrls: ['./edm-q-blocks-horizontal.component.scss', '../../../../reports/reports.scss'],
+    standalone: false
 })
 export class EdmQBlocksHorizontalComponent implements OnChanges {
 
@@ -87,7 +88,7 @@ export class EdmQBlocksHorizontalComponent implements OnChanges {
       case 'red': return 'red-score';
       case 'yellow': return 'yellow-score';
       case 'green': return 'green-score';
-      default: return 'default-score';
+      default: return 'unanswered-score';
     }
   }
 

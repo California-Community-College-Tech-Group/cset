@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,16 +27,25 @@ import { Component, OnInit } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ConfigService } from '../../../services/config.service';
 import { QuestionsService } from '../../../services/questions.service';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-crr-comments-marked',
   templateUrl: './crr-comments-marked.component.html',
-  styleUrls: ['./../crr-report/crr-report.component.scss']
+  styleUrls: ['./../crr-report/crr-report.component.scss'],
+  standalone: false,
+  // eslint-disable-next-line
+  host: {
+    'class': 'force-light-mode',
+    '[attr.data-theme]': '"light"',
+    '[attr.data-bs-theme]': '"light"'
+  }
 })
 export class CrrCommentsMarkedComponent implements OnInit {
   crrModel: CmuReportModel;
   loading: boolean = false;
   keyToCategory: any;
+  info: AssessmentDetail;
 
   commentsList = [];
   markedForReviewList = [];
@@ -56,6 +65,7 @@ export class CrrCommentsMarkedComponent implements OnInit {
     this.cmuSvc.getCmuModel().subscribe(
       (r: CmuReportModel) => {
         this.crrModel = r;
+        this.info = r.assessmentDetails;
         const commentsCategories = [];
 
         // Build up comments list
@@ -148,7 +158,7 @@ export class CrrCommentsMarkedComponent implements OnInit {
 
         this.loading = false;
       },
-      (error) => console.log('CRR Comments Marked Report Error: ' + (<Error>error).message)
+      (error) => console.error('CRR Comments Marked Report Error: ' + (<Error>error).message)
     );
   }
 

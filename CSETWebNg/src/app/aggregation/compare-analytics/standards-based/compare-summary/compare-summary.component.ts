@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,12 +25,14 @@ import { Component, OnInit } from '@angular/core';
 import { AggregationService } from '../../../../services/aggregation.service';
 import { ChartService } from '../../../../services/chart.service';
 import { ColorService } from '../../../../services/color.service';
+import { AssessmentService } from '../../../../services/assessment.service';
 
 @Component({
-  selector: 'app-compare-summary',
-  templateUrl: './compare-summary.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-compare-summary',
+    templateUrl: './compare-summary.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class CompareSummaryComponent implements OnInit {
 
@@ -39,8 +41,10 @@ export class CompareSummaryComponent implements OnInit {
   chartComponentsPie: any;
   chartCategoryAverage: any;
   catAvgHeight: number;
-
+  assessments: any;
+  showComponents: boolean;
   assessmentColors: Map<string, string>;
+  toggleVariable: boolean = false; // Initial value
 
   /**
    *
@@ -48,25 +52,29 @@ export class CompareSummaryComponent implements OnInit {
   constructor(
     public aggregationSvc: AggregationService,
     public chartSvc: ChartService,
-    public colorSvc: ColorService
-  ) { }
+    public colorSvc: ColorService,
+    public assessmentSvc: AssessmentService
+  ) {
+    this.assessmentTypeCheck()
+  }
 
   ngOnInit() {
     this.assessmentColors = new Map<string, string>();
     this.populateCharts();
+
   }
 
-  populateCharts() {
+  async populateCharts() {
     const aggId: number = +localStorage.getItem("aggregationId");
 
     // Overall Average
-    this.aggregationSvc.getOverallAverageSummary(aggId).subscribe((x: any) => {
+    this.aggregationSvc.getOverallAverageSummary().subscribe((x: any) => {
 
       // apply visual attributes
       x.datasets.forEach(ds => {
         ds.backgroundColor = '#007BFF';
+        ds.borderColor = ds.backgroundColor;
       });
-
       this.chartOverallAverage = this.chartSvc.buildHorizBarChart('canvasOverallAverage', x, false, true);
     });
 
@@ -82,6 +90,8 @@ export class CompareSummaryComponent implements OnInit {
       this.chartStandardsPie = this.chartSvc.buildDoughnutChart('canvasStandardsPie', x);
     });
 
+    // Waiting a second for standards donut chart to complete before grabbing component chart.
+    await new Promise(f => setTimeout(f, 1000));
 
 
     // Components Answers
@@ -90,14 +100,12 @@ export class CompareSummaryComponent implements OnInit {
         x.data = [100];
         x.labels = ['No Assessment Diagrams'];
       }
-
       this.chartComponentsPie = this.chartSvc.buildDoughnutChart('canvasComponentsPie', x);
     });
 
 
-
     // Category Averages
-    this.aggregationSvc.getCategoryAverages(aggId).subscribe((x: any) => {
+    this.aggregationSvc.getCategoryAverages().subscribe((x: any) => {
 
       // apply visual attributes
       x.datasets.forEach(ds => {
@@ -130,4 +138,27 @@ export class CompareSummaryComponent implements OnInit {
       c.chart = this.chartSvc.buildHorizBarChart('canvasMaturityBars-' + c.chartName, c, showLegend, true)
     }, 1000);
   }
+
+  async assessmentTypeCheck() {
+    let previousUseDiagram = null;
+    this.aggregationSvc.getAssessments().subscribe(resp => {
+      for (let x of resp['assessments']) {
+        if (previousUseDiagram !== null) {
+          if (x.useDiagram === previousUseDiagram) {
+            this.showComponents = true;
+          } else {
+            this.showComponents = false;
+          }
+          if (previousUseDiagram == false && x.useDiagram == false) {
+            this.showComponents = false;
+          }
+        }
+
+        // Update previousUseDiagram for the next iteration
+        previousUseDiagram = x.useDiagram;
+      }
+    })
+
+  }
+
 }

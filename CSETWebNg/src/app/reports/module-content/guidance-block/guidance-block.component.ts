@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,16 +22,20 @@
 //
 ////////////////////////////////
 import { Component, Input, OnInit } from '@angular/core';
+import { Question } from '../../../models/questions.model';
 
 @Component({
-  selector: 'app-guidance-block',
-  templateUrl: './guidance-block.component.html',
-  styleUrls: ['./guidance-block.component.scss']
+    selector: 'app-guidance-block',
+    templateUrl: './guidance-block.component.html',
+    styleUrls: ['./guidance-block.component.scss'],
+    standalone: false
 })
 export class GuidanceBlockComponent implements OnInit {
 
-  @Input()
-  supplementalInfo: string;
+  @Input('question')
+  q!: Question;
+
+  
 
   constructor() { }
 

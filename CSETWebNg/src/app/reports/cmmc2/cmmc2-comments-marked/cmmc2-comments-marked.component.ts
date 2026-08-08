@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,17 +26,22 @@ import { Title } from '@angular/platform-browser';
 import { ConfigService } from '../../../services/config.service';
 import { MaturityService } from '../../../services/maturity.service';
 import { QuestionsService } from '../../../services/questions.service';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentService } from '../../../services/assessment.service';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-cmmc2-comments-marked',
   templateUrl: './cmmc2-comments-marked.component.html',
-  styleUrls: ['./../../crr/crr-report/crr-report.component.scss']
+  styleUrls: ['./../../crr/crr-report/crr-report.component.scss'],
+  standalone: false
 })
 export class Cmmc2CommentsMarkedComponent implements OnInit {
 
   model: any;
   loading: boolean = false;
   keyToCategory: any;
+  response: AssessmentDetail;
 
   commentsList = [];
   markedForReviewList = [];
@@ -45,13 +50,26 @@ export class Cmmc2CommentsMarkedComponent implements OnInit {
     public configSvc: ConfigService,
     private titleService: Title,
     private maturitySvc: MaturityService,
-    public questionsSvc: QuestionsService
+    public questionsSvc: QuestionsService,
+    public tSvc: TranslocoService,
+    public assessSvc: AssessmentService
   ) { }
 
   ngOnInit() {
+
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.response = r;
+      }
+    );
+
+    this.tSvc.selectTranslate('comments and marked for review', {}, { scope: 'reports' })
+      .subscribe(title =>
+        this.titleService.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle));
+
     this.loading = true;
     this.keyToCategory = this.maturitySvc.keyToCategory;
-    this.titleService.setTitle("CMMC 2.0 Comments and Marked for Review - " + this.configSvc.behaviors.defaultTitle);
+
 
     this.maturitySvc.getCmmcReportData().subscribe(
       (r: any) => {
@@ -60,7 +78,6 @@ export class Cmmc2CommentsMarkedComponent implements OnInit {
         // Build up comments list
         this.model.reportData.comments.forEach(matAns => {
           const domain = matAns.mat.question_Title.split('.')[0];
-          console.log(domain);
           const cElement = this.commentsList.find(e => e.cat === this.keyToCategory[domain]);
           if (!cElement) {
             this.commentsList.push({ cat: this.keyToCategory[domain], matAnswers: [matAns] });
@@ -101,7 +118,7 @@ export class Cmmc2CommentsMarkedComponent implements OnInit {
 
         this.loading = false;
       },
-      error => console.log('CMMC 2.0 Comments and Marked for Review Report Error: ' + (<Error>error).message)
+      error => console.error('CMMC 2.0 Comments and Marked for Review Report Error: ' + (<Error>error).message)
     );
   }
 

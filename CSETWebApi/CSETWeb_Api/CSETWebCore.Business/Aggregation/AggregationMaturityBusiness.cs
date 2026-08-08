@@ -1,20 +1,27 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
+using CSETWebCore.Business.Maturity.Configuration;
 using CSETWebCore.DataLayer.Model;
+using CSETWebCore.Model.Aggregation;
+using CSETWebCore.Model.Charting;
+using CSETWebCore.Model.Maturity;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Xml.Linq;
-using CSETWebCore.Model.Charting;
-using CSETWebCore.Model.Aggregation;
-using System;
+
 
 namespace CSETWebCore.Business.Aggregation
 {
+    /// <summary>
+    /// This class is used for aggregating maturity-based assessments.
+    /// For standards-based aggregation, see AggregationBusiness.
+    /// </summary>
     public class AggregationMaturityBusiness
     {
         private readonly CSETContext _context;
@@ -39,7 +46,7 @@ namespace CSETWebCore.Business.Aggregation
         /// </summary>
         /// <param name="aggId"></param>
         /// <returns></returns>
-        public List<BarChartX> GetMaturityModels(int aggId)
+        public List<BarChartX> GetMaturityModelComplianceChart(int aggId)
         {
             var chartList = new List<BarChartX>();
 
@@ -57,7 +64,8 @@ namespace CSETWebCore.Business.Aggregation
 
                 _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
 
-                var ms = new Helpers.MaturityStructureAsXml(assessmentId, _context, false);
+                var options = new StructureOptions() { IncludeQuestionText = false, IncludeSupplemental = false };
+                var ms = new Maturity.MaturityStructureAsXml(assessmentId, _context, options);
                 var mx = ms.ToXDocument();
 
                 // ignore assessment if it doesn't have a maturity model
@@ -167,14 +175,14 @@ namespace CSETWebCore.Business.Aggregation
         private static List<XElement> GetRollupElements(int modelId, XDocument mx)
         {
             // RRA and CMMC2 have a single domain, so rollup at the Goal level
-            if (modelId == 5 || modelId == 6)
+            if (modelId == Constants.Constants.Model_RRA || modelId == Constants.Constants.Model_CMMC2)
             {
                 return mx.Descendants("Goal").ToList();
             }
 
 
             // EDM is unique.  Include MIL-1 Domains plus Goal elements for MIL-2 thru -5.
-            if (modelId == 3)
+            if (modelId == Constants.Constants.Model_EDM)
             {
                 var list = new List<XElement>();
                 list.AddRange(mx.Descendants("Domain").Where(d => d.Attribute("abbreviation").Value != "MIL"));
@@ -199,20 +207,119 @@ namespace CSETWebCore.Business.Aggregation
         private static List<XElement> AdjustQuestionsByModel(int modelId, List<XElement> questions)
         {
             // EDM should not consider 'parent' questions
-            if (modelId == 3)
+            if (modelId == Constants.Constants.Model_EDM)
             {
                 questions.RemoveAll(q => q.Attribute("isparentquestion")?.Value == "true");
             }
 
             // CRR should not consider 'parent' questions
-            if (modelId == 4)
+            if (modelId == Constants.Constants.Model_CRR)
             {
                 questions.RemoveAll(q => q.Attribute("isparentquestion")?.Value == "true");
             }
 
             return questions;
         }
+
+
+        /// <summary>
+        /// Returns a list of questions or requirements that are answered "N" for no
+        /// or "U" for unanswered in every assessment in the comparison.  
+        /// 
+        /// Note that if the comparison has assessments in both
+        /// Questions and Requirements mode, there will be no common "N" answers.
+        /// </summary>
+        /// <param name="aggregationId"></param>
+        public MissedQuestionResponse GetCommonlyMissedQuestions(int aggregationId)
+        {
+            var resp = new MissedQuestionResponse();
+
+            // build lists of question IDs, then use LINQ to do the intersection
+            var questionsAnsweredNo = new List<List<int>>();
+
+
+            var assessmentIds = _context.AGGREGATION_ASSESSMENT
+                .Where(x => x.Aggregation_Id == aggregationId).ToList().Select(x => x.Assessment_Id);
+
+
+            foreach (int assessmentId in assessmentIds)
+            {
+                // get the maturity model in play
+                var model = _context.AVAILABLE_MATURITY_MODELS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
+
+
+                // default deficient answer list
+                // TODO:  each model could define which of its answer options are considered "missed"
+                var deficientAnswers = new List<string>() { "N", "U" };
+
+                resp.BadAnswers.AddRange(deficientAnswers);
+
+                // get the model configuration for the true deficient answers
+                var modelProperties = new ModelProfile().GetModelProperties(model.model_id);
+                if (modelProperties != null)
+                {
+                    deficientAnswers = modelProperties.DeficientAnswers;
+                }
+
+
+                var isNoOrUnanswered = _context.Answer_Maturity
+                    .Where(x => x.Assessment_Id == assessmentId && deficientAnswers.Contains(x.Answer_Text)).ToList();
+
+                questionsAnsweredNo.Add(isNoOrUnanswered.Select(x => x.Question_Or_Requirement_Id).ToList());
+            }
+
+
+            // Now that the lists are built, analyze for common "N" answers
+            resp.MissedQuestions.AddRange(BuildQList(questionsAnsweredNo));
+
+            return resp;
+        }
+
+
+        /// <summary>
+        /// Build a list of Questions with common "N" answers.
+        /// </summary>
+        /// <param name="isNoOrUnanswered"></param>
+        /// <param name="db"></param>
+        /// <returns></returns>
+        public List<MissedQuestion> BuildQList(List<List<int>> isNoOrUnanswered)
+        {
+            var resp = new List<MissedQuestion>();
+
+            if (isNoOrUnanswered.Count == 0)
+            {
+                return resp;
+            }
+
+            var intersectionQ = isNoOrUnanswered
+            .Skip(1)
+            .Aggregate(
+                new HashSet<int>(isNoOrUnanswered.First()),
+                (h, e) => { h.IntersectWith(e); return h; }
+            );
+
+
+            var query = from mq in _context.MATURITY_QUESTIONS
+                        where intersectionQ.Contains(mq.Mat_Question_Id)
+                        orderby mq.Sequence
+                        select new { mq };
+
+            foreach (var q in query.ToList())
+            {
+                resp.Add(new MissedQuestion()
+                {
+                    QuestionId = q.mq.Mat_Question_Id,
+                    QuestionText = q.mq.Question_Text,
+                    QuestionTitle = q.mq.Question_Title,
+                    SecurityPractice = q.mq.Security_Practice,
+                    Outcome = q.mq.Outcome
+                });
+            }
+
+            return resp;
+        }
     }
+
 
     /// <summary>
     /// 
@@ -226,6 +333,7 @@ namespace CSETWebCore.Business.Aggregation
             Models = new List<Model>();
         }
     }
+
 
     public class Model
     {
@@ -241,6 +349,7 @@ namespace CSETWebCore.Business.Aggregation
         }
     }
 
+
     public class RollupLevel
     {
         public string CategoryTitle { get; set; }
@@ -252,14 +361,11 @@ namespace CSETWebCore.Business.Aggregation
         }
     }
 
+
     public class Assessment
     {
         public int AssessmentId { get; set; }
         public string Alias { get; set; }
         public double RollupScore { get; set; }
     }
-
-
-
-
 }

@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -34,7 +34,17 @@ namespace CSETWebCore.Model.Question
         public string QuestionText { get; set; }
         public List<ParameterToken> ParmSubs { get; set; }
         public string StdRefId { get; set; }
+
+        public bool IsAnswerable { get; set; } = true;
+
         public string Answer { get; set; }
+
+        /// <summary>
+        /// If a question's potential answer set deviates from the one 
+        /// defined at the MaturityModel level.  
+        /// </summary>
+        public List<string> AnswerOptions { get; set; }
+
         public string AltAnswerText { get; set; }
         public string FreeResponseAnswer { get; set; }
         public string Comment { get; set; }
@@ -97,7 +107,7 @@ namespace CSETWebCore.Model.Question
         /// <summary>
         /// CPG Practice description
         /// </summary>
-        public string SecurityPractice {  get; set; }
+        public string SecurityPractice { get; set; }
 
         /// <summary>
         /// CPG Outcome

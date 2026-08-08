@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,18 +22,30 @@
 //
 ////////////////////////////////
 import { HttpClient } from '@angular/common/http';
-import { Injectable, Inject } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
-import { concat } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { Injectable, Inject, DOCUMENT } from '@angular/core';
+
+import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { merge } from 'lodash';
+import { ModuleBehavior } from '../models/module-config.model';
 
 @Injectable()
 export class ConfigService {
   /**
+   * Observable that emits true when the config is fully loaded and apiUrl is available.
+   * Services should subscribe to this before making API calls.
+   */
+  public configReady$ = new BehaviorSubject<boolean>(false);
+
+  /**
    * The full URL of the API
    */
   apiUrl: string;
+
+  /**
+   * The server URL (without the 'API' segment).
+   * Used for indicating the configured URL in case the API is down.
+   */
+  serverUrl: string;
 
   /**
    * The full URL of the UI
@@ -54,10 +66,10 @@ export class ConfigService {
    * host/api/library
    */
   libraryUrl: string;
-
+  dhsEmail: string;
 
   onlineUrl: string;
-  analyticsUrl: string = "http://localhost:5278/";
+  analyticsUrl: string | null;
 
   csetGithubApiUrl: string;
   helpContactEmail: string;
@@ -92,7 +104,7 @@ export class ConfigService {
    * will contain an empty string or "none".
    */
   mobileEnvironment = '';
-  cisaAssessorWorkflow: boolean = false;
+  userIsCisaAssessor: boolean = false;
 
   /**
    * Constructor.
@@ -101,50 +113,67 @@ export class ConfigService {
   constructor(private http: HttpClient, @Inject(DOCUMENT) private document: Document) { }
 
   /**
-   *
+   * 1. Loads the local config.json file, 
+   * 2. Overlays with any skin-specific config files,
+   * 3. Pulls external auth (OIDC) configuration from the API. 
    */
   async loadConfig() {
     if (!this.initialized) {
-      this.isRunningInElectron = localStorage.getItem('isRunningInElectron') == 'true';
+      try {
+        this.isRunningInElectron = !!(window as any).electronApi;
 
-      return this.http
-        .get('assets/settings/config.json')
-        .toPromise()
-        .then((config) => {
-          this.config = config;
-        })
-        .then(() => {
-          const configPaths = [];
-          this.config.currentConfigChain.forEach((configProfile) => {
-            configPaths.push(`assets/settings/config.${configProfile}.json`);
-          });
+        // Step 1: Load the base config.json file
+        const baseConfig = await firstValueFrom(
+          this.http.get('assets/settings/config.json')
+        );
+        this.config = baseConfig;
 
-          return concat(...configPaths.map((path) => this.http.get(path)))
-            .pipe(
-              tap((subConfig) => {
-                merge(this.config, subConfig);
-              })
-            )
-            .toPromise()
-            .then(() => {
-              this.setConfigPropertiesForLocalService();
-              this.switchConfigsForMode(this.config.installationMode || 'CSET');
-            });
-        })
-        .catch(() => {
-          console.error('FAILED TO LOAD APPLICATION CONFIGURATION');
+        // Step 2: Build the local config chain
+        const configPaths = [];
+        this.config.currentConfigChain.forEach((configProfile) => {
+          configPaths.push(`assets/settings/config.${configProfile}.json`);
         });
+
+        for (const path of configPaths) {
+          const subConfig = await firstValueFrom(this.http.get(path));
+          merge(this.config, subConfig);
+        }
+
+        
+        // Step 3: Additional configuration setup
+        this.setConfigPropertiesForLocalService();
+        this.switchConfigsForMode(this.config.installationMode || 'CSET');
+
+        
+        // Step 4: Fetch the remote API config
+        try {
+          const remoteConfig = await firstValueFrom(
+            this.http.get(`${this.apiUrl}auth/login/config`)
+          );
+          merge(this.config, remoteConfig);
+        } catch (err) {
+          console.warn(
+            'Failed to load remote config, continuing with local config.',
+            err
+          );
+        }
+
+        // Signal that config is ready
+        this.configReady$.next(true);
+      } catch (err) {
+        console.error('FAILED TO LOAD APPLICATION CONFIGURATION', err);
+      }
     }
   }
 
   enableCisaAssessorWorkflow() {
-    return this.http
-      .get('assets/settings/config.IOD.json')
-      .toPromise()
-      .then((iodConfig) => {
-        merge(this.config, iodConfig);
-        this.setConfigPropertiesForLocalService();
-      });
+    const obs = this.http.get('assets/settings/config.IOD.json')
+    const prom = firstValueFrom(obs);
+
+    return prom.then((iodConfig) => {
+      merge(this.config, iodConfig);
+      this.setConfigPropertiesForLocalService();
+    });
   }
 
   checkLocalDocStatus() {
@@ -154,6 +183,17 @@ export class ConfigService {
   checkOnlineDocStatus() {
     // TODO: temporary return until we get this working in production
     return this.http.get(this.apiUrl + 'HasLocalDocuments');
+  }
+
+  /**
+   * Indicates if user authentication is configured to be handled outside of CSET
+   */
+  get isUserAuthenticationExternal() {
+    return !!this.config?.oidc;
+  }
+
+  getDhsEmail() {
+    return this.http.get(this.apiUrl + 'Email/dhsemail', { responseType: 'text' });
   }
 
   /**
@@ -170,22 +210,35 @@ export class ConfigService {
     const apiProtocol = this.config.api.protocol + '://';
     const appProtocol = this.config.app.protocol + '://';
 
-
     const localStorageApiUrl = localStorage.getItem('apiUrl');
     const localStorageLibraryUrl = localStorage.getItem('libraryUrl');
     if (!!localStorageApiUrl) {
       this.apiUrl = localStorageApiUrl + '/' + this.config.api.apiIdentifier + '/';
+      this.serverUrl = localStorageApiUrl + '/';
       this.docUrl = localStorageApiUrl + '/' + this.config.api.documentsIdentifier + '/';
     } else {
-      this.apiUrl = apiProtocol + this.config.api.host + apiPort + '/' + this.config.api.apiIdentifier + '/';
-      this.docUrl = apiProtocol + this.config.api.host + apiPort + '/' + this.config.api.documentsIdentifier + '/';
+      this.apiUrl = this.buildUrl(this.config.api) + '/' + this.config.api.apiIdentifier + '/';
+      this.serverUrl = this.buildUrl(this.config.api) + '/';
+      this.docUrl = this.buildUrl(this.config.api) + '/' + this.config.api.documentsIdentifier + '/';
     }
 
     this.appUrl = appProtocol + this.config.app.host + appPort;
-    this.analyticsUrl = "http://localhost:5278/";
     this.helpContactEmail = this.config.helpContactEmail;
     this.helpContactPhone = this.config.helpContactPhone;
     this.csetGithubApiUrl = this.config.csetGithubApiUrl;
+    this.getDhsEmail().subscribe((resp: string) => {
+      this.dhsEmail = resp;
+      if (!this.helpContactEmail) {
+        this.helpContactEmail = resp;
+      }
+    });
+
+
+    this.analyticsUrl = this.buildUrl(this.config.analytics);
+    if (!!this.analyticsUrl) {
+      this.analyticsUrl = this.analyticsUrl + '/';
+    }
+
 
     // configure the reference document URL if the "library" property is defined
     // or if passed in as query param and stored as local storage variable. Local storage should
@@ -196,9 +249,10 @@ export class ConfigService {
     } else if (!!rl) {
       const rlProtocol = rl.protocol + '://';
       const rlPort = !!rl.port ? ':' + rl.port : '';
-      this.libraryUrl = rlProtocol + rl.host + rlPort + '/' + (rl.apiIdentifier ?? 'api') + '/library/'
+      this.libraryUrl = rlProtocol + rl.host + rlPort + '/' + (rl.apiIdentifier ?? 'api') + '/library/';
     } else {
-      this.libraryUrl = apiProtocol + this.config.api.host + apiPort + '/' + this.config.api.apiIdentifier + '/library/';
+      this.libraryUrl =
+        apiProtocol + this.config.api.host + apiPort + '/' + this.config.api.apiIdentifier + '/library/';
     }
 
     this.refDocUrl = this.libraryUrl + 'doc/';
@@ -211,6 +265,26 @@ export class ConfigService {
     this.initialized = true;
   }
 
+  /**
+   * Combines the elements provided to create a URL string
+   */
+  buildUrl(configGroup: any) {
+    if (!configGroup) {
+      return null;
+    }
+
+    let url = `${configGroup.protocol}://${configGroup.host}`;
+
+    if (!!configGroup.port) {
+      url = `${url}:${configGroup.port}`;
+    }
+
+    return url;
+  }
+
+  /**
+   *
+   */
   checkOnlineStatusFromConfig() {
     this.checkLocalDocStatus().subscribe(
       (resp: boolean) => {
@@ -257,15 +331,6 @@ export class ConfigService {
    * Determines if the Import button should display or not
    */
   showImportButton() {
-    // hide the import button if any Cyber Florida conditions exist
-    if (
-      (this.config.isCyberFlorida ?? false) ||
-      (this.config.galleryLayout ?? '') == 'Florida' ||
-      (this.config.installationMode ?? '') == 'CF'
-    ) {
-      return false;
-    }
-
     return true;
   }
 
@@ -286,6 +351,15 @@ export class ConfigService {
 
   /**
    * Returns a boolean indicating if the app is configured to show
+   * assessment upgrade conversion.
+   */
+  showAssessmentUpgrade() {
+    return this.config.debug.showAssessmentUpgrade;
+  }
+
+
+  /**
+   * Returns a boolean indicating if the app is configured to show
    * the API build/link datetime in the CSET help about for debugging purposes.
    * @returns
    */
@@ -301,89 +375,40 @@ export class ConfigService {
   }
 
   setCisaAssessorWorkflow(cisaAssessorWorkflowEnabled: boolean) {
-    this.cisaAssessorWorkflow = cisaAssessorWorkflowEnabled;
+    this.userIsCisaAssessor = cisaAssessorWorkflowEnabled;
     return this.http.post(this.apiUrl + 'EnableProtectedFeature/setCisaAssessorWorkflow', cisaAssessorWorkflowEnabled);
   }
 
+  getCsetVersion() {
+    return this.http.get(this.apiUrl + 'version');
+  }
+
+  /**
+   * Returns the module configuration object from configuration.
+   * Either the modelId or moduleName can be sent as a key.
+   * Returns null if it can't be found.
+   */
+  getModuleBehavior(id: any): ModuleBehavior {
+    // check the model's configuration
+    let modelConfiguration =
+      this.config.moduleBehaviors.find((x) => x.modelId == +id) ||
+      this.config.moduleBehaviors.find((x) => x.moduleName == id);
+
+    return modelConfiguration;
+  }
+
+  /**
+   *
+   */
   switchConfigsForMode(installationMode) {
+    let title = this.document.querySelector('title');
+    title.innerText = this.config.behaviors.defaultTitle;
+
     switch (installationMode) {
-      case 'ACET':
-        {
-          var x = this.document.getElementsByClassName('root');
-          if (x.length > 0) {
-            x[0].classList.add('acet-background');
-          }
-
-          var x = document.getElementsByClassName('ncua-seal');
-          if (x.length > 0) {
-            x[0].classList.remove('d-none');
-          }
-
-          // change favicon and title
-          const link: HTMLLinkElement = this.document.querySelector("link[rel~='icon']");
-          link.href = 'assets/icons/favicon_acet.ico?app=acet1';
-
-          var title = this.document.querySelector('title');
-          title.innerText = 'ACET';
-        }
-        break;
-      case 'TSA':
-        {
-          // change favicon and title
-          const link: HTMLLinkElement = this.document.querySelector("link[rel~='icon']");
-          link.href = 'assets/icons/favicon_tsa.ico?app=tsa1';
-
-          var title = this.document.querySelector('title');
-          title.innerText = 'CSET-TSA';
-        }
-        break;
-        case 'CIE':
-          {
-            // change favicon and title
-            const link: HTMLLinkElement = this.document.querySelector("link[rel~='icon']");
-            link.href = 'assets/icons/favicon_cie.ico?app=cie1';
-
-            var title = this.document.querySelector('title');
-            title.innerText = 'CIE';
-          }
-          break;
-      case 'CF':
-        {
-          // change favicon and title
-          const link: HTMLLinkElement = this.document.querySelector("link[rel~='icon']");
-          link.href = 'assets/icons/favicon_cf.ico?app=cf1';
-
-          var title = this.document.querySelector('title');
-          title.innerText = 'CSET-CF';
-        }
-        break;
-      case 'RRA':
-        {
-          // change favicon and title
-          const link: HTMLLinkElement = this.document.querySelector("link[rel~='icon']");
-          link.href = 'assets/icons/favicon_rra.ico?app=rra1';
-
-          var title = this.document.querySelector('title');
-          title.innerText = 'CISA - Ransomware Readiness';
-        }
-        break;
-      case 'RENEW':
-        {
-          // change favicon and title
-          const link: HTMLLinkElement = this.document.querySelector("link[rel~='icon']");
-          link.href = 'assets/icons/favicon_renew.ico?app=renew1';
-
-          var title = this.document.querySelector('title');
-          title.innerText = 'CSET Renewables';
-        }
-        break;
       default: {
         // change favicon and title
         const link: HTMLLinkElement = this.document.querySelector("link[rel~='icon']");
         link.href = 'assets/icons/favicon_cset.ico?app=cset';
-
-        var title = this.document.querySelector('title');
-        title.innerText = 'CSET';
       }
     }
   }

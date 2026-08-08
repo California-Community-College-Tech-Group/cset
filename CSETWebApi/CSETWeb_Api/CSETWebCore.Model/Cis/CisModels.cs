@@ -1,14 +1,11 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using CSETWebCore.Model.Assessment;
 using CSETWebCore.Model.Question;
 
@@ -20,6 +17,7 @@ namespace CSETWebCore.Model.Nested
         public string ModelName { get; set; }
         public string ModelTitle { get; set; }
         public int ModelId { get; set; }
+        public List<string> AnswerOptions { get; set; }
         public List<Grouping> Groupings { get; set; } = new List<Grouping>();
     }
 
@@ -75,14 +73,15 @@ namespace CSETWebCore.Model.Nested
 
 
         // CPG element
-        public string SecurityPractice {  get; set; }
+        public string SecurityPractice { get; set; }
         public string Outcome { get; set; }
         public string Scope { get; set; }
         public string RecommendedAction { get; set; }
         public string ImplementationGuides { get; set; }
+        public string Services { get; set; }
 
 
-
+        public bool IsAnswerable { get; set; }
         public string AnswerText { get; set; }
         public string AnswerMemo { get; set; }
         public string AltAnswerText { get; set; }
@@ -92,6 +91,9 @@ namespace CSETWebCore.Model.Nested
 
         public List<ReferenceDocLink> SourceDocuments { get; set; }
         public List<ReferenceDocLink> AdditionalDocuments { get; set; }
+
+
+        public List<QuestionProp> Properties { get; set; } = [];
 
         public List<string> CSF { get; set; } = new List<string>();
         public List<TTPReference> TTP { get; set; } = new List<TTPReference>();
@@ -105,11 +107,30 @@ namespace CSETWebCore.Model.Nested
         public bool HasObservation { get; set; }
         public string Feedback { get; set; }
         public bool MarkForReview { get; set; }
-        public List<int> DocumentIds { get; set; } = new List<int>();
+        public List<int> DocumentIds { get; set; } = [];
 
         public string BaselineAnswerText { get; set; }
         public string BaselineAnswerMemo { get; set; }
+
+
+
+        public bool IsOT
+        {
+            get
+            {
+                return this.Properties.Any(x => x.Name == "IS-OT" && x.Value == "1");
+            }
+        }
+
+        public bool IsIT
+        {
+            get
+            {
+                return this.Properties.Any(x => x.Name == "IS-IT" && x.Value == "1");
+            }
+        }
     }
+
 
     public class Option
     {

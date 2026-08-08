@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,62 +23,67 @@
 ////////////////////////////////
 import { Injectable } from '@angular/core';
 import { AssessmentService } from './assessment.service';
+import { DemographicService } from './demographic.service';
 
 
 /**
  * A service that provides functionality related to Sector-Specific Goals (SSG).
- * An SSG may be automatically applied as a 'bonus' model on a CPG assessment
- * based on the assessment's chosen cybsersecurity SECTOR.
+ * One ore more SSGs may be automatically applied as additional models on a CPG assessment
+ * based on the SSG Sector selections persisted in the demographics.
  */
 @Injectable({
   providedIn: 'root'
 })
 export class SsgService {
 
+  /**
+   * Sector codes supported with SSG in CSET
+   */
+  csetSsgSectorList = [
+    1, // chem
+    19, // chem
+    13, // IT
+    28 // IT
+  ];
+
+  /**
+   * Define 'sisters' of sectors.  Once we 
+   * stop supporting the HSPD-7 list this will
+   * no longer be necessary.
+   */
+  relatedSectors: { [key: number]: number } = {
+    1: 19,
+    19: 1,
+    13: 28,
+    28: 13
+  };
+
+  /**
+   * Sector codes with CISA online documentation.
+   * We list them with a link for user reference.
+   */
+  otherSsgSectorList = [
+    8, // energy
+    25, // energy
+    12, // healthcare
+    27, // healthcare
+    16, // water
+    34 // water
+  ];
+
+
+  /**
+   * CTOR
+   */
   constructor(
     private assessSvc: AssessmentService
   ) { }
 
-   /**
-   * Returns a simple keyword that describes the assessment's
-   * sector.  This keyword is concatenated to form a translation key.
-   * 
-   * Because IOD and everyone else use different sector/industry
-   * value lists, these will likely be defined in pairs, one
-   * cyber sector and one NIPP sector.
-   */
-   ssgSimpleSectorLabel() {
-    const s : number = Number(this.assessSvc.assessment?.sectorId);
-
-    if ([1, 19].includes(s)) {
-      return 'chemical';
-    }
-
-    return 'other';
-  }
 
   /**
-   * Returns the maturity model that applies to the
-   * assessment's current sector.  
-   * 
-   * Because IOD and everyone else use different sector/industry
-   * value lists, these will likely be defined in pairs, one
-   * cyber sector and one NIPP sector.
+   * Indicates if any of the SSGs are selected.
    */
-  ssgBonusModel(): number {
-    const s : number = Number(this.assessSvc.assessment?.sectorId);
-    
-    if ([1, 19].includes(s)) {
-      return 18; // chemical
-    }
-    return null;
-  }
-
-  /**
-   * Indicates if any of the SSGs apply to the assessment
-   * due to its sector.
-   */
-  doesSsgApply() {
-    return this.ssgBonusModel() != null;
+  get isSsgActive(): boolean {
+    return (this.assessSvc.assessment?.ssgModelIds?.length ?? 0) > 0;
   }
 }

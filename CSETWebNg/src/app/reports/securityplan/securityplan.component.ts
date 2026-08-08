@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,26 +26,33 @@ import { Title, SafeHtml, DomSanitizer } from '@angular/platform-browser';
 import { ReportService } from '../../services/report.service';
 import { ConfigService } from '../../services/config.service';
 import { ReportAnalysisService } from '../../services/report-analysis.service';
-import { AcetDashboard } from '../../models/acet-dashboard.model';
-import { ACETService } from '../../services/acet.service';
 import { AssessmentService } from '../../services/assessment.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentDetail } from '../../models/assessment-info.model';
+import DOMPurify from 'dompurify';
 
 
 @Component({
   selector: 'securityplan',
   templateUrl: './securityplan.component.html',
-  styleUrls: ['../reports.scss']
+  styleUrls: ['../reports.scss'],
+  standalone: false,
+  // eslint-disable-next-line
+  host: {
+    'class': 'force-light-mode',
+    '[attr.data-theme]': '"light"',
+    '[attr.data-bs-theme]': '"light"'
+  }
 })
 export class SecurityplanComponent implements OnInit {
   translationSub: any;
   response: any;
+  info: AssessmentDetail;
 
   componentCount = 0;
   networkDiagramImage: SafeHtml;
   responseResultsByCategory: any;
 
-  acetDashboard: AcetDashboard;
 
   /**
    * 
@@ -55,21 +62,19 @@ export class SecurityplanComponent implements OnInit {
     public reportSvc: ReportService,
     public analysisSvc: ReportAnalysisService,
     public configSvc: ConfigService,
-    public acetSvc: ACETService,
-    private assessmentSvc: AssessmentService,
+    private assessSvc: AssessmentService,
     private sanitizer: DomSanitizer,
     public tSvc: TranslocoService,
-    private translocoService: TranslocoService
   ) { }
 
   /**
    *
    */
   ngOnInit() {
-    
-    this.translationSub = this.translocoService.selectTranslate('reports.core.security plan.report title')
-      .subscribe(value =>
-        this.titleService.setTitle(this.tSvc.translate('reports.core.security plan.report title') + ' - ' + this.configSvc.behaviors.defaultTitle));
+    this.tSvc.selectTranslate('core.security plan.report title', {}, { scope: 'reports' })
+      .subscribe(title => {
+        this.titleService.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle)
+      });
 
     this.reportSvc.getReport('securityplan').subscribe(
       (r: any) => {
@@ -79,7 +84,7 @@ export class SecurityplanComponent implements OnInit {
           control.controlDescription = control.controlDescription.replace(/\r/g, '<br/>');
         });
       },
-      error => console.log('Security Plan report load Error: ' + (<Error>error).message)
+      error => console.error('Security Plan report load Error: ' + (<Error>error).message)
     );
 
     // Component Types (stacked bar chart)
@@ -88,28 +93,18 @@ export class SecurityplanComponent implements OnInit {
 
       // Network Diagram
       this.reportSvc.getNetworkDiagramImage().subscribe(y => {
-        this.networkDiagramImage = this.sanitizer.bypassSecurityTrustHtml(y.diagram);
+        this.networkDiagramImage = DOMPurify.sanitize(y.diagram);
       });
     });
 
     this.analysisSvc.getStandardsResultsByCategory().subscribe(x => {
       this.responseResultsByCategory = x;
     });
-
-    if (['ACET', 'ISE'].includes(this.assessmentSvc.assessment?.maturityModel?.modelName)) {
-      this.acetSvc.getAcetDashboard().subscribe(
-        (data: AcetDashboard) => {
-          this.acetDashboard = data;
-
-          for (let i = 0; i < this.acetDashboard.irps.length; i++) {
-            this.acetDashboard.irps[i].comment = this.acetSvc.interpretRiskLevel(this.acetDashboard.irps[i].riskLevel);
-          }
-        },
-        error => {
-          console.log('Error getting all documents: ' + (<Error>error).name + (<Error>error).message);
-          console.log('Error getting all documents: ' + (<Error>error).stack);
-        });
-    }
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
+    );
   }
 
   usesRAC() {

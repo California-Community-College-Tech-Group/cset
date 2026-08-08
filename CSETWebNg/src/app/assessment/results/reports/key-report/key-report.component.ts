@@ -1,20 +1,43 @@
+////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//  Permission is hereby granted, free of charge, to any person obtaining a copy
+//  of this software and associated documentation files (the "Software"), to deal
+//  in the Software without restriction, including without limitation the rights
+//  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//  copies of the Software, and to permit persons to whom the Software is
+//  furnished to do so, subject to the following conditions:
+//
+//  The above copyright notice and this permission notice shall be included in all
+//  copies or substantial portions of the Software.
+//
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//  SOFTWARE.
+//
+////////////////////////////////
 import { Component, ViewChild, ElementRef } from '@angular/core';
 import { AssessmentService } from '../../../../services/assessment.service';
 import { AuthenticationService } from '../../../../services/authentication.service';
 import { ConfigService } from '../../../../services/config.service';
 import { AssessmentDetail } from '../../../../models/assessment-info.model';
 import { Demographic } from '../../../../models/assessment-info.model';
-
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { DemographicService } from '../../../../services/demographic.service';
 import { ActivatedRoute } from '@angular/router';
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
+import pdfMake from "pdfmake/build/pdfmake";
+import pdfFonts from "pdfmake/build/vfs_fonts";
+pdfMake.addVirtualFileSystem(pdfFonts);
 
 @Component({
-  selector: 'app-key-report',
-  templateUrl: './key-report.component.html',
-  styleUrls: ['./key-report.component.scss']
+    selector: 'app-key-report',
+    templateUrl: './key-report.component.html',
+    styleUrls: ['./key-report.component.scss'],
+    standalone: false
 })
 export class KeyReportComponent {
   assessment: AssessmentDetail = {};
@@ -36,28 +59,14 @@ export class KeyReportComponent {
   }
 
   generatePdf() {
-    let pdfMake = require('pdfmake/build/pdfmake.js');
-    let pdfFonts = require('pdfmake/build/vfs_fonts.js');
-    pdfMake.vfs = pdfFonts.pdfMake.vfs;
     const authKey = this.auth.accessKey();
 
-    const isConfigChainEqual = this.arraysEqual(
-      this.configSvc.config.currentConfigChain,
-      ['TSA', 'TSAonline']
-    );
-    // Get the 'Assessment Name', 'Assessment Date' and 'Facility Name' based on the 'currentConfigChain'
-    const assessmentName = isConfigChainEqual
-      ? '_________________________'
-      : this.assessment.assessmentName;
 
-    const assessmentDate = isConfigChainEqual
-      ? '_________________________'
-      : this.assessment.assessmentDate.split('T')[0];
+    const assessmentName = this.assessment.assessmentName;
 
-    const facilityName =
-      isConfigChainEqual || this.assessment.facilityName == null
-        ? '_________________________'
-        : this.assessment.facilityName;
+    const assessmentDate = this.assessment.assessmentDate.split('T')[0];
+
+    const facilityName = this.assessment.facilityName;
 
     let content = [];
     for (let i = 0; i < this.contactCount; i++) {

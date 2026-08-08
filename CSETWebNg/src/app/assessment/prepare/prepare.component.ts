@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,10 +28,11 @@ import { NavTreeService } from "../../services/navigation/nav-tree.service";
 import { NavigationService } from "../../services/navigation/navigation.service";
 
 @Component({
-  selector: "app-prepare",
-  templateUrl: "./prepare.component.html",
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: "app-prepare",
+    templateUrl: "./prepare.component.html",
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class PrepareComponent implements OnInit {
 
@@ -39,19 +40,10 @@ export class PrepareComponent implements OnInit {
 
   constructor(
     private assessSvc: AssessmentService,
-
     private navSvc: NavigationService,
-    public navTreeSvc: NavTreeService,
-    private router: Router,
-    private route: ActivatedRoute
+    public navTreeSvc: NavTreeService
   ) {
-    if (this.assessSvc.assessment == null) {
-      this.assessSvc.getAssessmentDetail().subscribe(
-        (data: any) => {
-          this.assessSvc.assessment = data;
-        });
-    }
-    this.assessSvc.currentTab = 'prepare';
+    this.assessSvc.setCurrentTab('prepare');
   }
 
   /**

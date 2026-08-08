@@ -1,10 +1,9 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
 namespace CSETWebCore.Model.Aggregation
 {
     public class analytics_getMinMaxAverageForSectorIndustryGroup

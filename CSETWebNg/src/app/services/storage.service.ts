@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -80,12 +80,22 @@ export class LocalStoreManager {
   }
 
   public clearInstanceSessionStorage() {
+    // Preserve theme preference
+    const savedTheme = localStorage.getItem('cset-theme');
     localStorage.clear();
+    if (savedTheme) {
+      localStorage.setItem('cset-theme', savedTheme);
+    }
     this.syncKeys = [];
   }
 
   public clearLocalStorage() {
+    // Preserve theme preference
+    const savedTheme = localStorage.getItem('cset-theme');
     localStorage.clear();
+    if (savedTheme) {
+      localStorage.setItem('cset-theme', savedTheme);
+    }
   }
 
   public saveSessionData(data: any, key = LocalStoreManager.DBKEY_USER_DATA) {
@@ -370,7 +380,7 @@ export class LocalStoreManager {
 
   private onInit() {
     setTimeout(() => {
-      this.initEvent.next();
+      this.initEvent.next("Initialization complete");
       this.initEvent.complete();
     });
   }

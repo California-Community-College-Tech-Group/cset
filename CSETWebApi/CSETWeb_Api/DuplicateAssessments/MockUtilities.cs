@@ -1,4 +1,9 @@
-﻿using CSETWebCore.DataLayer.Model;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
 using CSETWebCore.Interfaces.Helpers;
 
 namespace DuplicateAssessments
@@ -11,11 +16,6 @@ namespace DuplicateAssessments
         }
 
         public DateTime LocalToUtc(DateTime dt)
-        {
-            throw new NotImplementedException();
-        }
-
-        public void MoveActionItemsFrom_IseActions_To_HydroData(CSETContext context)
         {
             throw new NotImplementedException();
         }

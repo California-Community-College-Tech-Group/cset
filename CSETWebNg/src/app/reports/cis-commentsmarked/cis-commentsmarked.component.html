@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -22,23 +22,7 @@
 -------------------------->
 <div class="report-body mb-5">
 
-    <div class="flex-container">
-        <div class="column mt-3">
-            <p class="report-title">
-                COMMENTS REVIEW REPORT CISA CIS
-            </p>
-        </div>
-        <div class="column">
-            <p style="text-align: center">
-                <img width="471" height="529" src="assets/images/ExecutiveFiles/image002.jpg">
-            </p>
-        </div>
-
-        <div class="cover-page-bottom">
-            <app-logo-for-reports />
-            <app-info-block [response]="response" />
-        </div>
-    </div>
+    <app-cover-page [assessDetail]="info" [title]="'COMMENTS REVIEW REPORT CISA CIS'" />
 
     <div class="page-break"></div>
 
@@ -47,10 +31,10 @@
     </div>
 
     <ng-template #mainContent>
-        <div class="ml-3 mr-3 form">
+        <div class="ms-3 me-3 form">
             <div class="d-flex flex-row justify-content-between align-items-end">
                 <h1 class="page-title">Practices Marked for Review</h1>
-                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="MarkedFlag"
+                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="marked-flag"
                         src="assets/images/icons/MarkedFlag.png" alt="marked for review"> </p>
             </div>
             <hr class="page-line m-0">
@@ -60,7 +44,7 @@
                         <td class="deficiencies-list-item"><b>Practice {{s.mat.question_Title}}</b></td>
                         <td class="deficiencies-list-comment"
                             [innerHTML]="reportSvc.scrubGlossaryMarkup(s.mat.question_Text)"></td>
-                        <td class="deficiencies-list-flag"><img class="MarkedFlag ml-2" *ngIf="s.answer.mark_For_Review"
+                        <td class="deficiencies-list-flag"><img class="marked-flag ms-2" *ngIf="s.answer.mark_For_Review"
                                 src="assets/images/icons/MarkedFlag.png">
                         </td>
                     </tr>
@@ -86,10 +70,10 @@
             </div>
         </div>
 
-        <div class="ml-3 mr-3 form">
+        <div class="ms-3 me-3 form">
             <div class="d-flex flex-row justify-content-between align-items-end">
                 <h1 class="page-title">Practice Comments</h1>
-                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="MarkedFlag"
+                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="marked-flag"
                         src="assets/images/icons/MarkedFlag.png" alt="marked for review"> </p>
             </div>
             <hr class="page-line m-0">
@@ -99,7 +83,7 @@
                         <td class="deficiencies-list-item"><b>Practice {{s.mat.question_Title}}</b></td>
                         <td class="deficiencies-list-comment"
                             [innerHTML]="reportSvc.scrubGlossaryMarkup(s.mat.question_Text)"></td>
-                        <td class="deficiencies-list-flag"><img class="MarkedFlag ml-2" *ngIf="s.answer.mark_For_Review"
+                        <td class="deficiencies-list-flag"><img class="marked-flag ms-2" *ngIf="s.answer.mark_For_Review"
                                 src="assets/images/icons/MarkedFlag.png"></td>
                     </tr>
                     <div *ngIf="s.answer.comment;then sc_comments_given"></div>

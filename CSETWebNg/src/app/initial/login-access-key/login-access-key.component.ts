@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,6 +28,7 @@ import { ConfigService } from '../../services/config.service';
 import { LayoutService } from '../../services/layout.service';
 import { Utilities } from '../../services/utilities.service';
 import { JwtParser } from '../../helpers/jwt-parser';
+import { parseReturnPath } from '../../helpers/url-routing.helper';
 import { MatDialog } from '@angular/material/dialog';
 import { EjectionComponent } from '../../dialogs/ejection/ejection.component';
 import { AssessmentService } from '../../services/assessment.service';
@@ -35,9 +36,10 @@ import { ChangePasswordComponent } from '../../dialogs/change-password/change-pa
 import { AlertComponent } from '../../dialogs/alert/alert.component';
 
 @Component({
-  selector: 'app-login-access-key',
-  templateUrl: './login-access-key.component.html',
-  styleUrls: ['./login-access-key.component.scss']
+    selector: 'app-login-access-key',
+    templateUrl: './login-access-key.component.html',
+    styleUrls: ['./login-access-key.component.scss'],
+    standalone: false
 })
 export class LoginAccessKeyComponent implements OnInit {
   skin: string = 'CSET';
@@ -81,8 +83,6 @@ export class LoginAccessKeyComponent implements OnInit {
   ) {
     this.title1['CSET'] = 'CSET Online';
     this.title2['CSET'] = 'CSET';
-    this.title1['TSA'] = 'CSET TSA Online';
-    this.title2['TSA'] = 'CSET TSA';
   }
 
   /**
@@ -181,7 +181,8 @@ export class LoginAccessKeyComponent implements OnInit {
   hasPath(rpath: string) {
     if (rpath != null) {
       localStorage.removeItem('returnPath');
-      this.router.navigate([rpath], { queryParamsHandling: 'preserve' });
+      const { path, queryParams } = parseReturnPath(rpath);
+      this.router.navigate([path], { queryParams, queryParamsHandling: 'merge' });
     }
   }
 
@@ -198,7 +199,7 @@ export class LoginAccessKeyComponent implements OnInit {
       (error) => {
         this.loginAccessKeyFailed = true;
         localStorage.removeItem('accessKey');
-        console.log(error);
+        console.error(error);
       }
     );
   }

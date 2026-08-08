@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -31,14 +31,14 @@ import { NavigationService } from '../../services/navigation/navigation.service'
 import { QuestionFilterService } from '../../services/filtering/question-filter.service';
 import { ConfigService } from '../../services/config.service';
 import { CompletionService } from '../../services/completion.service';
-import { ACETService } from '../../services/acet.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 @Component({
-  selector: 'app-questions',
-  templateUrl: './questions.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-questions',
+    templateUrl: './questions.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewInit {
   @ViewChild('questionBlock') questionBlock;
@@ -75,8 +75,7 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
     public filterSvc: QuestionFilterService,
     public navSvc: NavigationService,
     public tSvc: TranslocoService,
-    private dialog: MatDialog,
-    public acetSvc: ACETService
+    private dialog: MatDialog
   ) {
     const magic = this.navSvc.getMagic();
 
@@ -93,8 +92,6 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
         });
     }
 
-    this.getQuestionCounts();
-
     // handle any scroll events originating from the nav servicd
     this.navSvc.scrollToQuestion
       .asObservable()
@@ -107,7 +104,7 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
         }
       );
     localStorage.setItem("questionSet", this.assessSvc.applicationMode == 'R' ? "Requirement" : "Question");
-    this.assessSvc.currentTab = 'questions';
+    this.assessSvc.setCurrentTab('questions');
 
     // refresh the page in case of language change
     this.tSvc.langChanges$.subscribe((event) => {
@@ -126,7 +123,7 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
 
     //clear out the navigation overrides
     //then call the get overrides questions api
-    //and refressh overrides navigation
+    //and refresh overrides navigation
     this.questionsSvc.getQuestionListOverridesOnly().subscribe((data: QuestionResponse) => {
       this.refreshQuestionVisibility();
     });
@@ -166,7 +163,7 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
 
   /**
    * NOT YET OPERATIONAL
-   * 
+   *
    * If a "resume questions" target is defined, attempt to
    * scroll to it.
    */
@@ -182,11 +179,11 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
     let q = scrollTarget.split(',').find(x => x.startsWith('Q:'))?.replace('Q:', '');
 
     // NEED TO DETERMINE WHICH GROUP TO EXPAND
-      // // expand the question's group
-      // var groupToExpand = this.findGroupingById(Number(g), this.groupings);
-      // if (!!groupToExpand) {
-      //   groupToExpand.expanded = true;
-      // }
+    // // expand the question's group
+    // var groupToExpand = this.findGroupingById(Number(g), this.groupings);
+    // if (!!groupToExpand) {
+    //   groupToExpand.expanded = true;
+    // }
 
 
     // scroll to the question
@@ -203,7 +200,7 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
    * Recurse grouping tree, looking for the ID
    */
   findGroupingById(id: number, groupings: any[]) {
-    var grp = groupings.find(x => x.groupingID == id);
+    var grp = groupings.find(x => x.groupingId == id);
     if (!!grp) {
       return grp;
     }
@@ -227,6 +224,8 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
    */
   setMode(mode: string) {
     this.assessSvc.applicationMode = mode;
+    this.categories = null;
+
     this.questionsSvc.setMode(mode).subscribe(() => {
       this.loadQuestions();
       this.navSvc.buildTree();
@@ -235,50 +234,52 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
   }
 
   /**
-   *
+   * @param data 
    */
-  getQuestionCounts() {
-    this.questionsSvc.getQuestionsList().subscribe(
-      (data: QuestionResponse) => {
-        this.assessSvc.applicationMode = data.applicationMode;
-        this.setHasRequirements = (data.requirementCount > 0);
-        this.setHasQuestions = (data.questionCount > 0);
+  getQuestionCounts(data: QuestionResponse) {
+    
+    this.assessSvc.applicationMode = data.applicationMode;
+    this.setHasRequirements = (data.requirementCount > 0);
+    this.setHasQuestions = (data.questionCount > 0);
 
-        let modified = false;
-        // Using nested ifs because '&&' statements would allow the next else if to run
-        if (this.assessSvc.applicationMode == 'Q') {
-          if (!this.setHasQuestions) {
-            this.assessSvc.applicationMode = 'R';
-            modified = true;
-          }
-        }
-        else if (this.assessSvc.applicationMode == 'R') {
-          // Accounts for !this.setHasQuestions && !this.setHasRequirements as well.
-          if (!this.setHasRequirements) {
-            this.assessSvc.applicationMode = 'Q';
-            modified = true;
-          }
-        }
-        else {
-          this.assessSvc.applicationMode = 'Q';
-          modified = true;
-        }
+    let modified = false;
+    // Using nested ifs because '&&' statements would allow the next else if to run
+    if (this.assessSvc.applicationMode == 'Q') {
+      if (!this.setHasQuestions) {
+        this.assessSvc.applicationMode = 'R';
+        modified = true;
+      }
+    }
+    else if (this.assessSvc.applicationMode == 'R') {
+      // Accounts for !this.setHasQuestions && !this.setHasRequirements as well.
+      if (!this.setHasRequirements) {
+        this.assessSvc.applicationMode = 'Q';
+        modified = true;
+      }
+    }
+    else {
+      this.assessSvc.applicationMode = 'Q';
+      modified = true;
+    }
 
-        // set toggle visibility
-        this.showQuestionsToggle = this.setHasQuestions;
-        this.showRequirementsToggle = this.setHasRequirements;
-        if (data.onlyMode) {
-          this.showQuestionsToggle = (this.assessSvc.applicationMode == 'Q');
-          this.showRequirementsToggle = (this.assessSvc.applicationMode == 'R');
-        }
 
-        if (modified) {
-          this.questionsSvc.setMode(this.assessSvc.applicationMode).subscribe(() => this.loadQuestions());
-        }
-        else {
-          this.loadQuestions();
-        }
-      });
+    // set Questions Mode / Requirements Mode toggle visibility
+    this.showQuestionsToggle = this.setHasQuestions;
+    this.showRequirementsToggle = this.setHasRequirements;
+
+    // if both aren't visible, show none
+    if (!(this.showQuestionsToggle && this.showRequirementsToggle)) {
+      this.showQuestionsToggle = false;
+      this.showRequirementsToggle = false;
+    }
+
+
+    // Clean filters back to defaults
+    this.filterSvc.forceRefresh();
+
+    if (modified) {
+      this.questionsSvc.setMode(this.assessSvc.applicationMode).subscribe();
+    }
   }
 
 
@@ -293,23 +294,25 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
    * Retrieves the complete list of questions
    */
   loadQuestions() {
-    // set the message with the current "no" answer value.  
+    // set the message with the current "no" answer value.
     this.msgUnansweredEqualsNo = this.tSvc.translate('questions.unanswered equals no', { 'no-ans': this.questionsSvc.answerButtonLabel('', 'N') });
 
     this.completionSvc.reset();
 
     this.questionsSvc.getQuestionsList().subscribe(
       (response: QuestionResponse) => {
+        this.getQuestionCounts(response);
         this.assessSvc.applicationMode = response.applicationMode;
         this.setHasRequirements = (response.requirementCount > 0);
         this.setHasQuestions = (response.questionCount > 0);
         this.questionsSvc.questions = response;
 
-        this.completionSvc.setQuestionArray(response);
+        this.completionSvc.structure = response;
+        this.completionSvc.setQuestionArray();
 
         this.categories = response.categories;
 
-        this.filterSvc.answerOptions = response.answerOptions;
+        this.filterSvc.answerOptions = response.answerOptions.slice();
         this.filterSvc.maturityModelId = 0;
 
         this.filterSvc.evaluateFiltersForCategories(this.categories);
@@ -318,12 +321,12 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
         this.refreshQuestionVisibility();
       },
       error => {
-        console.log(
+        console.error(
           'Error getting questions: ' +
           (<Error>error).name +
           (<Error>error).message
         );
-        console.log('Error getting questions: ' + (<Error>error).stack);
+        console.error('Error getting questions: ' + (<Error>error).stack);
       }
     );
   }
@@ -333,7 +336,10 @@ export class QuestionsComponent implements AfterViewChecked, OnInit, AfterViewIn
    */
   visibleGroupCount() {
     let count = 0;
-    count += this.categories.filter(g => g.visible).length;
+    if (this.categories) {
+      count += this.categories.filter(g => g.visible).length;
+    }
+    
     return count;
   }
 

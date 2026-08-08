@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,12 +24,17 @@
 import { Component, OnInit, Input, ElementRef, AfterViewInit, ViewChildren, QueryList } from '@angular/core';
 import { ReportService } from '../../services/report.service';
 import { HttpClient } from '@angular/common/http';
+import htmlToPdfmake from 'html-to-pdfmake';
+import pdfMake from "pdfmake/build/pdfmake";
+import pdfFonts from "pdfmake/build/vfs_fonts";
+pdfMake.addVirtualFileSystem(pdfFonts);
 
 
 @Component({
-  selector: 'app-pdf-reports',
-  templateUrl: './pdf-reports.component.html',
-  styleUrls: ['./pdf-reports.component.scss']
+    selector: 'app-pdf-reports',
+    templateUrl: './pdf-reports.component.html',
+    styleUrls: ['./pdf-reports.component.scss'],
+    standalone: false
 })
 
 export class PdfReportsComponent implements OnInit, AfterViewInit {
@@ -88,7 +93,7 @@ export class PdfReportsComponent implements OnInit, AfterViewInit {
     comment: string
   }[] = [];
 
-  // Section 7 
+  // Section 7
   partiallyCompleteData: {
     mil: string,
     response: string,
@@ -246,7 +251,7 @@ export class PdfReportsComponent implements OnInit, AfterViewInit {
           this.coverImage = "<img width='700' src='" + event.target.result + "'>";
         }
         reader.onerror = (event: any) => {
-          console.log("File could not be read: " + event.target.error.code);
+          console.error("File could not be read: " + event.target.error.code);
         };
       });
   }
@@ -441,8 +446,6 @@ export class PdfReportsComponent implements OnInit, AfterViewInit {
   }
 
   buildGiantDonutChart() {
-    let htmlToPdfmake = require('html-to-pdfmake');
-
     let milOneHtmlMakeObjects = [];
     let milTwoHtmlMakeObjects = [];
     let milThreeHtmlMakeObjects = [];
@@ -556,7 +559,7 @@ export class PdfReportsComponent implements OnInit, AfterViewInit {
       layout: 'noBorders'
     }
 
-    // A seperate table for the table key
+    // A separate table for the table key
     let tableLegend = {
       layout: 'noBorders',
       table: {
@@ -861,7 +864,6 @@ export class PdfReportsComponent implements OnInit, AfterViewInit {
 
 
   buildDonutChart(num: number, objectives: any, position: number) {
-    let htmlToPdfmake = require('html-to-pdfmake');
     let htmlMakeObjects = [];
     let donutChartArray = [];
     let innerNumValues = [];
@@ -1057,11 +1059,6 @@ export class PdfReportsComponent implements OnInit, AfterViewInit {
     let smallSpacing = 6;
     let largeSpacing = 24;
     let extraLargeSpacing = 36;
-
-    let pdfMake = require('pdfmake/build/pdfmake.js');
-    let pdfFonts = require('pdfmake/build/vfs_fonts.js');
-    let htmlToPdfmake = require('html-to-pdfmake');
-    pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
     // Section 3.2 Table Vertical Headers
     let assetSvg = { svg: '<svg height="120" width="200"><text x="-118" y="20" fill="black" transform="rotate(-90)">ASSET</text></svg>' };
@@ -1435,7 +1432,7 @@ export class PdfReportsComponent implements OnInit, AfterViewInit {
         this.buildObjectivesTable("RISK", 5),
         { text: '', pageBreak: 'after', pageOrientation: 'landscape' },
 
-        // Section 4.4 Domain: Identity and Access Management (ACCESS) 
+        // Section 4.4 Domain: Identity and Access Management (ACCESS)
         { text: '4.4 Domain: Identity and Access Management (ACCESS)', style: 'header', marginBottom: largeSpacing },
         { text: 'Create and manage identities for the entities that may be granted logical or physical access to the organization\'s assets. Control access to the organization\'s assets, commensurate with the risk to critical infrastructure and organizational objectives.', marginBottom: normalSpacing },
 

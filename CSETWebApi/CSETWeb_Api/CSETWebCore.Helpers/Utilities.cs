@@ -1,16 +1,14 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
-using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Interfaces.Helpers;
 using Microsoft.AspNetCore.Http;
-using NPOI.SS.Formula.Functions;
+using System;
+using System.IO;
+using System.Text.RegularExpressions;
 
 namespace CSETWebCore.Helpers
 {
@@ -99,34 +97,46 @@ namespace CSETWebCore.Helpers
 
 
         /// <summary>
-        /// One-time use function that moves Hydro-specific action items 
-        /// out of the ISE_ACTIONS table and into the HYDRO_DATA table
+        /// 
         /// </summary>
+        /// <param name="input"></param>
         /// <returns></returns>
-        public void MoveActionItemsFrom_IseActions_To_HydroData(CSETContext context)
+        public static string RemoveHtmlTags(string input, bool replaceWithSpace)
         {
-            /*
-            var actionsToMove = context.ISE_ACTIONS.Where(x => x.Mat_Option_Id != null).ToList();
-            var hydroActions = context.HYDRO_DATA.ToList();
+            // Remove script tags first to prevent potential XSS attacks
+            input = Regex.Replace(input, "<script[^>]*?>.*?</script>", string.Empty, RegexOptions.IgnoreCase);
 
-            foreach ( var iseAction in actionsToMove )
-            {
-                if ( iseAction != null )
-                {
-                    var hydroRow = hydroActions.Where(x => x.Mat_Option_Id == iseAction.Mat_Option_Id).FirstOrDefault();
-                    if ( hydroRow != null )
-                    {
-                        hydroRow.Action_Item_Description = iseAction.Description;
-                        hydroRow.Action_Items = iseAction.Action_Items;
-                        hydroRow.Severity = iseAction.Severity;
-                        hydroRow.Sequence = iseAction.Sequence;
+            // Remove style tags to avoid unwanted formatting
+            input = Regex.Replace(input, "<style[^>]*?>.*?</style>", string.Empty, RegexOptions.IgnoreCase);
 
-                        context.SaveChanges();
-                    }
-                }
-            }
-            */
+            // Remove all other HTML tags and attributes
+            input = Regex.Replace(input, "<[^>]*>", (replaceWithSpace ? " " : string.Empty), RegexOptions.IgnoreCase);
 
+            return input;
+        }
+
+
+        /// <summary>
+        /// Remove any shady characters that might be used to traverse file paths
+        /// </summary>
+        public static string SanitizeAgainstPathTraversal(string input)
+        {
+            var sanitized = Path.GetFullPath(input);
+
+            // Remove invalid characters using regex
+            sanitized = Regex.Replace(sanitized, @"[^a-zA-Z0-9_ ]", string.Empty);
+
+            return sanitized;
+        }
+
+
+        /// <summary>
+        /// 
+        /// </summary>
+        public static string SanitizeAlphanumbericUnderscore(string input)
+        {
+            // Remove any characters that are not alphanumeric or allowed in XPath
+            return Regex.Replace(input, @"[^a-zA-Z0-9_]", string.Empty);
         }
     }
 }

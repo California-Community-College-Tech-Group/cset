@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,9 +27,10 @@ import { Injectable } from '@angular/core';
 import { Answer, DefaultParameter, ParameterForAnswer, Category, SubCategoryAnswers, QuestionResponse, SubCategory, Question } from '../models/questions.model';
 import { ConfigService } from './config.service';
 import { AssessmentService } from './assessment.service';
-import { QuestionFilterService } from './filtering/question-filter.service';
-import { BehaviorSubject } from 'rxjs';
-import { TranslocoService } from '@ngneat/transloco';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { TranslocoService } from '@jsverse/transloco';
+import { LinebreakPipe } from '../helpers/linebreak.pipe';
+import { tap } from 'rxjs/operators';
 
 const headers = {
   headers: new HttpHeaders()
@@ -40,7 +41,7 @@ const headers = {
 @Injectable()
 export class QuestionsService {
 
-
+  public questionOverrideSubject: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
   /**
    * The TOC might make the API trip to get the questions.  If so,
@@ -62,6 +63,12 @@ export class QuestionsService {
    */
   public autoLoadSuppCheckboxState = false;
 
+  /**
+   * Components override update subject
+   */
+  private componentOverrideEventSubject = new Subject<any>();
+  componentOverrideEvent$ = this.componentOverrideEventSubject.asObservable();
+
 
   /**
    *
@@ -70,8 +77,8 @@ export class QuestionsService {
     private http: HttpClient,
     private configSvc: ConfigService,
     private tSvc: TranslocoService,
-    private assessmentSvc: AssessmentService,
-    private questionFilterSvc: QuestionFilterService
+    public linebreakPipe: LinebreakPipe,
+    private assessSvc: AssessmentService
   ) { }
 
   /**
@@ -89,9 +96,22 @@ export class QuestionsService {
    * Sets the application mode of the assessment.
    */
   setMode(mode: string) {
-    return this.http.post(this.configSvc.apiUrl + 'setmode?mode=' + mode, headers);
+    return this.http.post(this.configSvc.apiUrl + 'setmode?mode=' + mode, headers)
+      .pipe(
+        tap((response: any) => {
+          if (response?.completedCount !== undefined) {
+            const totalCount =
+              (response.totalMaturityQuestionsCount || 0) +
+              (response.totalDiagramQuestionsCount || 0) +
+              (response.totalStandardQuestionsCount || 0);
+            this.assessSvc.completionRefreshRequested$.next({
+              completedCount: response.completedCount,
+              totalCount: totalCount
+            });
+          }
+        })
+      );
   }
-
   /**
    * Retrieves the list of questions.
    */
@@ -102,8 +122,8 @@ export class QuestionsService {
   /**
    *
    */
-  getComponentQuestionsList() {
-    return this.http.get(this.configSvc.apiUrl + 'componentquestionlist?skin=' + this.configSvc.installationMode, headers);
+  getComponentQuestionsList(): Observable<QuestionResponse> {
+    return this.http.get<QuestionResponse>(this.configSvc.apiUrl + 'componentquestionlist', headers);
   }
 
   /**
@@ -117,57 +137,30 @@ export class QuestionsService {
    * Grab all the child question's answers for a specific parent question.
    * Currently set up for use in an ISE assessment.
   */
-  getChildAnswers(parentId: number, assessId: number) {
-    headers.params = headers.params.set('parentId', parentId).set('assessId', assessId);
-    return this.http.get(this.configSvc.apiUrl + 'GetChildAnswers', headers);
-  }
-
-  /**
-   * Grab all the child question's answers for a specific parent question.
-   * Currently set up for use in an ISE assessment.
-  */
-  getActionItems(parentId: number, observation_id: number) {
+  getChildAnswers(parentId: number) {
     headers.params = headers.params.set('parentId', parentId);
-    return this.http.get(this.configSvc.apiUrl + 'GetActionItems?finding_id=' + observation_id, headers);
+    return this.http.get(this.configSvc.apiUrl + 'GetChildAnswers', headers);
   }
 
   /**
    * Analyzes the current 'auto load supplemental' preference and the maturity model
    */
-  autoLoadSupplemental(model?: any) {
+  autoLoadSupplemental(modelId?: any) {
     // first see if it should be forced on by configuration
     if (this.configSvc.config.supplementalAutoloadInitialValue) {
       return true;
     }
 
+    // find the configuration for the model
+    const moduleBehavior = this.configSvc.getModuleBehavior(modelId);
+
+
     // standards (modelid is null) - check the checkbox state
-    if (!model) {
+    if (!moduleBehavior) {
       return this.autoLoadSuppCheckboxState;
     }
 
-    // check the model's configuration
-    const modelConfiguration = this.configSvc.config.moduleBehaviors.find(x => x.modelId == model.modelId);
-    if (modelConfiguration == null) {
-      let modelConfigurationByName = this.configSvc.config.moduleBehaviors.find(x => x.modelName == model.modelName);
-      if (modelConfigurationByName != null ? (modelConfigurationByName.autoLoadSupplemental ?? false) : false) {
-        return true;
-      }
-    }
-
-    else if (modelConfiguration.autoLoadSupplemental ?? false) {
-      return true;
-    }
-
-    else {
-      let modelConfigurationByModelName = this.configSvc.config.moduleBehaviors.find(x => x.moduleName == model.moduleName);
-      if (modelConfigurationByModelName != null && (modelConfiguration.autoLoadSupplemental ?? false)) {
-        return true;
-      }
-    }
-
-    
-
-    return false;
+    return moduleBehavior.autoLoadSupplemental ?? false;
   }
 
   /**
@@ -176,28 +169,44 @@ export class QuestionsService {
    */
   storeAnswer(answer: Answer) {
     answer.questionType = localStorage.getItem('questionSet');
-    if (this.configSvc.installationMode == 'CF') {
-      this.processNavigationDisable(answer);
-    }
-    return this.http.post(this.configSvc.apiUrl + 'answerquestion', answer, headers);
+    return this.http.post(this.configSvc.apiUrl + 'answerquestion', answer, headers).pipe(
+      tap((response: any) => {
+        if (response?.completedCount !== undefined) {
+          // Find whichever count has a value (only one will)
+          const totalCount =
+            (response.totalMaturityQuestionsCount || 0) +
+            (response.totalDiagramQuestionsCount || 0) +
+            (response.totalStandardQuestionsCount || 0);
+          this.assessSvc.completionRefreshRequested$.next({
+            completedCount: response.completedCount,
+            totalCount: totalCount
+          });
+        }
+      })
+    );
   }
-
-  /**
-   * Posts multiple (all) Answers to the API.
-   * @param answers
-   */
-  storeAllAnswers(answers: Answer[]) {
-    return this.http.post(this.configSvc.apiUrl + 'storeAllAnswers', answers, headers);
-  }
-
 
   /**
    * Posts a block of answers to the API.
    */
   storeSubCategoryAnswers(answers: SubCategoryAnswers) {
-    return this.http.post(this.configSvc.apiUrl + 'answersubcategory', answers, headers);
+    return this.http.post(this.configSvc.apiUrl + 'answersubcategory', answers, headers)
+      .pipe(
+        tap((response: any) => {
+          if (response?.completedCount !== undefined) {
+            // Find whichever count has a value (only one will)
+            const totalCount =
+              (response.totalMaturityQuestionsCount || 0) +
+              (response.totalDiagramQuestionsCount || 0) +
+              (response.totalStandardQuestionsCount || 0);
+            this.assessSvc.completionRefreshRequested$.next({
+              completedCount: response.completedCount,
+              totalCount: totalCount
+            });
+          }
+        })
+      );
   }
-
   /**
    * Retrieves the extra detail content for the question.
    * @param questionId
@@ -216,11 +225,15 @@ export class QuestionsService {
     return this.http.post(this.configSvc.apiUrl + 'renamedocument?id=' + id + '&title=' + title, headers);
   }
 
+  toggleShared(id: number, isShared: boolean) {
+    return this.http.post(this.configSvc.apiUrl + 'doc/toggleshared?id=' + id + '&isShared=' + isShared, headers);
+  }
+
   /**
    * Deletes a document.
    */
   deleteDocument(id: number, questionId: number) {
-    return this.http.post(this.configSvc.apiUrl + 'deletedocument?id=' + id + "&questionId=" + questionId + "&assessId=" + localStorage.getItem('assessmentId'), headers);
+    return this.http.post(this.configSvc.apiUrl + 'deletedocument?id=' + id + "&questionId=" + questionId, headers);
   }
 
   /**
@@ -271,14 +284,6 @@ export class QuestionsService {
   getSubGroupingQuestionCount(subGroups: string[], modelId: number) {
     return this.http.get(this.configSvc.apiUrl + 'SubGroupingQuestionCount?subGroups=' +
       subGroups + '&modelId=' + modelId, headers);
-  }
-
-  /**
-   *
-   */
-  getAllSubGroupingQuestionCount(modelId: number, groupLevel: number) {
-    return this.http.get(this.configSvc.apiUrl + 'AllSubGroupingQuestionCount?modelId=' + modelId +
-      '&groupLevel=' + groupLevel, headers);
   }
 
   /**
@@ -348,6 +353,17 @@ export class QuestionsService {
     this.extrasChanged$.next(qe);
   }
 
+
+  /**
+   * If you need to refresh extras from the API, use this subject
+   */
+  private detailsChangedSubject = new BehaviorSubject<number>(0);
+  detailsChanged$ = this.detailsChangedSubject.asObservable();
+  emitRefreshQuestionDetails(questionId: number) {
+    this.detailsChangedSubject.next(questionId);
+  }
+
+
   /**
    *
    */
@@ -398,7 +414,7 @@ export class QuestionsService {
    * Standards questions screen pass '0' for the modelId.
    */
   findAnsDefinition(model: string, answerCode: string) {
-    let ansDef = null;
+    let ansDef;
 
     // assume unanswered if null or undefined
     if (!answerCode) {
@@ -407,14 +423,9 @@ export class QuestionsService {
 
     // look for model-specific answer options
     if (!!model && String(model).trim().length > 0) {
-      
+
       // first try to find the model configuration using its model name
-      let modelConfiguration = this.configSvc.config.moduleBehaviors.find(x => x.moduleName == model);
-      
-      // if that didn't work, use model ID instead
-      if (!modelConfiguration) {
-        modelConfiguration = this.configSvc.config.moduleBehaviors.find(x => x.modelId == model);
-      }
+      let modelConfiguration = this.configSvc.getModuleBehavior(model);
 
       if (!!modelConfiguration) {
         // first look for a skin-specific answer option
@@ -444,12 +455,66 @@ export class QuestionsService {
     };
   }
 
+
   /**
-   * 
+   * If there are any parameters in the text defined by double curly braces
+   * format them to look like the published standard.  No substitution is
+   * performed by this function, just formatting.
    */
-  processNavigationDisable(answer: Answer) {
-    //have a list of all the 20 necessary id's
-    //then when the list is complete enable the navigation
-    this.assessmentSvc.updateAnswer(answer);
+  formatParameters(text: string) {
+    text = text.replace(/{{/g, '[<em>').replace(/}}/g, '</em>]');
+    return text;
+  }
+
+  /**
+   * Replace parameter placeholders in the question text template with any overridden values.
+   * @param q
+   */
+  applyTokensToText(q: Question) {
+    let text = q.questionText;
+
+    //text = this.linebreakPipe.transform(text);
+
+    if (!q.parmSubs) {
+      return text;
+    }
+
+    // Substitute the longer tokens first, to avoid substituting a nested token
+    // and leave the outer token untouched.  We currently only support the outer tokens.
+    q.parmSubs.sort((a, b) => {
+      if (a.token.length > b.token.length) return -1;
+      if (a.token.length < b.token.length) return 1;
+      return 0;
+    });
+
+    q.parmSubs.forEach(t => {
+      if (t.substitution == null) {
+        // uncustomized
+        text = this.replaceAll(text, `{{${t.token}}}`, "[<span class='sub-me fst-italic pid-" + t.id + "'>" + t.token + "</span>]");
+      } else {
+        // customized
+        text = this.replaceAll(text, `{{${t.token}}}`, "<span class='sub-me pid-" + t.id + "'>" + t.substitution + "</span>");
+      }
+    });
+
+    return text;
+  }
+
+  /**
+   *
+   * @param origString
+   * @param searchStr
+   * @param replaceStr
+   * @returns
+   */
+  replaceAll(origString: string, searchStr: string, replaceStr: string) {
+    // escape regexp special characters in search string
+    searchStr = searchStr.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+
+    return origString.replace(new RegExp(searchStr, 'gi'), replaceStr);
+  }
+
+  emitComponentOverrideEvent(data: any) {
+    this.componentOverrideEventSubject.next(data);
   }
 }

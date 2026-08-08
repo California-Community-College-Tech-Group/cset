@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,7 +21,7 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, ViewEncapsulation, isDevMode } from '@angular/core';
+import { Component, ViewEncapsulation } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { AggregationService } from '../../services/aggregation.service';
@@ -35,20 +35,19 @@ import { LayoutService } from '../../services/layout.service';
 
 
 @Component({
-  selector: 'iod-layout',
-  templateUrl: './iod-layout.component.html',
-  styleUrls: ['./iod-layout.component.scss'],
-  encapsulation: ViewEncapsulation.None,
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a w-100 h-100' },
-
+    selector: 'iod-layout',
+    templateUrl: './iod-layout.component.html',
+    styleUrls: ['./iod-layout.component.scss'],
+    encapsulation: ViewEncapsulation.None,
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a w-100 h-100' },
+    standalone: false
 })
 export class IodLayoutComponent {
   docUrl: string;
   dialogRef: MatDialogRef<any>;
   isFooterVisible: boolean = false;
   footerClosed: boolean = true;
-  devMode: boolean = isDevMode();
 
   constructor(
     public auth: AuthenticationService,
@@ -79,11 +78,8 @@ export class IodLayoutComponent {
     this.router.navigate(['/home']);
   }
 
-  isFooterOpen() {
-    if (!this.footerClosed) {
-      return this.footerClosed = true;
-    }
-    return this.footerClosed = false;
+  toggleFooter() {
+    this.footerClosed = !this.footerClosed;
   }
 
   isRunningAnonymous() {

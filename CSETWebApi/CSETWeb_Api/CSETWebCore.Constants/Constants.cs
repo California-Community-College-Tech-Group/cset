@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -14,6 +14,9 @@ namespace CSETWebCore.Constants
         public static int AssessmentAdminId = 2;
 
         public static string AssesmentUser = "ASSESS_USER";
+
+        public static int UserRoleUser = 1;
+        public static int UserRoleAdmin = 2;
 
         public static string Token_TimezoneOffsetKey = "tzoffset";
         public static string Token_UserId = "userid";
@@ -330,6 +333,8 @@ namespace CSETWebCore.Constants
         public const String DIAGRAM_FILE_NAME = "Diagram.csetd";
         public const String UNIDIRECTIONAL_TYPE = "Unidirectional Device";
         public const String FIREWALL_TYPE = "Firewall";
+        public const string DEFAULT_LAYER_NAME = "Background";
+        public const int FIREWALL = 8;
         public const int CONNECTOR_TYPE = 4;//"Connector";
         public const int VLAN_ROUTER = 32; //"VLAN Router";
         public const int VLAN_SWITTCH = 33;//"VLAN Switch";
@@ -434,8 +439,32 @@ namespace CSETWebCore.Constants
         public const string MostIrp = "Most";
 
 
-        public const string DEFAULT_LAYER_NAME = "Background";
+        //Maturity Model IDs
+        public const int Model_EDM = 3;
+        public const int Model_CRR = 4;
+        public const int Model_RRA = 5;
+        public const int Model_CMMC2 = 6;
+        public const int Model_TSA_VADR = 7;
+        public const int Model_CIS = 8;
+        public const int Model_ISE = 10;
+        public const int Model_CPG = 11;
+        public const int Model_HYDRO = 13;
+        public const int Model_CIE = 17;
+        public const int Model_SSG_CHEM = 18;
+        public const int Model_SSG_IT = 20;
+        public const int Model_CPG2 = 21;
+        public const int Model_CRE = 22;
+        public const int Model_CRE_OD = 23;
+        public const int Model_CRE_MIL = 24;
+        public const int Model_CISA_VADR = 25;
 
-        public const int FIREWALL = 8;
+
+        // Observations
+        public const int ObsCreatedByVadr = 2;
+
+
+        // User Acknowledgments
+        // ****************************************************************************************
+        public const string ACK_SECTOR_UPDATED_PPD21 = "ACK_SECTOR_UPDATED_PPD21";
     }
 }

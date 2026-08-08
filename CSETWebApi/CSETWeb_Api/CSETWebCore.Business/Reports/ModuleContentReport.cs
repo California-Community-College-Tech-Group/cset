@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -8,12 +8,8 @@ using CSETWebCore.Business.ModuleBuilder;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Interfaces.Question;
 using CSETWebCore.Model.Set;
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 using CSETWebCore.Business.GalleryParser;
 
 namespace CSETWebCore.Business.Reports
@@ -86,7 +82,7 @@ namespace CSETWebCore.Business.Reports
                         {
                             req.SourceDocs.Add(new ReferenceDoc
                             {
-                                SectionRef = link.rsf.Section_Ref,
+                                SectionRef = link.rsf.Section_Ref.Trim(),
                                 ID = link.gf.Gen_File_Id,
                                 Title = link.gf.Title,
                                 Name = link.gf.Name,
@@ -127,7 +123,7 @@ namespace CSETWebCore.Business.Reports
                         {
                             req.AdditionalDocs.Add(new ReferenceDoc
                             {
-                                SectionRef = link.rsf.Section_Ref,
+                                SectionRef = link.rsf.Section_Ref.Trim(),
                                 ID = link.gf.Gen_File_Id,
                                 Title = link.gf.Title,
                                 Name = link.gf.Name,

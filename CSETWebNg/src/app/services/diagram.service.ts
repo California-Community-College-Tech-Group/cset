@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,6 +25,9 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ConfigService } from './config.service';
 import { Vendor } from '../models/diagram-vulnerabilities.model';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { tap } from 'rxjs/operators';
+import { AssessmentService } from './assessment.service';
 
 const headers = {
   headers: new HttpHeaders()
@@ -38,42 +41,66 @@ export class DiagramService {
   id: number;
   csafVendors: Vendor[] = [];
 
-  constructor(private http: HttpClient, private configSvc: ConfigService) {
-    this.apiUrl = this.configSvc.apiUrl + 'diagram/';
-  }
+  private diagramRefreshSubject = new Subject<any>();
+  refresh$ = this.diagramRefreshSubject.asObservable();
 
-  // calls to retrieve static data
-  getSymbols() {
-    return this.http.get(this.apiUrl + 'symbols/get');
+  /**
+   * The full result containing diagram data
+   */
+  diagramModel: any = null;
+
+
+  /**
+   *
+   */
+  constructor(
+    private http: HttpClient,
+    private configSvc: ConfigService,
+    private assessSvc: AssessmentService
+  ) {
+    this.apiUrl = this.configSvc.apiUrl + 'diagram/';
   }
 
   saveComponent(component) {
     return this.http.post(this.apiUrl + 'saveComponent', component, headers)
+      .pipe(
+        tap((response: any) => {
+          if (response?.completedCount !== undefined) {
+            const totalCount =
+              (response.totalMaturityQuestionsCount || 0) +
+              (response.totalDiagramQuestionsCount || 0) +
+              (response.totalStandardQuestionsCount || 0);
+            this.assessSvc.completionRefreshRequested$.next({
+              completedCount: response.completedCount,
+              totalCount: totalCount
+            });
+          }
+        })
+      );
   }
 
-  getAllSymbols() {
-    return this.http.get(this.apiUrl + 'symbols/getAll');
+  // flipped to 'true' while waiting for a diagram to be fetched
+  fetchingDiagram: boolean = false;
+
+  /**
+   * Get diagram from API and update my model
+   */
+  obtainDiagram() {
+    this.fetchingDiagram = true;
+    this.diagramModel = null;
+
+    this.callDiagramEndpoint().subscribe(x => {
+      this.fetchingDiagram = false;
+      this.diagramModel = x;
+
+      this.diagramRefreshSubject.next('');
+    });
   }
 
-  // get diagram components
-  getDiagramComponents() {
-    return this.http.get(this.apiUrl + 'getComponents');
-  }
-
-  getDiagramZones() {
-    return this.http.get(this.apiUrl + 'getZones');
-  }
-
-  getDiagramShapes() {
-    return this.http.get(this.apiUrl + 'getShapes');
-  }
-
-  getDiagramText() {
-    return this.http.get(this.apiUrl + 'getTexts');
-  }
-
-  getDiagramLinks() {
-    return this.http.get(this.apiUrl + 'getLinks');
+  // replaces all the previous separate calls
+  // to eliminate the current deadlock on the server
+  callDiagramEndpoint(): Observable<any> {
+    return this.http.get(this.apiUrl + 'getAllDiagram');
   }
 
   getDiagramWarnings() {
@@ -101,13 +128,13 @@ export class DiagramService {
   }
 
   /**
-   * 
+   *
    */
   updateAssetType(guid: string, componentType: string, label: string) {
     return this.http.post(this.apiUrl + 'assetType?guid=' + guid + '&type=' + componentType + '&label=' + label, '');
   }
   /**
-   * 
+   *
    */
   changeShapeToComponent(componentType: string, id: string, label: string) {
     return this.http.post(this.apiUrl + 'changeShapeToComponent?type=' + componentType + '&id=' + id + '&label=' + label, '');

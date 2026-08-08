@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,9 +21,9 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, EventEmitter, OnInit, Output, ViewChildren } from "@angular/core";
+import { Component, Input, OnInit, ViewChildren } from "@angular/core";
 import { MatDialog, MatDialogRef } from "@angular/material/dialog";
-import { TranslocoService } from "@ngneat/transloco";
+import { TranslocoService } from "@jsverse/transloco";
 import { AlertComponent } from "../../../../dialogs/alert/alert.component";
 import { ConfirmComponent } from "../../../../dialogs/confirm/confirm.component";
 import { EmailComponent } from "../../../../dialogs/email/email.component";
@@ -33,24 +33,26 @@ import { User } from "../../../../models/user.model";
 import { AssessmentService } from "../../../../services/assessment.service";
 import { AuthenticationService } from "../../../../services/authentication.service";
 import { ConfigService } from "../../../../services/config.service";
-import { EmailService } from "../../../../services/email.service";
 import { LayoutService } from "../../../../services/layout.service";
 import { ContactItemComponent } from "./contact-item/contact-item.component";
+import { ContactsService } from "../../../../services/contacts.service";
 
 @Component({
   selector: "app-assessment-contacts",
   templateUrl: "./assessment-contacts.component.html",
   // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+  host: { class: 'd-flex flex-column flex-11a' },
+  standalone: false
 })
 export class AssessmentContactsComponent implements OnInit {
-  @Output() triggerChange = new EventEmitter();
+  @Input() impliedSave: boolean = false;
 
   contacts: EditableUser[] = [];
   emailDialog: MatDialogRef<EmailComponent>;
   userRole: any;
   userEmail: string;
-  adding: boolean = false;
+  editInProgress: boolean = false;
+  private creatorId: number | null = null;
 
 
   // all child contact item components
@@ -58,9 +60,9 @@ export class AssessmentContactsComponent implements OnInit {
 
 
   constructor(
+    private contactsSvc: ContactsService,
     private configSvc: ConfigService,
     private assessSvc: AssessmentService,
-    private emailSvc: EmailService,
     private auth: AuthenticationService,
     private dialog: MatDialog,
     public layoutSvc: LayoutService,
@@ -69,22 +71,66 @@ export class AssessmentContactsComponent implements OnInit {
 
   ngOnInit() {
     if (this.assessSvc.id()) {
-      this.assessSvc
-        .getAssessmentContacts()
-        .then((data: AssessmentContactsResponse) => {
-          for (const c of data.contactList) {
-            this.contacts.push(new EditableUser(c));
-          }
-          // this.contacts = data.contactList;
-          this.userRole = data.currentUserRole;
-          this.userEmail = this.auth.email();
-          this.moveUser();
-        });
+      // Fetch creator ID first
+      this.assessSvc.getCreator().then((creatorId: any) => {
+        this.creatorId = creatorId;
+
+        // Then fetch contacts
+        return this.assessSvc.getAssessmentContacts();
+      }).then((data: AssessmentContactsResponse) => {
+        this.contacts = [];
+        for (const c of data.contactList) {
+          this.contacts.push(new EditableUser(c));
+        }
+
+        // broadcast the up-to-date list of contacts
+        this.contactsSvc.contactsUpdated(this.contacts);
+
+        this.userRole = data.currentUserRole;
+        this.userEmail = this.auth.email();
+
+        // Apply sorting with creator first
+        this.sortContactsWithCreatorFirst();
+      }).catch(error => {
+        console.error('Error loading contacts:', error);
+      });
     }
   }
 
-  changeOccurred() {
-    this.triggerChange.next();
+  private sortContactsWithCreatorFirst(): void {
+    if (!this.creatorId || this.contacts.length === 0) {
+      return;
+    }
+
+    // Find creator contact
+    const creatorIndex = this.contacts.findIndex(
+      contact => contact.userId === this.creatorId
+    );
+
+    if (creatorIndex > 0) {
+      // Move creator to top
+      const [creator] = this.contacts.splice(creatorIndex, 1);
+      this.contacts.unshift(creator);
+    }
+
+    // Find current user (if different from creator)
+    const currentUserEmail = this.auth.email()?.toUpperCase();
+    const currentUserIndex = this.contacts.findIndex(
+      (contact, index) =>
+        index > 0 && // Skip if already at position 0 (creator)
+        contact.primaryEmail?.toUpperCase() === currentUserEmail
+    );
+
+    if (currentUserIndex > 1) {
+      // Move current user to position 1 (after creator)
+      const [currentUser] = this.contacts.splice(currentUserIndex, 1);
+      this.contacts.splice(1, 0, currentUser);
+    }
+
+    // Mark first contact with isFirst flag
+    if (this.contacts.length > 0) {
+      this.contacts[0].isFirst = true;
+    }
   }
 
   moveUser() {
@@ -107,7 +153,7 @@ export class AssessmentContactsComponent implements OnInit {
    * User just clicked 'add contact'
    */
   newContact() {
-    this.adding = true;
+    this.editInProgress = true;
 
     // disable the existing contacts' controls while in add/edit mode
     this.contactItems.forEach(x => x.enableMyControls = false);
@@ -136,7 +182,8 @@ export class AssessmentContactsComponent implements OnInit {
         contact.assessmentId = returnContact.assessmentId;
         contact.contactId = returnContact.contactId;
 
-        this.changeOccurred();
+        this.sortContactsWithCreatorFirst();
+        this.refreshContacts();
       },
       error => {
         this.dialog
@@ -145,12 +192,13 @@ export class AssessmentContactsComponent implements OnInit {
           })
           .afterClosed()
           .subscribe();
-        console.log(
+        console.error(
           "Error adding assessment contact: " + JSON.stringify(contact)
         );
       }
     );
-    this.adding = false;
+    
+    this.editInProgress = false;
 
     // done adding - show the contacts' controls
     this.contactItems.forEach(x => x.enableMyControls = true);
@@ -163,36 +211,31 @@ export class AssessmentContactsComponent implements OnInit {
   removeContact(contact: EditableUser, indx: number) {
     this.contactItems.forEach(x => x.enableMyControls = true);
 
-    if (this.adding && contact.isNew) {
+    if (this.editInProgress && contact.isNew) {
       this.contacts.splice(indx, 1);
-      this.adding = false;
-      this.changeOccurred();
+      this.editInProgress = false;
+      this.refreshContacts();
       return;
     }
-    this.adding = false;
+
+    this.editInProgress = false;
     if (contact.firstName === undefined
       || contact.lastName === undefined
       || contact.primaryEmail === undefined
     ) {
       this.dropContact(contact);
-      this.changeOccurred();
+      this.refreshContacts();
       return;
     }
 
     const dialogRef = this.dialog.open(ConfirmComponent);
     dialogRef.componentInstance.confirmMessage =
-      // "Are you sure you want to remove " +
-      // contact.firstName +
-      // " " +
-      // contact.lastName +
-      // " from this assessment?";
-
       this.tSvc.translate('dialogs.remove contact', { firstName: contact.firstName, lastName: contact.lastName });
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.dropContact(contact);
-        this.changeOccurred();
+        this.refreshContacts();
       }
     });
   }
@@ -201,6 +244,7 @@ export class AssessmentContactsComponent implements OnInit {
    * Fires when the user clicks 'change' on one of the children contact items.
    */
   startEdit() {
+    this.editInProgress = true;
     // disable the existing contacts' controls while in add/edit mode
     this.contactItems.forEach(x => x.enableMyControls = false);
   }
@@ -209,6 +253,7 @@ export class AssessmentContactsComponent implements OnInit {
    * Fires when an edit of one of the children contact items is abandoned.
    */
   abandonEdit() {
+    this.editInProgress = false;
     this.contactItems.forEach(x => x.enableMyControls = true);
   }
 
@@ -216,14 +261,40 @@ export class AssessmentContactsComponent implements OnInit {
    * Fires when a contact's edit is complete.
    */
   editContact(contact: User) {
-    this.assessSvc.updateContact(contact).subscribe(data => {
-      if (data && data.userId != contact.userId) {
-        // Update the userId in case changing email linked to new user in backend
-        this.contacts.find(x => x.userId === contact.userId).userId = data.userId;
-      }
-      this.contactItems.forEach(x => x.enableMyControls = true);
-      this.changeOccurred();
-    });
+    this.assessSvc
+      .getAssessmentContacts()
+      .then((data: AssessmentContactsResponse) => {
+
+        if (data.currentUserRole != 2) {
+          console.error("User does not have the correct role to edit");
+          return;
+        }
+
+        this.assessSvc.updateContact(contact).subscribe({
+          next: (data: any) => {
+            if (data && data.userId != contact.userId) {
+              // Update the userId in case changing email linked to new user in backend
+              const found = this.contacts.find(x => x.userId === contact.userId);
+              if (found != null) {
+                found.userId = data.userId;
+              }
+            }
+            this.contactItems.forEach(x => x.enableMyControls = true);
+            this.sortContactsWithCreatorFirst();
+            this.refreshContacts();
+          },
+          error: (error: any) => {
+            console.error(error);
+          }
+        });
+      });
+  }
+
+  /**
+   * Calls ngOnInit to rebuild and broadcast the new list.
+   */
+  refreshContacts() {
+    this.ngOnInit();
   }
 
   /**
@@ -236,15 +307,23 @@ export class AssessmentContactsComponent implements OnInit {
       1
     );
 
+    // if canceling out of an add attempt don't call the API
+    if (contact.assessmentContactId == null) {
+      return;
+    }
+
     // update the API
     this.assessSvc.removeContact(contact.assessmentContactId).subscribe(
-      (response: { ContactList: User[] }) => { this.changeOccurred(); },
+      (response: { contactList: User[] }) => {
+        this.sortContactsWithCreatorFirst();
+        this.refreshContacts();
+      },
       error => {
         this.dialog
           .open(AlertComponent, { data: { title: "Error removing assessment contact" } })
           .afterClosed()
           .subscribe();
-        console.log(
+        console.error(
           "Error removing assessment contact: " + JSON.stringify(contact)
         );
       }

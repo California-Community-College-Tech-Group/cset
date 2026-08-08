@@ -1,12 +1,14 @@
-﻿using CSETWebCore.DataLayer.Model;
-using CSETWebCore.Model.Assessment;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
+using CSETWebCore.DataLayer.Model;
+using DocumentFormat.OpenXml.Office2010.Excel;
 using Microsoft.EntityFrameworkCore;
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace CSETWebCore.Business.Assessment
 {
@@ -14,14 +16,23 @@ namespace CSETWebCore.Business.Assessment
     {
         /// <summary>
         /// determines the assessment Name;
-        /// HAS the side effect of changing the assessment name in CISA Assessor Mode
+        /// Has the side effect of changing the assessment name in CISA Assessor Mode
+        /// 
+        /// Note that the "shortName" will be blank for diagram-based assessments (no model or standard to list)
         /// </summary>
         /// <returns>Nothing</returns>
-        static public void ProcessName(CsetwebContext context, int userid, int assessmentid)
+        static public void ProcessName(CsetwebContext context, int assessmentid)
         {
-            var user = context.USERS.Where(user => user.UserId == userid).FirstOrDefault();
             var assessment = context.ASSESSMENTS.Where(am => am.Assessment_Id == assessmentid).FirstOrDefault();
-            var info = context.INFORMATION.Where(info =>  info.Id == assessmentid).FirstOrDefault();
+
+            // don't change the assessment name for non-CISA assessments; leave as the user set it
+            if (!assessment.AssessorMode)
+            {
+                return;
+            }
+
+            var info = context.INFORMATION.Where(info => info.Id == assessmentid).FirstOrDefault();
+            var ddOrgName = context.DETAILS_DEMOGRAPHICS.Where(x => x.Assessment_Id == assessmentid && x.DataItemName == "ORG-NAME").FirstOrDefault();
             var maturityModels = context.AVAILABLE_MATURITY_MODELS
                                 .Include(x => x.model)
                                 .Where(mats => mats.Assessment_Id == assessmentid && mats.Selected == true)
@@ -32,6 +43,7 @@ namespace CSETWebCore.Business.Assessment
                         .Where(stds => stds.Assessment_Id == assessmentid)
                         .Select(x => x.Set_NameNavigation.Short_Name)
                         .ToList();
+
 
             /* Update File naming convention
                [client-assessment type-report type].pcii.[PCII Number].[extension]
@@ -44,19 +56,19 @@ namespace CSETWebCore.Business.Assessment
             [client-assessment type-report type].pcii.[PCII Number].[extension]
             [client-assessment type - report type].non-pcii.[Date of Assessment].[extension]
              */
-            if (user.CisaAssessorWorkflow)
-            {
-                var date =  assessment.Assessment_Date.ToString("yyyy-MM-dd-HHmm");
-                var OrgName = info.Facility_Name;
-                var shortName = String.Join(',', maturityModels) + String.Join(',', stnds).Trim(',');                
-                var pcii = assessment.Is_PCII?"pcii":"non-pcii";
 
-                date = assessment.Is_PCII ? assessment.PCII_Number : date;
-                var assessmentName = $"{OrgName} {shortName}.{pcii}.{date}".Trim();
-                info.Assessment_Name = assessmentName;
-                context.SaveChanges();
-            }
+            var date = assessment.Assessment_Date.ToString("yyyy-MM-dd");
+            var OrgName = assessment.AssessorMode ? ddOrgName?.StringValue ?? "" : info.Facility_Name;
 
+            var shortName = String.Join(',', maturityModels) + String.Join(',', stnds).Trim(',');
+            var orgAndType = $"{OrgName} {shortName}".Trim();
+
+            var pcii = assessment.Is_PCII ? "pcii" : "non-pcii";
+
+            date = assessment.Is_PCII ? assessment.PCII_Number : date;
+            var assessmentName = $"{orgAndType}.{pcii}.{date}".Trim();
+            info.Assessment_Name = assessmentName;
+            context.SaveChanges();
         }
     }
 }

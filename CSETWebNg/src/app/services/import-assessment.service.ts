@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,7 +22,7 @@
 //
 ////////////////////////////////
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpParams, HttpEventType, HttpRequest, HttpResponseBase } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams, HttpEventType, HttpRequest, HttpResponse } from '@angular/common/http';
 import { ConfigService } from './config.service';
 import { Subject, Observable } from 'rxjs';
 
@@ -46,9 +46,12 @@ export class ImportAssessmentService {
     private configSvc: ConfigService) {
   }
 
-  public upload(files: Set<File>, isNormalLoad: boolean, password): { [key: string]: Observable<number> } {
+  public upload(files: Set<File>, isNormalLoad: boolean, password: string): { [key: string]: Observable<number> } {
     // this will be the our resulting map
     const status = {};
+
+    // Make sure our assessment hints are empty ahead of time
+    this.hintMap.clear();
 
     files.forEach(file => {
       // create a new multipart-form for every file
@@ -86,9 +89,6 @@ export class ImportAssessmentService {
         progress: progress.asObservable()
       };
 
-      // Make sure our assessment hints are empty ahead of time
-
-      this.hintMap.clear();
 
       // send the http-request and subscribe for progress-updates
       this.http.request(req).subscribe(event => {
@@ -99,41 +99,48 @@ export class ImportAssessmentService {
 
           // pass the percentage into the progress-stream
           progress.next(percentDone);
-        } else if (event instanceof HttpResponseBase) {
-          if (event.status == 404) {
-            let errObj = {
-              message: "File import failed. Custom module not found",
-            };
-            progress.error(errObj);
+        } else if (event instanceof HttpResponse) {
+          // Only process when we have the full response with body, not just headers
+          if (event.status == 200) {
+            // Close the progress-stream if we get a successful answer from the API
+            // The upload is complete
+            progress.complete();
           }
-          if (event.status == 423) {
-            let errObj = {
+        }
+
+      },
+        (error) => {
+          // Handle different error statuses
+          if (error.status === 423) {
+            let errObj: any = {
               message: "File requires a password",
             };
+            // Extract hint from error response body
+            if (error.error && error.error.hint) {
+              errObj.hint = error.error.hint;
+            }
             progress.error(errObj);
-          } else if (event.status == 406) {
+          } else if (error.status === 406) {
             let errObj = {
               message: "Invalid password.",
             };
             progress.error(errObj);
-          } else if (event.status != 200 && event.status != 406 && event.status != 423) {
+          } else if (error.status === 404) {
+            let errObj = {
+              message: "File import failed. Custom module not found",
+            };
+            progress.error(errObj);
+          } else {
             let errObj = {
               message: "File Import Failed",
             };
             progress.error(errObj);
           }
-          
-          // Close the progress-stream if we get an answer form the API
-          // The upload is complete
-          else progress.complete();
-        }
 
-      },
-        (error) => {
           this.hintMap.set(file.name, this.extractAssessmentHint(error.error));
         }
       );
-    })
+    });
 
     // return the map of progress.observables
     return status;
@@ -145,9 +152,19 @@ export class ImportAssessmentService {
   extractAssessmentHint(message: string) {
     let hint = "";
 
+    if (typeof message !== 'string') {
+      return;
+    }
+
     // We could use regex here, but this works.
     let firstSplit = message.split("- ");
+
+    if (firstSplit.length < 2) {
+      return '';
+    }
+
     let firstString = firstSplit[1];
+
     let secondSplit = firstString.split(".hint");
     hint = secondSplit[0];
 
@@ -159,10 +176,6 @@ export class ImportAssessmentService {
    */
   postAssessmentImport(assessmentModel: any) {
     return this.http.post(this.configSvc.apiUrl + 'assessment/import', assessmentModel, headers);
-  }
-
-  legacyAssessmentImport(importFilepath: string) {
-    return this.http.post(this.configSvc.apiUrl + 'assessment/legacy/import', importFilepath, headers);
   }
 
 }

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,10 +24,12 @@
 import { Component, OnInit } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import { FileUploadClientService } from '../../../../services/file-client.service';
+import { AwwaService } from '../../../../services/awwa.service';
 
 @Component({
-  selector: 'app-awwa-standard',
-  templateUrl: './awwa-standard.component.html'
+    selector: 'app-awwa-standard',
+    templateUrl: './awwa-standard.component.html',
+    standalone: false
 })
 export class AwwaStandardComponent implements OnInit {
 
@@ -39,7 +41,8 @@ export class AwwaStandardComponent implements OnInit {
 
   constructor(
     public dialogRef: MatDialogRef<AwwaStandardComponent>,
-    public fileSvc: FileUploadClientService
+    public fileSvc: FileUploadClientService,
+    public awwaSvc: AwwaService
   ) { }
 
   ngOnInit() {
@@ -50,7 +53,7 @@ export class AwwaStandardComponent implements OnInit {
    */
   openAwwaSite() {
     this.dialogRef.close();
-    window.open('http://www.awwa.org/cyber');
+    window.open(this.awwaSvc.url);
   }
 
   /**

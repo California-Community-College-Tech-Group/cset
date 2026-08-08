@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -30,7 +30,7 @@
     <td>{{parseShapeType(shape)}}</td>
     <td>{{shape.layerName}}</td>
     <td>
-      <select class="form-control" (change)="changeShapeToComponent($event, shape)">
+      <select class="form-select" (change)="changeShapeToComponent($event, shape)">
         <option *ngFor="let o of this.symbols" [value]="o.abbreviation">
           {{o.symbol_Name}}
         </option>
@@ -42,7 +42,7 @@
     </td>
   </tr>
 
-  <tr *ngIf="shapes.length == 0">
+  <tr *ngIf="shapes?.length == 0">
     <td colspan="3" style="text-align: center;">There are no shapes in this Network Diagram.</td>
   </tr>
 </table>

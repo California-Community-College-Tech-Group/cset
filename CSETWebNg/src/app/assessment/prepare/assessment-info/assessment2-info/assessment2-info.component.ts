@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,19 +27,27 @@ import { NavigationService } from '../../../../services/navigation/navigation.se
 import { DemographicService } from '../../../../services/demographic.service';
 import { ConfigService } from '../../../../services/config.service';
 import { AssessmentDemographicsComponent } from '../assessment-demographics/assessment-demographics.component';
-import { NCUAService } from '../../../../services/ncua.service';
+import { TutorialEdmComponent } from '../../maturity/tutorial-edm/tutorial-edm.component';
+import { User } from '../../../../models/user.model';
+import { ContactsService } from '../../../../services/contacts.service';
+
 
 @Component({
   selector: 'app-assessment2-info',
-  templateUrl: './assessment2-info.component.html'
+  templateUrl: './assessment2-info.component.html',
+  standalone: false
 })
 export class Assessment2InfoComponent implements OnInit {
 
+  showContacts = true;
+
+  contacts: User[];
+
   constructor(
     public assessSvc: AssessmentService,
+    public contactsSvc: ContactsService,
     public navSvc: NavigationService,
     private demoSvc: DemographicService,
-    public ncuaSvc: NCUAService,
     public configSvc: ConfigService
   ) { }
 
@@ -47,19 +55,21 @@ export class Assessment2InfoComponent implements OnInit {
 
   ngOnInit() {
     this.demoSvc.id = (this.assessSvc.id());
-  }
 
-  /**
-   *
-   * @returns
-   */
-  isDisplayed(): boolean {
-    let isStandard = this.assessSvc.assessment?.useStandard;
-    let isNotAcetModel = !(this.assessSvc.usesMaturityModel('ACET'));
 
-    let show = (this.configSvc.installationMode !== "ACET") || isStandard;
+    // when the contacts list changes, update the local list
+    this.contactsSvc.contactsUpdated$.subscribe((contacts: User[]) => {
+      this.contacts = structuredClone(contacts);
+    });
 
-    return ((show || isNotAcetModel) && (!this.ncuaSvc.switchStatus));
+    // Anonymous access mode does not show contacts.  Otherwise
+    // defer to the skin's behavior.
+    if (this.configSvc.config.isRunningAnonymous ?? false) {
+      this.showContacts = false;
+    }
+    if (this.configSvc.behaviors?.showContacts ?? true) {
+      this.showContacts = true;
+    }
   }
 
   /**
@@ -67,25 +77,5 @@ export class Assessment2InfoComponent implements OnInit {
    */
   contactsUpdated() {
     this.demographics?.refreshContacts();
-  }
-
-  /**
-   * Anonymous access mode does not show contacts.  Otherwise
-   * defer to the skin's behavior.
-   */
-  showContacts() {
-    if (this.configSvc.config.isRunningAnonymous ?? false) {
-      return false;
-    }
-
-    return this.configSvc.behaviors?.showContacts ?? true;
-  }
-
-  usingIse() {
-    if (this.ncuaSvc.switchStatus && this.assessSvc.usesMaturityModel('ISE')) {
-      return true;
-    } else {
-      return false;
-    }
   }
 }

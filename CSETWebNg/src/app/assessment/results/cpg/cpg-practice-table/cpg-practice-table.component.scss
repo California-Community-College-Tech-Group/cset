@@ -1,6 +1,6 @@
 /* 
 
-  Copyright 2024 Battelle Energy Alliance, LLC  
+  Copyright 2025 Battelle Energy Alliance, LLC  
 
 Permission is hereby granted, free of charge, to any person obtaining a copy 
 of this software and associated documentation files (the "Software"), to deal 
@@ -22,38 +22,41 @@ SOFTWARE.
 
 */
 
+$white: #ffffff;
+$near-white: #ffffffdd;
+$near-black: #000000d5;
+
+
 .cpg-domain-bar {
-    color: white; 
-    text-align: center; 
-    font-weight: bold; 
-    font-size: 1.2rem; 
+    text-align: center;
+    font-weight: bold;
+    font-size: 1.2rem;
     text-transform: uppercase;
     margin-bottom: 2rem;
     padding: 1rem;
-    border-top: 1px solid #ccc !important;
+    border: 1px solid;
 }
 
-.cpg-table {
+table.cpg-table {
     width: 100%;
     margin-bottom: 2rem;
 }
 
-.cpg-table th {
-    color: white; 
+table.cpg-table th {
     padding: 1rem .5rem;
     border-right: 1px solid white;
     font-size: .8rem;
 }
 
-.cpg-table th:first-child {
+table.cpg-table th:first-child {
     border-left: 1px solid #ccc;
 }
 
-.cpg-table th:last-child {
+table.cpg-table th:last-child {
     border-right: 1px solid #ccc;
 }
 
-.cpg-table td {
+table.cpg-table td {
     border: 1px solid #ccc;
     padding: 1rem .5rem;
     font-size: .8rem;
@@ -63,4 +66,235 @@ SOFTWARE.
 .sub-header-1 {
     font-weight: bold;
     font-size: 1.05rem;
-} 
+    margin-bottom: .3rem;
+}
+
+
+// FUNCTION COLORS
+
+// CPG 2 (CSF 2) - light mode
+.csf2-func-gv {
+    background-color: #111111;
+    border-color: $near-black;
+    color: $white;
+}
+
+.csf2-func-id {
+    background-color: #203864;
+    border-color: $near-white;
+    color: $white;
+}
+
+.csf2-func-pr {
+    background-color: #7c7c7c;
+    border-color: $near-white;
+    color: $white;
+}
+
+.csf2-func-de {
+    background-color: #a26527;
+    border-color: $near-white;
+    color: $white;
+}
+
+.csf2-func-rs {
+    background-color: #a21c3b;
+    border-color: $near-white;
+    color: $white;
+}
+
+.csf2-func-rc {
+    background-color: #54823b;
+    border-color: $near-white;
+    color: $white;
+}
+
+
+.ssg-it-product-design {
+    background-color: #548235;
+    color: $white !important;
+}
+
+.ssg-it-software-dev {
+    background-color: #305496;
+    color: $white !important;
+}
+
+
+// CPG 1 (CSF 1) - light mode
+.csf1-func-id {
+    background-color: #355C9B;
+    border-color: #355C9B;
+    color: $white !important;
+}
+
+.csf1-func-pr {
+    background-color: #784390;
+    border-color: #784390;
+    color: $white !important;
+}
+
+.csf1-func-de {
+    background-color: #F7E24E;
+    border-color: #F7E24E;
+    color: $near-black !important;
+}
+
+.csf1-func-rs {
+    background-color: #D93A34;
+    border-color: #D93A34;
+    color: $white !important;
+}
+
+.csf1-func-rc {
+    background-color: #4CA056;
+    border-color: #4CA056;
+    color: $white !important;
+}
+
+
+
+:host-context(.dark-theme) {
+
+    .sub-header-1 {
+        color: $near-white;
+    }
+
+    // CSF2
+    .cpg-table .csf2-func-gv, .cpg-table .csf2-func-gv * {
+        background-color: #111111;
+        border-color: $near-white;
+        color: $near-white !important;
+    }
+
+    .cpg-table .csf2-func-id, .cpg-table .csf2-func-id * {
+        background-color: #203864;
+        border-color: $near-white;
+        color: $near-white !important;
+    }
+
+    .cpg-table .csf2-func-pr, .cpg-table .csf2-func-pr * {
+        background-color: #7c7c7c;
+        border-color: $near-white;
+        color: $white !important;
+    }
+
+    .cpg-table .csf2-func-de, .cpg-table .csf2-func-de * {
+        background-color: #a26527;
+        border-color: $near-white;
+        color: $near-white !important;
+    }
+
+    .cpg-table .csf2-func-rs, .cpg-table .csf2-func-rs * {
+        background-color: #a21c3b;
+        border-color: $near-white;
+        color: $near-white !important;
+    }
+
+    .cpg-table .csf2-func-rc, .cpg-table .csf2-func-rc * {
+        background-color: #54823b;
+        border-color: $near-white;
+        color: $near-white !important;
+    }
+
+    .cpg-table .ssg-it-product-design, .cpg-table .ssg-it-product-design * {
+        background-color: #548235;
+        border-color: $near-white;
+        color: $near-white !important;
+    }
+
+    .cpg-table .ssg-it-software-dev, .cpg-table .ssg-it-software-dev * {
+        background-color: #305496;
+        border-color: $near-white;
+        color: $near-white !important;
+    }
+}
+
+// Force light mode colors when inside report containers
+:host-context(.force-light-mode),
+:host-context(.light-mode-wrapper) {
+    
+    .sub-header-1 {
+        color: $near-black;
+    }
+
+    // CPG 2 (CSF 2) - light mode backgrounds
+    .csf2-func-gv {
+        background-color: #111111;
+        border-color: #111111;
+        color: $white;
+    }
+
+    .csf2-func-id {
+        background-color: #203864;
+        border-color: #203864;
+        color: $white;
+    }
+
+    .csf2-func-pr {
+        background-color: #7c7c7c;
+        border-color: #7c7c7c;
+        color: $white;
+    }
+
+    .csf2-func-de {
+        background-color: #a26527;
+        border-color: #a26527;
+        color: $white;
+    }
+
+    .csf2-func-rs {
+        background-color: #a21c3b;
+        border-color: #a21c3b;
+        color: $white;
+    }
+
+    .csf2-func-rc {
+        background-color: #54823b;
+        border-color: #54823b;
+        color: $white;
+    }
+
+    // SSG headers
+    .ssg-it-product-design {
+        background-color: #548235 !important;
+        color: $white !important;
+    }
+
+    .ssg-it-software-dev {
+        background-color: #305496 !important;
+        color: $white !important;
+    }
+
+
+    // CPG 1 (CSF 1) - light mode backgrounds
+    .csf1-func-id {
+        background-color: #355C9B !important;
+        border-color: #355C9B !important;
+        color: $white !important;
+    }
+
+    .csf1-func-pr {
+        background-color: #784390 !important;
+        border-color: #784390 !important;
+        color: $white !important;
+    }
+
+    .csf1-func-de {
+        background-color: #F7E24E !important;
+        border-color: #F7E24E !important;
+        color: $near-black !important;
+    }
+
+    .csf1-func-rs {
+        background-color: #D93A34 !important;
+        border-color: #D93A34 !important;
+        color: $white !important;
+    }
+
+    .csf1-func-rc {
+        background-color: #4CA056 !important;
+        border-color: #4CA056 !important;
+        color: $white !important;
+    }
+}

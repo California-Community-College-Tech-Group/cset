@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -37,12 +37,63 @@ export class QuestionFilterService {
   /**
    * The allowable filter values.  Used for "select all"
    */
-  readonly allowableFilters = ['Y', 'N', 'NA', 'A', 'I', 'S', 'U', 'C', 'M', 'O', 'FB', 'FR', 'FI', 'LI', 'PI', 'NI'];
+  private readonly baseFilters = ['Y', 'N', 'NA', 'A', 'I', 'S', 'U', 'C', 'M', 'O', 'FB', 'FR', 'FI', 'LI', 'PI', 'NI'
+];
 
+  /** UI needs this to know which toggles to render (answers + maturity levels). */
+  public get allowableFilters(): string[] {
+    const arr = [...this.baseFilters];
+    const model = this.assessSvc.assessment?.maturityModel;
 
+    if (model?.levels) {
+      // Use the service's maturityTargetLevel if it exists, otherwise fall back to model's
+      const targetLevel = this.maturityTargetLevel || model.maturityTargetLevel;
+
+      // Add levels <= target level, avoiding duplicates
+      model.levels.forEach(li => {
+        const levelStr = li.level.toString();
+        if (li.level <= targetLevel && !arr.includes(levelStr)) {
+          arr.push(levelStr);
+        }
+      });
+    }
+    return arr;
+  }
+  // ADD: Method to update target level and refresh available filters
+  public updateMaturityTargetLevel(newTargetLevel: number): void {
+    const oldTargetLevel = this.maturityTargetLevel;
+    this.maturityTargetLevel = newTargetLevel;
+    // If target level increased, add new levels to showFilters
+    if (newTargetLevel > oldTargetLevel) {
+      const model = this.assessSvc.assessment?.maturityModel;
+      if (model?.levels) {
+        model.levels.forEach(li => {
+          const levelStr = li.level.toString();
+          if (li.level <= newTargetLevel && li.level > oldTargetLevel && !this.showFilters.includes(levelStr)) {
+            this.showFilters.push(levelStr);
+          }
+        });
+      }
+    }
+
+    // If target level decreased, remove levels that are now above target
+    if (newTargetLevel < oldTargetLevel) {
+      this.showFilters = this.showFilters.filter(f => {
+        if (isNaN(Number(f))) {
+          return true; // Keep non-numeric filters
+        }
+        const keep = Number(f) <= newTargetLevel;
+        if (!keep) {
+          console.error(`Removing level ${f} from showFilters due to target level decrease`);
+        }
+        return keep;
+      });
+    }
+
+  }
   /**
    * This is a list of what to SHOW.
-   * 
+   *
    * Filter settings
    *   Comments - C
    *   Marked For Review - M
@@ -60,7 +111,7 @@ export class QuestionFilterService {
    * are visible.
    */
   public filterSearchString = '';
-
+  private filtersInitialized= false;
   /**
    * Valid 'answer'-type filter values.  Defaulted to these (for standards)
    * but overrideable by a maturity model.
@@ -68,7 +119,7 @@ export class QuestionFilterService {
   public answerOptions: string[] = ['Y', 'N', 'NA', 'A', 'I', 'U', 'FI', 'LI', 'PI', 'NI'];
 
   /**
-   * Consuming pages can set a model ID 
+   * Consuming pages can set a model ID
    */
   public maturityModelId: number;
 
@@ -77,24 +128,74 @@ export class QuestionFilterService {
    */
   public maturityModelName: string;
 
-
+ public  maturityTargetLevel: number;
   /**
    * Constructor
-   * @param assessSvc 
+   * @param assessSvc
    */
   constructor(
     private assessSvc: AssessmentService
   ) {
     this.refresh();
+   // this.showFilters=[...this.defaultFilterSettings]
   }
+
 
   /**
    * Reset the filters back to default settings.
    */
-  refresh() {
-    this.showFilters = this.defaultFilterSettings;
+  public refresh(): void {
+    // Only do full initialization if never initialized before
+    if (!this.filtersInitialized) {
+      this.initializeFilters();
+      this.filtersInitialized = true;
+    } else {
+      // On subsequent calls, only update dynamic levels without touching user selections
+      this.updateDynamicLevels();
+    }
   }
 
+  private initializeFilters(): void {
+    // Start with base defaults
+    this.showFilters = [...this.defaultFilterSettings];
+    const model = this.assessSvc.assessment?.maturityModel;
+
+    if (model?.levels) {
+      this.maturityTargetLevel = model.maturityTargetLevel
+      model.levels.forEach(li => {
+        const levelStr = li.level.toString();
+        if (li.level <= this.maturityTargetLevel && !this.showFilters.includes(levelStr)) {
+          this.showFilters.push(levelStr)
+        }
+      })
+    }
+  }
+
+// ADD: New method to handle dynamic level updates without resetting user choices
+  private updateDynamicLevels(): void {
+    const model = this.assessSvc.assessment?.maturityModel;
+
+    if (!model?.levels) {
+      return;
+    }
+
+    const newTargetLevel = model.maturityTargetLevel;
+    // Only update if target level actually changed
+    if (this.maturityTargetLevel !== newTargetLevel) {
+      this.updateMaturityTargetLevel(newTargetLevel);
+    } else {
+      console.error('Target level unchanged, no dynamic update needed');
+    }
+  }
+
+// Force complete re-initialization (for when assessment/model changes)
+  public forceRefresh(): void {
+    this.filtersInitialized = false;
+    this.refresh();
+  }
+  public refreshAllowableFilters(): void {
+    const filters = this.allowableFilters; // This will trigger the getter
+  }
   /**
  * Returns true if we have any inclusion filters turned off.
  * We don't count MT+ for this, since it is normally turned off.
@@ -123,6 +224,7 @@ export class QuestionFilterService {
         return false;
       }
     }
+    
     return (this.showFilters.indexOf(ans) >= 0);
   }
 
@@ -131,30 +233,31 @@ export class QuestionFilterService {
    * @param ans
    * @param show
    */
-  setFilter(ans: string, show: boolean) {
+  public setFilter(ans: string, show: boolean): void {
+    // “Select All” toggles every filter except the special MT+ flag
     if (ans === 'ALL') {
       if (show) {
-        this.showFilters = this.allowableFilters.slice();
-        this.showFilters = this.remove(this.showFilters, 'MT+');
+        this.showFilters = this.allowableFilters.filter(f => f !== 'MT+');
       } else {
         this.showFilters = [];
       }
       return;
     }
 
+    // Individual toggle
     if (show) {
-      if (this.showFilters.indexOf(ans) < 0) {
+      // Add it if not already present
+      if (!this.showFilters.includes(ans)) {
         this.showFilters.push(ans);
       }
     } else {
-      const i = this.showFilters.indexOf(ans);
-      if (i >= 0) {
-        this.showFilters.splice(i, 1);
+      // Remove it if present
+      const idx = this.showFilters.indexOf(ans);
+      if (idx >= 0) {
+        this.showFilters.splice(idx, 1);
       }
     }
   }
-
-
   /**
    * Utility method.  Should be moved somewhere common.
    */
@@ -177,8 +280,8 @@ export class QuestionFilterService {
 
   /**
    * Returns an array with the target removed.
-   * @param a 
-   * @param target 
+   * @param a
+   * @param target
    */
   remove(a: any[], target: any) {
     const a1 = a.slice();
@@ -193,7 +296,7 @@ export class QuestionFilterService {
    * This is an overload of evaluateFilters, which takes a list
    * of Domains.  This version wraps the category list in
    * a dummy Domain and calls evaluateFilters.
-   * @param categories 
+   * @param categories
    */
   public evaluateFiltersForCategories(categories: Category[]) {
     var dummyDomain: Domain = {
@@ -291,9 +394,9 @@ export class QuestionFilterService {
    * This is an overload of evaluateFilters, which takes a list
    * of Domains.  This version wraps the category list in
    * a dummy Domain and calls evaluateFilters.
-   * 
+   *
    * Made specifically for CIE, but can be modified to work with other maturities
-   * @param categories 
+   * @param categories
    */
   public evaluateFiltersForReportCategories(categories: any[], matLevel: number) {
     var dummyDomain: Domain = {
@@ -318,7 +421,7 @@ export class QuestionFilterService {
   /**
    * Sets the Visible property on all Questions, Subcategories and Categories
    * based on the current filter settings.
-   * 
+   *
    * Made specifically for CIE, but can be modified to work with other maturities
    * @param cats
    */
@@ -328,7 +431,6 @@ export class QuestionFilterService {
     }
 
     const filterStringLowerCase = this.filterSearchString.toLowerCase();
-    console.log(domains)
 
     if (matLevel == 5) {
       domains.forEach(d => {
@@ -336,41 +438,41 @@ export class QuestionFilterService {
           af.questions.forEach(q => {
             // start with false, then set true if possible
             q.visible = false;
-  
+
             // If search string is specified, any questions that don't contain the string
             // are not shown.  No need to check anything else.
             if (this.filterSearchString.length > 0
               && q.questionText.toLowerCase().indexOf(filterStringLowerCase) < 0) {
               return;
             }
-  
+
             // because CIE is free-response based, 'U' just means "not NA"
             // 'U' with 'freeResponseAnswer' gives whether it's an 'N' (Unanswered) or 'Y' (Answered))
-            if (q.answerText == 'U' 
-              && (q.freeResponseText && q.freeResponseText.length > 0) 
+            if (q.answerText == 'U'
+              && (q.freeResponseText && q.freeResponseText.length > 0)
               && this.showFilters.includes('Y')) {
               q.visible = true;
             }
-  
-            if ((q.answerText == null || q.answerText == 'U') 
-              && (!q.freeResponseText || q.freeResponseText.length == 0) 
+
+            if ((q.answerText == null || q.answerText == 'U')
+              && (!q.freeResponseText || q.freeResponseText.length == 0)
               && this.showFilters.includes('N')) {
               q.visible = true;
             }
-  
+
             // if answer is 'NA', the free-response part is optional
             if (q.answerText == 'NA' && this.showFilters.includes(q.answerText)) {
               q.visible = true;
             }
           });
-            // evaluate category heading visibility
+          // evaluate category heading visibility
           af.areQuestionsDeficient = (af.questions.find(q => q.visible) == null ? true : false);
         });
 
         /** evaluate domain heading principle question visibility.
-        * Put into 'areFactorQuestionsDeficient' to allow both principle 
-        * and principle-phase tables to have seperate filters
-        */ 
+        * Put into 'areFactorQuestionsDeficient' to allow both principle
+        * and principle-phase tables to have separate filters
+        */
         d.categories.areFactorQuestionsDeficient = (d.categories.assessmentFactors.find(af => !af.areQuestionsDeficient) == null ? true : false);
       });
     }
@@ -382,41 +484,41 @@ export class QuestionFilterService {
             c.questions.forEach(q => {
               // start with false, then set true if possible
               q.visible = false;
-  
+
               // If search string is specified, any questions that don't contain the string
               // are not shown.  No need to check anything else.
               if (this.filterSearchString.length > 0
                 && q.questionText.toLowerCase().indexOf(filterStringLowerCase) < 0) {
                 return;
               }
-  
+
               // because CIE is free-response based, 'U' just means "not NA"
               // 'U' with 'freeResponseAnswer' gives whether it's an 'N' (Unanswered) or 'Y' (Answered))
-              if (q.answerText == 'U' && (q.freeResponseText && q.freeResponseText.length > 0) 
+              if (q.answerText == 'U' && (q.freeResponseText && q.freeResponseText.length > 0)
                 && this.showFilters.includes('Y')) {
                 q.visible = true;
               }
-  
-              if ((q.answerText == null || q.answerText == 'U') 
-                && (!q.freeResponseText || q.freeResponseText.length == 0) 
+
+              if ((q.answerText == null || q.answerText == 'U')
+                && (!q.freeResponseText || q.freeResponseText.length == 0)
                 && this.showFilters.includes('N')) {
                 q.visible = true;
               }
-  
+
               // if answer is 'NA', the free-response part is optional
               if (q.answerText == 'NA' && this.showFilters.includes(q.answerText)) {
                 q.visible = true;
               }
             });
-  
+
             // evaluate subcat visiblity
             c.isDeficient = (c.questions.find(q => q.visible) == null ? true : false);
           });
-  
+
           // evaluate category heading visibility
           af.isDeficient = (af.components.find(c => !c.isDeficient) == null ? true : false);
         });
-  
+
         // evaluate domain heading principle-phase question visibility
         d.categories.isDeficient = (d.categories.assessmentFactors.find(c => !c.isDeficient) == null ? true : false);
       });

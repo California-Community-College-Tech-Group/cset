@@ -1,13 +1,12 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using CSETWebCore.Business.Maturity;
 using CSETWebCore.Business.Reports;
 using CSETWebCore.DataLayer.Model;
-using CSETWebCore.Interfaces.AdminTab;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Reports;
 using CSETWebCore.Model.Maturity;
@@ -18,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.XPath;
+using CSETWebCore.Business.Question;
 
 
 namespace CSETWebCore.Api.Controllers
@@ -26,17 +26,17 @@ namespace CSETWebCore.Api.Controllers
     {
         private readonly ITokenManager _tokenManager;
         private readonly CSETContext _context;
+        private readonly Hooks _hooks;
         private readonly IAssessmentUtil _assessmentUtil;
-        private readonly IAdminTabBusiness _adminTabBusiness;
         private readonly IReportsDataBusiness _reports;
 
-        public MaturityController(ITokenManager tokenManager, CSETContext context, IAssessmentUtil assessmentUtil,
-            IAdminTabBusiness adminTabBusiness, IReportsDataBusiness reports)
+        public MaturityController(ITokenManager tokenManager, CSETContext context, Hooks hooks, IAssessmentUtil assessmentUtil,
+           IReportsDataBusiness reports)
         {
             _tokenManager = tokenManager;
             _context = context;
+            _hooks = hooks;
             _assessmentUtil = assessmentUtil;
-            _adminTabBusiness = adminTabBusiness;
             _reports = reports;
         }
 
@@ -50,7 +50,7 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult GetMaturityModel()
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetMaturityModel(assessmentId));
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetMaturityModel(assessmentId));
         }
 
 
@@ -63,8 +63,8 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult SetMaturityModel(string modelName)
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).PersistSelectedMaturityModel(assessmentId, modelName);
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetMaturityModel(assessmentId));
+            new MaturityBusiness(_context, _assessmentUtil).PersistSelectedMaturityModel(assessmentId, modelName);
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetMaturityModel(assessmentId));
         }
 
 
@@ -77,7 +77,7 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult GetDomainRemarks()
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetDomainRemarks(assessmentId));
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetDomainRemarks(assessmentId));
         }
 
 
@@ -90,7 +90,7 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult SetDomainRemarks([FromBody] MaturityDomainRemarks remarks)
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).SetDomainRemarks(assessmentId, remarks);
+            new MaturityBusiness(_context, _assessmentUtil).SetDomainRemarks(assessmentId, remarks);
             return Ok();
         }
 
@@ -105,7 +105,7 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult GetMaturityLevel()
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetMaturityLevel(assessmentId));
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetMaturityLevel(assessmentId));
         }
 
 
@@ -118,7 +118,18 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult SetMaturityLevel([FromBody] int level)
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            new ACETMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).PersistMaturityLevel(assessmentId, level);
+            new MaturityBusiness(_context, _assessmentUtil).PersistMaturityLevel(assessmentId, level);
+            var stats = _hooks.HookTargetLevelChanged(assessmentId);
+
+            if (stats != null)
+            {
+                return Ok(new
+                {
+                    CompletedCount = stats.CompletedCount,
+                    TotalMaturityQuestionsCount = stats.TotalMaturityQuestionsCount ?? 0
+                });
+            }
+
             return Ok();
         }
 
@@ -134,12 +145,7 @@ namespace CSETWebCore.Api.Controllers
             string lang = _tokenManager.GetCurrentLanguage();
             string installationMode = _tokenManager.Payload("scope");
 
-            if (installationMode == "ACET")
-            {
-                return Ok(new ACETMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetMaturityQuestions(assessmentId, fill, groupingId, lang));
-            }
-
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetMaturityQuestions(assessmentId, fill, groupingId, lang));
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetMaturityQuestions(assessmentId, fill, groupingId, lang));
         }
 
 
@@ -156,7 +162,7 @@ namespace CSETWebCore.Api.Controllers
 
             MaturityResponse resp = new();
 
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetMaturityQuestions(
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetMaturityQuestions(
                 assessmentId, false, 0, resp, m, lang));
         }
 
@@ -167,29 +173,22 @@ namespace CSETWebCore.Api.Controllers
         {
             int assessmentId = _tokenManager.AssessmentForUser();
 
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetTargetLevel(assessmentId));
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetTargetLevel(assessmentId));
         }
 
 
+        /// <summary>
+        /// TODO: Cannot find this endpoint name in the UI codebase
+        /// </summary>
+        /// <param name="mat_model_id"></param>
+        /// <returns></returns>
         [HttpGet]
         [Route("api/MaturityModel/GetLevelScoresByGroup")]
         public IActionResult GetLevelScoresByGroup(int mat_model_id)
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness)
+            return Ok(new MaturityBusiness(_context, _assessmentUtil)
                 .Get_LevelScoresByGroup(assessmentId, mat_model_id));
-        }
-
-
-        /// <summary>        
-        /// </summary>
-        [HttpGet]
-        [Route("api/SPRSScore")]
-        public IActionResult GetSPRSScore()
-        {
-            int assessmentId = _tokenManager.AssessmentForUser();
-
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetSPRSScore(assessmentId));
         }
 
 
@@ -199,7 +198,7 @@ namespace CSETWebCore.Api.Controllers
         {
             int assessmentId = _tokenManager.AssessmentForUser();
 
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetAnswerDistributionByLevel(assessmentId));
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetAnswerDistributionByLevel(assessmentId));
         }
 
 
@@ -209,7 +208,7 @@ namespace CSETWebCore.Api.Controllers
         {
             int assessmentId = _tokenManager.AssessmentForUser();
 
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetAnswerDistributionByDomain(assessmentId));
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetAnswerDistributionByDomain(assessmentId));
         }
 
 
@@ -224,8 +223,9 @@ namespace CSETWebCore.Api.Controllers
         {
             int assessmentId = _tokenManager.AssessmentForUser();
 
-            var biz = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-            var x = biz.GetMaturityStructureAsXml(assessmentId, true);
+            var biz = new MaturityBusiness(_context, _assessmentUtil);
+            var options = new StructureOptions() { IncludeQuestionText = true, IncludeSupplemental = true, IncludeOtherText = true };
+            var x = biz.GetMaturityStructureAsXml(assessmentId, options);
 
 
             var j = "";
@@ -254,11 +254,14 @@ namespace CSETWebCore.Api.Controllers
                 assessmentId = _tokenManager.AssessmentForUser();
                 _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
 
-                // if the assessment ID is provided we will derive the modelId
-                var xy = _context.AVAILABLE_MATURITY_MODELS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
-                if (xy != null)
+                // if the modelId is not provided we will derive it
+                if (modelId == 0)
                 {
-                    modelId = xy.model_id;
+                    var xy = _context.AVAILABLE_MATURITY_MODELS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
+                    if (xy != null)
+                    {
+                        modelId = xy.model_id;
+                    }
                 }
             }
             catch (Exception)
@@ -267,7 +270,7 @@ namespace CSETWebCore.Api.Controllers
                 // without an assessment ID for the module content report
             }
 
-            var biz = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            var biz = new MaturityBusiness(_context, _assessmentUtil);
             var x = biz.GetMaturityStructureForModel(modelId, assessmentId);
 
             return Ok(x.Model);
@@ -280,7 +283,7 @@ namespace CSETWebCore.Api.Controllers
         {
             var lang = _tokenManager.GetCurrentLanguage();
 
-            var biz = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            var biz = new MaturityBusiness(_context, _assessmentUtil);
             var x = biz.GetGroupingTitles(modelId, lang);
 
             return Ok(x);
@@ -301,51 +304,6 @@ namespace CSETWebCore.Api.Controllers
             var biz = new NestedStructure(assessmentId, sectionId, _context);
 
             return Ok(biz.MyModel);
-        }
-
-
-        /// <summary>
-        /// Returns the questions in a HYDRO section.
-        /// </summary>
-        /// <param name="subCatIds"></param>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/maturity/hydro/getBulkSubCatIds")]
-        public IActionResult GetBulkSubCatIds([FromQuery] string[] subCatIds)
-        {
-            int assessmentId = _tokenManager.AssessmentForUser();
-
-            List<NestedQuestions> bizList = new List<NestedQuestions>();
-
-            subCatIds = subCatIds[0].Split(',');
-
-            foreach (string id in subCatIds)
-            {
-                var biz = new NestedStructure(assessmentId, int.Parse(id), _context);
-                bizList.Add(biz.MyModel);
-            }
-
-            return Ok(bizList);
-        }
-
-
-        [HttpGet]
-        [Route("api/maturity/hydro/getResultsData")]
-        public IActionResult GetResultsData()
-        {
-            int assessmentId = _tokenManager.AssessmentForUser();
-
-            return Ok(new HydroMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetResultsData(assessmentId));
-        }
-
-
-        [HttpGet]
-        [Route("api/maturity/hydro/getProgressText")]
-        public IActionResult getProgressText()
-        {
-            int assessmentId = _tokenManager.AssessmentForUser();
-
-            return Ok(new HydroMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetHydroProgress());
         }
 
 
@@ -375,13 +333,15 @@ namespace CSETWebCore.Api.Controllers
             var resp1 = biz.MyModel;
 
             // convert it to a MaturityResponse
-            MaturityResponse resp = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).ConvertToMaturityResponse(resp1);
-            var excel = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            MaturityResponse resp = new MaturityBusiness(_context, _assessmentUtil).ConvertToMaturityResponse(resp1);
+            var excel = new MaturityBusiness(_context, _assessmentUtil);
 
             var model = _context.MATURITY_MODELS.FirstOrDefault(x => x.Maturity_Model_Id == grouping.Maturity_Model_Id);
             resp.ModelName = model.Model_Name;
             resp.ModelId = model.Maturity_Model_Id;
             resp.QuestionsAlias = model.Questions_Alias ?? "Questions";
+            resp.Levels = new MaturityBusiness(_context, _assessmentUtil).GetMaturityLevelsForModel(resp.ModelId, resp.MaturityTargetLevel);
+
 
             if (model.Answer_Options != null)
             {
@@ -389,6 +349,7 @@ namespace CSETWebCore.Api.Controllers
                 resp.AnswerOptions.ForEach(x => x = x.Trim());
             }
 
+            resp.GroupingId = groupingId;
             resp.Title = grouping.Title;
             resp.Description = grouping.Description;
             resp.Description_Extended = grouping.Description_Extended;
@@ -519,40 +480,12 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/MaturityModels")]
         public IActionResult GetAllModels()
         {
-            return Ok(new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetAllModels());
+            return Ok(new MaturityBusiness(_context, _assessmentUtil).GetAllModels());
         }
 
 
         /// <summary>
-        /// 
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/MaturityAnswerCompletionRate")]
-        public IActionResult GetAnswerCompletionRate()
-        {
-            int assessmentId = _tokenManager.AssessmentForUser();
-
-            return Ok(new ACETMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetAnswerCompletionRate(assessmentId));
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/MaturityAnswerIseCompletionRate")]
-        public IActionResult GetIseAnswerCompletionRate()
-        {
-            int assessmentId = _tokenManager.AssessmentForUser();
-
-            return Ok(new ACETMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness).GetIseAnswerCompletionRate(assessmentId));
-        }
-
-
-        /// <summary>
-        /// Get all EDM glossary entries in alphabetical order.
+        /// Get all glossary entries in alphabetical order.
         /// </summary>
         /// <returns></returns>
         [HttpGet]
@@ -560,18 +493,9 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/GetGlossary")]
         public IActionResult GetGlossaryEntries(string model)
         {
-            MaturityBusiness MaturityBusiness = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            MaturityBusiness MaturityBusiness = new MaturityBusiness(_context, _assessmentUtil);
             return Ok(MaturityBusiness.GetGlossaryEntries(model));
         }
-
-
-        // --------------------------------------
-        // The controller methods that follow were originally built for NCUA/ACET.
-        // It is hoped that they will eventually be refactored to fit a more
-        // 'generic' approach to maturity models.
-        // --------------------------------------
-
-
 
 
         /// <summary>
@@ -600,24 +524,19 @@ namespace CSETWebCore.Api.Controllers
                     {
                         modelId = value;
                     }
+                    else
+                    {
+                        modelId = _context.MATURITY_MODELS.Where(x => x.Model_Name == model).FirstOrDefault()?.Maturity_Model_Id;
+                    }
                 }
 
 
                 var data = new MaturityBasicReportData
                 {
+                    ModelId = (int)modelId,
                     DeficienciesList = _reports.GetMaturityDeficiencies(modelId),
                     Information = _reports.GetInformation()
                 };
-
-
-
-                // If the assessment is a CPG and the asset's sector warrants SSG questions, include them
-                var ssgModelId = new CpgBusiness(_context, lang).DetermineSsgModel(assessmentId);
-                if (ssgModelId != null)
-                {
-                    var ssgDeficiencies = _reports.GetMaturityDeficiencies(ssgModelId);
-                    data.DeficienciesList.AddRange(ssgDeficiencies);
-                }
 
 
                 // null out a few navigation properties to avoid circular references that blow up the JSON stringifier
@@ -655,8 +574,8 @@ namespace CSETWebCore.Api.Controllers
             int assessmentId = _tokenManager.AssessmentForUser();
 
             var biz = new NestedStructure(assessmentId, 0, _context);
-            List<Grouping> filteredGroupingsU = new List<Grouping>();
-            List<Grouping> filteredGroupingsS = new List<Grouping>();
+            List<Model.Nested.Grouping> filteredGroupingsU = new List<Model.Nested.Grouping>();
+            List<Model.Nested.Grouping> filteredGroupingsS = new List<Model.Nested.Grouping>();
 
             foreach (var b in biz.MyModel.Groupings)
             {
@@ -702,7 +621,7 @@ namespace CSETWebCore.Api.Controllers
 
                 if (questionsU.Any())
                 {
-                    filteredGroupingsU.Add(new Grouping
+                    filteredGroupingsU.Add(new Model.Nested.Grouping
                     {
                         Title = b.Title,
                         Questions = questionsU
@@ -710,7 +629,7 @@ namespace CSETWebCore.Api.Controllers
                 }
                 if (questionsS.Any())
                 {
-                    filteredGroupingsS.Add(new Grouping
+                    filteredGroupingsS.Add(new Model.Nested.Grouping
                     {
                         Title = b.Title,
                         Questions = questionsS
@@ -732,10 +651,10 @@ namespace CSETWebCore.Api.Controllers
             int assessmentId = _tokenManager.AssessmentForUser();
 
             var biz = new NestedStructure(assessmentId, 0, _context);
-            List<Grouping> filteredGroupingsYes = new List<Grouping>();
-            List<Grouping> filteredGroupingsNo = new List<Grouping>();
-            List<Grouping> filteredGroupingsNa = new List<Grouping>();
-            List<Grouping> filteredGroupingsU = new List<Grouping>();
+            List<Model.Nested.Grouping> filteredGroupingsYes = new List<Model.Nested.Grouping>();
+            List<Model.Nested.Grouping> filteredGroupingsNo = new List<Model.Nested.Grouping>();
+            List<Model.Nested.Grouping> filteredGroupingsNa = new List<Model.Nested.Grouping>();
+            List<Model.Nested.Grouping> filteredGroupingsU = new List<Model.Nested.Grouping>();
 
             foreach (var b in biz.MyModel.Groupings)
             {
@@ -803,7 +722,7 @@ namespace CSETWebCore.Api.Controllers
 
                 if (questionsYes.Any())
                 {
-                    filteredGroupingsYes.Add(new Grouping
+                    filteredGroupingsYes.Add(new Model.Nested.Grouping
                     {
                         Title = b.Title,
                         Questions = questionsYes
@@ -812,7 +731,7 @@ namespace CSETWebCore.Api.Controllers
 
                 if (questionsNo.Any())
                 {
-                    filteredGroupingsNo.Add(new Grouping
+                    filteredGroupingsNo.Add(new Model.Nested.Grouping
                     {
                         Title = b.Title,
                         Questions = questionsNo
@@ -821,7 +740,7 @@ namespace CSETWebCore.Api.Controllers
 
                 if (questionsNa.Any())
                 {
-                    filteredGroupingsNa.Add(new Grouping
+                    filteredGroupingsNa.Add(new Model.Nested.Grouping
                     {
                         Title = b.Title,
                         Questions = questionsNa
@@ -830,7 +749,7 @@ namespace CSETWebCore.Api.Controllers
 
                 if (questionsU.Any())
                 {
-                    filteredGroupingsU.Add(new Grouping
+                    filteredGroupingsU.Add(new Model.Nested.Grouping
                     {
                         Title = b.Title,
                         Questions = questionsU
@@ -853,62 +772,48 @@ namespace CSETWebCore.Api.Controllers
         /// <param name="maturity"></param>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/getCommentsMarked")]
-        public IActionResult GetCommentsMarked()
+        [Route("api/reports/comments")]
+        public IActionResult GetReportComments()
         {
             int assessmentId = _tokenManager.AssessmentForUser();
             string lang = _tokenManager.GetCurrentLanguage();
+            int? primaryModelId = _context.AVAILABLE_MATURITY_MODELS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault()?.model_id;
 
 
             _reports.SetReportsAssessmentId(assessmentId);
+
+            MaturityBasicReportData data = new MaturityBasicReportData
+            {
+                Comments = _reports.GetCommentsList(),
+                Information = _reports.GetInformation()
+            };
+
+
+            // If the assessment is a CPG and the assessor is including SSG questions
+            if (primaryModelId == Constants.Constants.Model_CPG2)
+            {
+                var ssgModelIds = new CpgBusiness(_context, lang).DetermineSsgModels(assessmentId);
+                foreach (var m in ssgModelIds)
+                {
+                    var ssgComments = _reports.GetCommentsList(m);
+                    data.Comments.AddRange(ssgComments);
+                }
+            }
 
 
             // if this is a CIS assessment, don't include questions that
             // are "out of scope" (a descendant of a deselected Option)
             List<int> oos = new();
-            var isCis = _context.AVAILABLE_MATURITY_MODELS.Any(x => x.Assessment_Id == assessmentId && x.model_id == 8);
-            if (isCis)
+            if (primaryModelId == Constants.Constants.Model_CIS)
             {
                 var qt = new QuestionTreeXml(assessmentId, _context);
                 oos = qt.OutOfScopeQuestionIds();
             }
-
-            MaturityBasicReportData data = new MaturityBasicReportData
-            {
-                Comments = _reports.GetCommentsList(),
-                MarkedForReviewList = _reports.GetMarkedForReviewList(),
-                Information = _reports.GetInformation()
-            };
-
-
-            // If the assessment is a CPG and the asset's sector warrants SSG questions, include them
-            var ssgModelId = new CpgBusiness(_context, lang).DetermineSsgModel(assessmentId);
-            if (ssgModelId != null)
-            {
-                var ssgComments = _reports.GetCommentsList(ssgModelId);
-                data.Comments.AddRange(ssgComments);
-
-                var ssgMarked = _reports.GetMarkedForReviewList(ssgModelId);
-                data.MarkedForReviewList.AddRange(ssgMarked);
-            }
-
-
             data.Comments.RemoveAll(x => oos.Contains(x.Mat.Mat_Question_Id));
-            data.MarkedForReviewList.RemoveAll(x => oos.Contains(x.Mat.Mat_Question_Id));
 
 
             // null out a few navigation properties to avoid circular references that blow up the JSON stringifier
             data.Comments.ForEach(d =>
-            {
-                d.ANSWER.Assessment = null;
-                d.Mat.Grouping = null;
-                d.Mat.Maturity_Model = null;
-                d.Mat.Maturity_Level = null;
-                d.Mat.InverseParent_Question = null;
-                d.Mat.Parent_Question = null;
-            });
-
-            data.MarkedForReviewList.ForEach(d =>
             {
                 d.ANSWER.Assessment = null;
                 d.Mat.Grouping = null;
@@ -925,67 +830,61 @@ namespace CSETWebCore.Api.Controllers
         /// <summary>
         /// 
         /// </summary>
-        /// <param name="section"></param>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/getEdmScores")]
-        public IActionResult GetEdmScores(string section)
-        {
-            try
-            {
-                int assessmentId = _tokenManager.AssessmentForUser();
-                MaturityBusiness MaturityBusiness = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-                var scores = MaturityBusiness.GetEdmScores(assessmentId, section);
-
-                return Ok(scores);
-            }
-            catch (Exception exc)
-            {
-                NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
-
-                return BadRequest();
-            }
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>        
-        /// <returns>Root node</returns>
-        [HttpGet]
-        [Route("api/getEdmPercentScores")]
-        public IActionResult GetEdmPercentScores()
-        {
-            try
-            {
-                int assessmentId = _tokenManager.AssessmentForUser();
-                MaturityBusiness MaturityBusiness = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-                var scores = MaturityBusiness.GetEdmPercentScores(assessmentId);
-
-                return Ok(scores);
-            }
-            catch (Exception exc)
-            {
-                NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
-
-                return BadRequest();
-            }
-        }
-
-
-        /// <summary>
-        /// Get EDM answers cross-mapped to NIST CSF.
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/getEdmNistCsfResults")]
-        public IActionResult GetEdmNistCsfResults()
+        [Route("api/reports/marked-for-review")]
+        public IActionResult GetReportMarkedForReview()
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            var manager = new EdmNistCsfMapping(_context);
-            var maturity = manager.GetEdmNistCsfResults(assessmentId);
+            string lang = _tokenManager.GetCurrentLanguage();
+            int? primaryModelId = _context.AVAILABLE_MATURITY_MODELS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault()?.model_id;
 
-            return Ok(maturity);
+
+            _reports.SetReportsAssessmentId(assessmentId);
+
+
+            // This response will be simple - just the MFR data
+            MaturityBasicReportData data = new MaturityBasicReportData
+            {
+                MarkedForReviewList = _reports.GetMarkedForReviewList(),
+            };
+
+             
+            // If the assessment is a CPG and the assessor is including SSG questions
+            if (primaryModelId == Constants.Constants.Model_CPG2)
+            {
+                var ssgModelIds = new CpgBusiness(_context, lang).DetermineSsgModels(assessmentId);
+                foreach (var m in ssgModelIds)
+                {
+                    var ssgMarked = _reports.GetMarkedForReviewList(m);
+                    data.MarkedForReviewList.AddRange(ssgMarked);
+                }
+            }
+
+
+            // if this is a CIS assessment, don't include questions that
+            // are "out of scope" (a descendant of a deselected Option)
+            List<int> oos = new();
+        
+            if (primaryModelId == Constants.Constants.Model_CIS)
+            {
+                var qt = new QuestionTreeXml(assessmentId, _context);
+                oos = qt.OutOfScopeQuestionIds();
+            }
+            data.MarkedForReviewList.RemoveAll(x => oos.Contains(x.Mat.Mat_Question_Id));
+
+
+            data.MarkedForReviewList.ForEach(d =>
+            {
+                d.ANSWER.Assessment = null;
+                d.Mat.Grouping = null;
+                d.Mat.Maturity_Model = null;
+                d.Mat.Maturity_Level = null;
+                d.Mat.InverseParent_Question = null;
+                d.Mat.Parent_Question = null;
+            });
+
+            return Ok(data);
         }
 
 
@@ -1000,7 +899,7 @@ namespace CSETWebCore.Api.Controllers
         {
             try
             {
-                var MaturityBusiness = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+                var MaturityBusiness = new MaturityBusiness(_context, _assessmentUtil);
                 var refText = MaturityBusiness.GetReferenceText(model);
 
                 return Ok(refText);
@@ -1018,23 +917,10 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult GetMvraScoring()
         {
             int assessmentId = _tokenManager.AssessmentForUser();
-            var maturity = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            var maturity = new MaturityBusiness(_context, _assessmentUtil);
             var model = maturity.GetMaturityStructureForModel(9, assessmentId);
             var scoring = maturity.GetMvraScoring(model);
             return Ok(scoring);
-        }
-
-        [HttpGet]
-        [Route("api/maturity/mvra/mvraTree")]
-        public IActionResult GetMvraTree([FromQuery] int id)
-        {
-            //int assessemntId = _tokenManager.AssessmentForUser();
-            //var maturity = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-
-            var maturity = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-            var model = maturity.GetMaturityStructureForModel(9, id);
-            //var scoring = maturity.GetMvraScoring(model);
-            return Ok(model);
         }
     }
 }

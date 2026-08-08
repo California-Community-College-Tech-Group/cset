@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,6 +25,8 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ConfigService } from './config.service';
 import { AssessmentService } from './assessment.service';
+import { DemographicsIod } from '../models/demographics-iod.model';
+import { Subject } from 'rxjs';
 
 const headers = {
   headers: new HttpHeaders().set('Content-Type', 'application/json'),
@@ -37,11 +39,12 @@ const headers = {
 export class DemographicIodService {
 
   apiUrl: string;
+  public demographicUpdateCompleted$ = new Subject<void>();
 
   /**
-   * 
-   * @param http 
-   * @param configSvc 
+   *
+   * @param http
+   * @param configSvc
    */
   constructor(
     private http: HttpClient,
@@ -52,49 +55,43 @@ export class DemographicIodService {
   }
 
   /**
-   * 
-   * @returns 
+   *
+   * @returns
    */
   getDemographics() {
     return this.http.get(this.apiUrl);
   }
 
   /**
-   * 
-   * @param sectorId 
-   * @returns 
+   * Retrieve all subsectors for the specified sector ID
    */
   getSubsectors(sectorId) {
     return this.http.get(this.apiUrl + `/subsectors/${sectorId}`);
   }
 
+  /**
+   * Post the updated sector/subsector to the API
+   */
+  saveSector(item) {
+    return this.http.post(this.apiUrl + '/sector/', item);
+  }
 
   /**
-   * POSTs the screen data to the API.
-   * @param demographic
+   * Remove a sector from the database
    */
-  updateDemographic(demographic: any) {
-    this.http.post(this.apiUrl, JSON.stringify(demographic), headers)
-      .subscribe(() => {
-        if (this.configSvc.cisaAssessorWorkflow) {
-          this.assessSvc.updateAssessmentName();
-        }
-      });
+  removeSector(item) {
+    return this.http.delete(this.apiUrl + '/sector', { params: { seq: item.sequence }});
   }
 
   /**
    * POSTs the screen data to the API.
    * @param demographic
    */
-  updateIndividualDemographics(name: string, val: any, type: string){
-
-     // Setting up query parameters
-     let queryParams = new HttpParams()
-     .set('name', name)
-     .set('val', val)
-     .set('t', type);
-
-    this.http.post(this.configSvc.apiUrl + 'demographics/ext3', null, { params: queryParams })
-    .subscribe(() => {})
+  updateDemographic(demographic: DemographicsIod) {
+    this.http.post(this.apiUrl, demographic, headers)
+      .subscribe(() => {
+        this.assessSvc.refreshAssessmentName();
+        this.demographicUpdateCompleted$.next();
+      });
   }
 }

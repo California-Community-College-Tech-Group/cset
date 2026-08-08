@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,11 +25,14 @@ import { Component, OnInit } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AssessmentService } from '../../../services/assessment.service';
 import { CisService } from '../../../services/cis.service';
+import { ReportService } from '../../../services/report.service';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-cis-survey',
   templateUrl: './cis-survey.component.html',
-  styleUrls: ['../../reports.scss']
+  styleUrls: ['../../reports.scss'],
+  standalone: false
 })
 export class CisSurveyComponent implements OnInit {
 
@@ -44,33 +47,30 @@ export class CisSurveyComponent implements OnInit {
   assessmentDate: string;
   assessorName: string;
   facilityName: string;
+  selfAssessment: boolean;
 
   baselineAssessmentId?: number;
   baselineAssessmentName: string;
+  response: AssessmentDetail;
 
   constructor(
     public cisSvc: CisService,
     public assessSvc: AssessmentService,
-    public titleService: Title
+    public titleService: Title,
+    public reportSvc: ReportService
   ) { }
 
   /**
    * 
    */
   ngOnInit(): void {
-    this.titleService.setTitle("Survey Report - CISA CIS");
     this.loading = true;
 
-    this.assessSvc.getAssessmentDetail().subscribe((assessmentDetail: any) => {
-      this.assessmentName = assessmentDetail.assessmentName;
-      this.assessmentDate = assessmentDetail.assessmentDate;
-      this.assessorName = assessmentDetail.creatorName;
-      this.facilityName = assessmentDetail.facilityName;
-
-      this.baselineAssessmentId = assessmentDetail.baselineAssessmentId;
-      this.baselineAssessmentName = assessmentDetail.baselineAssessmentName;
-      this.cisSvc.baselineAssessmentId = this.baselineAssessmentId;
-    });
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.response = r;
+      }
+    );
 
     this.cisSvc.getCisSection(0).subscribe((resp: any) => {
       this.domains.push(resp);

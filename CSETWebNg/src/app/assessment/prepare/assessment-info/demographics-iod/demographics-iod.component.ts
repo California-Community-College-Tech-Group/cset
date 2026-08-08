@@ -1,108 +1,116 @@
+////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//  Permission is hereby granted, free of charge, to any person obtaining a copy
+//  of this software and associated documentation files (the "Software"), to deal
+//  in the Software without restriction, including without limitation the rights
+//  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//  copies of the Software, and to permit persons to whom the Software is
+//  furnished to do so, subject to the following conditions:
+//
+//  The above copyright notice and this permission notice shall be included in all
+//  copies or substantial portions of the Software.
+//
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//  SOFTWARE.
+//
+////////////////////////////////
 import { Component, Input, OnInit } from '@angular/core';
 import { DemographicIodService } from '../../../../services/demographic-iod.service';
 import { DemographicsIod } from '../../../../models/demographics-iod.model';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { DomSanitizer } from '@angular/platform-browser';
+import { Observable } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { AssessmentService } from '../../../../services/assessment.service';
 import { ConfigService } from '../../../../services/config.service';
-import { DemographicService } from '../../../../services/demographic.service';
 import { ServiceDemographic, AssessmentConfig, ServiceComposition, CriticalServiceInfo } from '../../../../models/assessment-info.model';
-import { CsiService } from '../../../../services/cis-csi.service';
+import { ConstantsService } from '../../../../services/constants.service';
+import { OkayComponent } from '../../../../dialogs/okay/okay.component';
+import { TranslocoService } from '@jsverse/transloco';
+import { AnalyticsCompareComponent } from '../../../results/analytics-compare/analytics-compare.component';
 
 
 @Component({
   selector: 'app-demographics-iod',
   templateUrl: './demographics-iod.component.html',
-  styleUrls: ['./demographics-iod.component.scss']
+  styleUrls: ['./demographics-iod.component.scss'],
+  standalone: false
 })
 export class DemographicsIodComponent implements OnInit {
 
-  @Input() events: Observable<void>;
+  @Input() events?: Observable<void>
 
-  private eventsSubscription: any;
-  
   /**
    * The principal model for this page
    */
   @Input() demographicData: DemographicsIod = {};
-  assessmentConfig: AssessmentConfig; 
-  serviceDemographics: ServiceDemographic; 
-  serviceComposition: ServiceComposition; 
-  criticalServiceInfo: CriticalServiceInfo; 
+
+  assessmentConfig?: AssessmentConfig;
+  serviceDemographics?: ServiceDemographic;
+  serviceComposition?: ServiceComposition;
 
 
-  constructor(public demoSvc: DemographicIodService, 
-    private assessSvc: AssessmentService,
-    private sanitizer: DomSanitizer,
+  /**
+   * 
+   */
+  constructor(public demoSvc: DemographicIodService,
+    private readonly assessSvc: AssessmentService,
     public dialog: MatDialog,
-    private configSvc : ConfigService, 
-    private iodDemoSvc: DemographicIodService,
-    private demoSvc2: DemographicService, 
-    private csiSvc: CsiService
-    ) {}
+    private readonly configSvc: ConfigService,
+    private readonly tSvc: TranslocoService
+  ) { }
 
   /**
    *
    */
   ngOnInit() {
-    this.populateDemographicsModel()    
-  }
-
-  populateDemographicsModel() {
-    this.demoSvc.getDemographics().subscribe((data: any) => {
-      this.demographicData = data;
-    })
-  }
-
-
-  ngOnDestroy() {
-    this.eventsSubscription?.unsubscribe();
+    this.populateDemographicsModel();
   }
 
   /**
-   *
+   * 
    */
-  onChangeSector(evt: any) {
-    this.demographicData.subsector = null;
+  populateDemographicsModel() {
+    this.demoSvc.getDemographics().subscribe((data: DemographicsIod) => {
+      this.demographicData = data;
 
-    this.demoSvc.updateIndividualDemographics('SECTOR', this.demographicData.sector, 'int');
-    this.demoSvc.updateIndividualDemographics('SUBSECTOR', this.demographicData.subsector, 'int');
-
-    if (this.demographicData.sector) {
-      this.demoSvc.getSubsectors(this.demographicData.sector).subscribe((data: any[]) => {
-        this.demographicData.listSubsectors = data;
-      });
-      this.assessSvc.assessment.sectorId = this.demographicData.sector;
-      this.assessSvc.assessmentStateChanged$.next(126);
-    }
+      if (this.demographicData.acknowledgement == true) {
+        const dlgOkay = this.dialog.open(OkayComponent, {
+          data: {
+            title: this.tSvc.translate('sector changes'),
+            messageText: this.tSvc.translate('sector acknowledgement')
+          }
+        }).afterClosed().subscribe(result => {
+          this.assessSvc.saveAcknowledgement().subscribe();
+        });
+      }
+    })
   }
 
-  onChangeOrgType(evt: any){
-    this.demographicData.organizationType = parseInt(evt.target.value)
-    this.newUpdate('ORG-TYPE', evt, 'int')
-  }
-
-  changeUsesStandard(val: boolean) {
-    this.demographicData.usesStandard = val;
-    this.demoSvc.updateIndividualDemographics('STANDARD-USED', val, 'bool')
-  }
-
-  setRequireComply(val: boolean) {
-    this.demographicData.requiredToComply = val;
-    this.demoSvc.updateIndividualDemographics('REGULATION-REQD', val, 'bool')
-  }
-
+  /**
+   * 
+   */
   changeRegType1(o: any, evt: any) {
     this.demographicData.regulationType1 = o.optionValue;
-    this.demoSvc.updateIndividualDemographics('REG-TYPE1', o.optionValue, 'int');
+    this.updateDemographics();
   }
 
+  /**
+   * 
+   */
   changeRegType2(o: any, evt: any) {
     this.demographicData.regulationType2 = o.optionValue;
-    this.demoSvc.updateIndividualDemographics('REG-TYPE2', o.optionValue, 'int');
+    this.updateDemographics();
   }
 
+  /**
+   * 
+   */
   changeShareOrg(org: any, evt: any) {
     org.selected = evt.target.checked;
     if (org.selected) {
@@ -113,28 +121,51 @@ export class DemographicsIodComponent implements OnInit {
     this.updateDemographics();
   }
 
-  isSharedOrgChecked(org): boolean {
-    return this.demographicData.shareOrgs.includes(org.optionValue);
+  /**
+   * 
+   */
+  isSharedOrgChecked(org: any): boolean {
+    return this.demographicData?.shareOrgs?.includes(org.optionValue) ?? false;
   }
 
-  update(event: any) {
-    this.updateDemographics();    
-  }
+  /**
+   * Set a boolean property on a model.  
+   */
+  setBool(model: any, prop: string, state: boolean) {
+    model[prop] = state;
 
-  updateDemographics() {
-    this.configSvc.cisaAssessorWorkflow = true;
-    this.demoSvc.updateDemographic(this.demographicData);
-  }
-
-  newUpdate(name: string, event: any, type: string){
-    this.configSvc.cisaAssessorWorkflow = true;
-
-    let val = event.target.value;
-    if (val == '0: null') {
-      val = null;
+    if (prop == 'usesStandard' && !state) {
+      model['standard1'] = null;
+      model['standard2'] = null;
     }
 
-    this.demoSvc.updateIndividualDemographics(name, val, type)
+    if (prop == 'requiredToComply' && !state) {
+      model['regulationType1'] = null;
+      model['reg1Other'] = null;
+      model['regulationType2'] = null;
+      model['reg2Other'] = null;
+    }
+    this.updateDemographics();
   }
-  
+
+  /**
+   * 
+   */
+  update(event: any) {
+    this.updateDemographics();
+  }
+
+  /**
+   * 
+   */
+  updateDemographics() {
+    this.configSvc.userIsCisaAssessor = true;
+    this.demographicData.sectorDirective = 'NIPP';
+
+    // keep facilityname/orgname synced up in its various locations
+    this.demographicData.facilityName = this.demographicData.organizationName;
+    this.assessSvc.assessment.facilityName = this.demographicData.facilityName;
+
+    this.demoSvc.updateDemographic(this.demographicData);
+  }
 } 

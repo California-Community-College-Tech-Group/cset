@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,16 +25,26 @@ import { Component, OnInit } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ConfigService } from '../../services/config.service';
 import { ReportService } from '../../services/report.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentService } from '../../services/assessment.service';
+import { AssessmentDetail } from '../../models/assessment-info.model';
 
 @Component({
   selector: 'observations',
   templateUrl: './observation-tearouts.component.html',
-  styleUrls: ['../reports.scss']
+  styleUrls: ['../reports.scss'],
+  standalone: false,
+  // eslint-disable-next-line
+  host: {
+    'class': 'force-light-mode',
+    '[attr.data-theme]': '"light"',
+    '[attr.data-bs-theme]': '"light"'
+  }
 })
 export class ObservationTearoutsComponent implements OnInit {
 
   response: any;
+  info: AssessmentDetail;
 
   /**
    * Constructor.
@@ -45,16 +55,24 @@ export class ObservationTearoutsComponent implements OnInit {
     private titleService: Title,
     public reportSvc: ReportService,
     public configSvc: ConfigService,
-    private tSvc: TranslocoService
+    private tSvc: TranslocoService,
+    public assessSvc: AssessmentService
   ) { }
 
   ngOnInit() {
-    this.reportSvc.getReport('observations').subscribe(
+    this.reportSvc.getReport('observations/tearout').subscribe(
       (r: any) => {
         this.response = r;
-        this.titleService.setTitle(this.tSvc.translate('reports.observations tear-out sheets.tab title', { defaultTitle: this.configSvc.behaviors.defaultTitle }));
+
+        var title = this.tSvc.translate('reports.observations tear-out sheets.tab title', { defaultTitle: this.configSvc.behaviors.defaultTitle });
+        this.titleService.setTitle(title);
       },
-      error => console.log('Observation Tear Out Sheets report load Error: ' + (<Error>error).message)
+      error => console.error('Observation Tear Out Sheets report load Error: ' + (<Error>error).message)
+    );
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
     );
   }
 
@@ -64,6 +82,6 @@ export class ObservationTearoutsComponent implements OnInit {
    * @param individual
    */
   private buildTocEntry(individual: any) {
-    return "#indiv_" + individual.INDIVIDUALFULLNAME.replace(' ', '_');
+    return "#indiv_" + individual.fullName.replace(' ', '_');
   }
 }

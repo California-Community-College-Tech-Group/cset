@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -15,13 +15,19 @@ using CSETWebCore.Model.Aggregation;
 using CSETWebCore.Model.Analysis;
 using Microsoft.EntityFrameworkCore;
 using Snickler.EFCore;
+using CSETWebCore.Business.Authorization;
+using CSETWebCore.Business.Analytics;
+using CSETWebCore.Business.Results;
+using System.Threading.Tasks;
+
+
 
 namespace CSETWebCore.Api.Controllers
 {
+    [CsetAuthorize]
     [ApiController]
     public class AggregationAnalysisController : ControllerBase
     {
-        private static object _myLockObject = new object();
         private readonly ITokenManager _tokenManager;
         private readonly ITrendDataProcessor _trendData;
         private CSETContext _context;
@@ -36,9 +42,13 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpPost]
         [Route("api/aggregation/analysis/overallcompliancescore")]
-        public IActionResult OverallComplianceScore([FromBody] AggBody body)
+        public IActionResult OverallComplianceScore()
         {
-            int aggregationID = body.AggregationID;
+            var aggregationID = _tokenManager.PayloadInt("aggreg");
+            if (aggregationID == null)
+            {
+                return Ok();
+            }
             var assessmentList = _context.AGGREGATION_ASSESSMENT.Where(x => x.Aggregation_Id == aggregationID)
                 .Include(x => x.Assessment)
                 .Include(x => x.Assessment.STANDARD_SELECTION)
@@ -76,32 +86,29 @@ namespace CSETWebCore.Api.Controllers
 
                 response.labels.Add(a.Assessment.Assessment_Date.ToString("d-MMM-yyyy"));
 
-                _context.LoadStoredProc("[GetCombinedOveralls]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
+                // Get combined answer distribution statistics using LINQ
+                // (replaces GetCombinedOveralls stored procedure call)
+                var procResults = _context.GetCombinedOveralls(a.Assessment_Id);
+
+                foreach (var procResult in procResults)
+                {
+                    var mode = a.Assessment.STANDARD_SELECTION.Application_Mode;
+
+                    string stat = procResult.StatType;
+
+                    // funnel questions and requirements into 'standards' if assessment mode matches
+                    if ((mode.StartsWith("Questions") && procResult.StatType == "Questions")
+                    || (mode.StartsWith("Requirement") && procResult.StatType == "Requirement"))
                     {
-                        var procResults = (List<GetCombinedOveralls>)handler.ReadToList<GetCombinedOveralls>();
+                        stat = "Standards";
+                    }
 
-                        foreach (var procResult in procResults)
-                        {
-                            var mode = a.Assessment.STANDARD_SELECTION.Application_Mode;
-
-                            string stat = procResult.StatType;
-
-                            // funnel questions and requirements into 'standards' if assessment mode matches
-                            if ((mode.StartsWith("Questions") && procResult.StatType == "Questions")
-                            || (mode.StartsWith("Requirement") && procResult.StatType == "Requirement"))
-                            {
-                                stat = "Standards";
-                            }
-
-                            var ds = response.datasets.Find(x => x.Label == stat);
-                            if (ds != null)
-                            {
-                                ds.Data[i] = (float)procResult.Value;
-                            }
-                        }
-                    });
+                    var ds = response.datasets.Find(x => x.Label == stat);
+                    if (ds != null)
+                    {
+                        ds.Data[i] = (float)procResult.Value;
+                    }
+                }
             }
 
             return Ok(response);
@@ -113,13 +120,12 @@ namespace CSETWebCore.Api.Controllers
         /// during the last segment of the trend analysis.
         /// </summary>
         [HttpPost]
-        [Route("api/aggregation/analysis/top5")]
-        public IActionResult Top5([FromBody] AggBody body)
+        [Route("api/aggregation/analysis/top5/{aggregationID}")]
+        public async Task<IActionResult> Top5(int aggregationID)
         {
-            int aggregationID = body.AggregationID;
             var response = new LineChart();
             response.reportType = "Top 5 Most Improved Areas";
-            _trendData.Process(_context, (int?)aggregationID ?? 0, response, "TOP");
+            await _trendData.ProcessAsync(_context, aggregationID, response, "TOP");
 
             return Ok(response);
         }
@@ -130,14 +136,13 @@ namespace CSETWebCore.Api.Controllers
         /// during the last segment of the trend analysis.
         /// </summary>
         [HttpPost]
-        [Route("api/aggregation/analysis/bottom5")]
-        public IActionResult Bottom5([FromBody] AggBody body)
+        [Route("api/aggregation/analysis/bottom5/{aggregationID}")]
+        public async Task<IActionResult> Bottom5(int aggregationID)
         {
-            int aggregationID = body.AggregationID;
             var response = new LineChart();
             response.reportType = "Top 5 Areas of Concern (Bottom 5)";
 
-            _trendData.Process(_context, (int?)aggregationID ?? 0, response, "BOTTOM");
+            await _trendData.ProcessAsync(_context, aggregationID, response, "BOTTOM");
 
             return Ok(response);
         }
@@ -149,8 +154,13 @@ namespace CSETWebCore.Api.Controllers
         /// <returns></returns>
         [HttpPost]
         [Route("api/aggregation/analysis/categorypercentcompare")]
-        public IActionResult CategoryPercentCompare(int aggregationID)
+        public async Task<IActionResult> CategoryPercentCompare()
         {
+            var aggregationID = _tokenManager.PayloadInt("aggreg");
+            if (aggregationID == null)
+            {
+                return Ok();
+            }
             DataTable dt = new DataTable();
             dt.Columns.Add("AssessmentId", typeof(int));
             dt.Columns.Add("Alias");
@@ -166,19 +176,16 @@ namespace CSETWebCore.Api.Controllers
                 row["Alias"] = a.Alias;
                 dt.Rows.Add(row);
 
-                lock (_myLockObject)
+                var percentages = await GetCategoryPercentagesAsync(a.Assessment_Id);
+
+                foreach (StandardsCategoryResult pct in percentages)
                 {
-                    var percentages = GetCategoryPercentages(a.Assessment_Id, _context);
-
-                    foreach (usp_getStandardsResultsByCategory pct in percentages)
+                    if (!dt.Columns.Contains(pct.Question_Group_Heading))
                     {
-                        if (!dt.Columns.Contains(pct.Question_Group_Heading))
-                        {
-                            dt.Columns.Add(pct.Question_Group_Heading, typeof(float));
-                        }
-
-                        row[pct.Question_Group_Heading] = pct.prc;
+                        dt.Columns.Add(pct.Question_Group_Heading, typeof(float));
                     }
+
+                    row[pct.Question_Group_Heading] = pct.prc;
                 }
             }
 
@@ -220,28 +227,10 @@ namespace CSETWebCore.Api.Controllers
         /// Returns the category percentages for an assessment.
         /// </summary>
         /// <param name="assessmentId"></param>
-        /// <param name="db"></param>
-        private List<usp_getStandardsResultsByCategory> GetCategoryPercentages(int assessmentId, CSETContext db)
+        private async Task<List<StandardsCategoryResult>> GetCategoryPercentagesAsync(int assessmentId)
         {
-            List<usp_getStandardsResultsByCategory> response = null;
-
-            lock (_myLockObject)
-            {
-                db.LoadStoredProc("[usp_getStandardsResultsByCategory]")
-                            .WithSqlParam("assessment_Id", assessmentId)
-                            .ExecuteStoredProc((handler) =>
-                            {
-                                var result = handler.ReadToList<usp_getStandardsResultsByCategory>();
-                                var labels = (from usp_getStandardsResultsByCategory an in result
-                                              orderby an.Question_Group_Heading
-                                              select an.Question_Group_Heading).Distinct().ToList();
-
-
-                                response = (List<usp_getStandardsResultsByCategory>)result;
-                            });
-            }
-
-            return response;
+            var business = new StandardsResultsByCategoryBusiness(_context);
+            return await business.GetStandardsResultsByCategoryAsync(assessmentId);
         }
 
 
@@ -251,13 +240,13 @@ namespace CSETWebCore.Api.Controllers
         /// <returns></returns>
         [HttpPost]
         [Route("api/aggregation/analysis/overallaverages")]
-        public IActionResult GetOverallAverages(int aggregationID)
+        public IActionResult GetOverallAverages()
         {
-            //var aggregationID = _tokenManager.PayloadInt("aggreg");
-            //if (aggregationID == null)
-            //{
-            //    return Ok();
-            //}
+            var aggregationID = _tokenManager.PayloadInt("aggreg");
+            if (aggregationID == null)
+            {
+                return Ok();
+            }
 
             var response = new HorizBarChart();
             response.ReportTitle = "Overall Average Summary";
@@ -277,20 +266,17 @@ namespace CSETWebCore.Api.Controllers
 
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[GetCombinedOveralls]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
-                    {
-                        var procResults = (List<GetCombinedOveralls>)handler.ReadToList<GetCombinedOveralls>();
+                // Get combined answer distribution statistics using LINQ
+                // (replaces GetCombinedOveralls stored procedure call)
+                var procResults = _context.GetCombinedOveralls(a.Assessment_Id);
 
-                        foreach (var procResult in procResults)
-                        {
-                            if (dict.ContainsKey(procResult.StatType))
-                            {
-                                dict[procResult.StatType].Add(procResult.Value);
-                            }
-                        }
-                    });
+                foreach (var procResult in procResults)
+                {
+                    if (dict.ContainsKey(procResult.StatType))
+                    {
+                        dict[procResult.StatType].Add(procResult.Value);
+                    }
+                }
             }
 
             var ds = new ChartDataSet();
@@ -313,7 +299,7 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpPost]
         [Route("api/aggregation/analysis/standardsanswers")]
-        public IActionResult GetStandardsAnswerDistribution()
+        public async Task<IActionResult> GetStandardsAnswerDistribution()
         {
             var aggregationID = _tokenManager.PayloadInt("aggreg");
             if (aggregationID == null)
@@ -333,22 +319,21 @@ namespace CSETWebCore.Api.Controllers
                 .Include(x => x.Assessment).OrderBy(x => x.Assessment.Assessment_Date)
                 .ToList();
 
+            // Get standards summary using LINQ
+            // (replaces usp_getStandardSummaryOverall stored procedure call)
+            var standardSummaryOverallBusiness = new StandardSummaryOverallBusiness(_context);
+
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[usp_getStandardSummaryOverall]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
-                    {
-                        var procResults = (List<usp_getStandardSummaryOverall>)handler.ReadToList<usp_getStandardSummaryOverall>();
+                var procResults = await standardSummaryOverallBusiness.GetStandardSummaryOverallAsync(a.Assessment_Id);
 
-                        foreach (var procResult in procResults)
-                        {
-                            if (dict.ContainsKey(procResult.Answer_Text))
-                            {
-                                dict[procResult.Answer_Text].Add(procResult.Percent);
-                            }
-                        }
-                    });
+                foreach (var procResult in procResults)
+                {
+                    if (dict.ContainsKey(procResult.Answer_Text))
+                    {
+                        dict[procResult.Answer_Text].Add(procResult.Percent);
+                    }
+                }
             }
 
 
@@ -366,7 +351,7 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpPost]
         [Route("api/aggregation/analysis/componentsanswers")]
-        public IActionResult GetComponentsAnswerDistribution()
+        public async Task<IActionResult> GetComponentsAnswerDistribution()
         {
             var aggregationID = _tokenManager.PayloadInt("aggreg");
             if (aggregationID == null)
@@ -386,22 +371,21 @@ namespace CSETWebCore.Api.Controllers
                 .Include(x => x.Assessment).OrderBy(x => x.Assessment.Assessment_Date)
                 .ToList();
 
+            // Get components summary using LINQ
+            // (replaces usp_GetComponentsSummary stored procedure call)
+            var componentsSummaryBusiness = new ComponentsSummaryBusiness(_context);
+
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[usp_GetComponentsSummary]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
-                    {
-                        var procResults = (List<usp_getComponentsSummmary>)handler.ReadToList<usp_getComponentsSummmary>();
+                var procResults = await componentsSummaryBusiness.GetComponentsSummaryAsync(a.Assessment_Id);
 
-                        foreach (var procResult in procResults)
-                        {
-                            if (dict.ContainsKey(procResult.Answer_Text))
-                            {
-                                dict[procResult.Answer_Text].Add(procResult.value);
-                            }
-                        }
-                    });
+                foreach (var procResult in procResults)
+                {
+                    if (dict.ContainsKey(procResult.Answer_Text))
+                    {
+                        dict[procResult.Answer_Text].Add(procResult.value);
+                    }
+                }
             }
 
             var response = new PieChart();
@@ -418,35 +402,36 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpPost]
         [Route("api/aggregation/analysis/categoryaverages")]
-        public IActionResult GetCategoryAverages(int aggregationID)
+        public async Task<IActionResult> GetCategoryAverages()
         {
+            var aggregationID = _tokenManager.PayloadInt("aggreg");
+            if (aggregationID == null)
+            {
+                return Ok();
+            }
             var dict = new Dictionary<string, List<decimal>>();
 
             var assessmentList = _context.AGGREGATION_ASSESSMENT.Where(x => x.Aggregation_Id == aggregationID)
                 .Include(x => x.Assessment).OrderBy(x => x.Assessment.Assessment_Date)
                 .ToList();
 
+            var business = new StandardsResultsByCategoryBusiness(_context);
+
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[usp_getStandardsResultsByCategory]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
-                    {
-                        // usp_getStandardsResultsByCategory 15
-                        var procResults = (List<usp_getStandardsResultsByCategory>)handler.ReadToList<usp_getStandardsResultsByCategory>();
+                var procResults = await business.GetStandardsResultsByCategoryAsync(a.Assessment_Id);
 
-                        foreach (var procResult in procResults)
-                        {
-                            if (!dict.ContainsKey(procResult.Question_Group_Heading))
-                            {
-                                dict.Add(procResult.Question_Group_Heading, new List<decimal>());
-                            }
-                            if (procResult.Actualcr > 0)
-                            {
-                                dict[procResult.Question_Group_Heading].Add(procResult.prc);
-                            }
-                        }
-                    });
+                foreach (var procResult in procResults)
+                {
+                    if (!dict.ContainsKey(procResult.Question_Group_Heading))
+                    {
+                        dict.Add(procResult.Question_Group_Heading, new List<decimal>());
+                    }
+                    if (procResult.Actualcr > 0)
+                    {
+                        dict[procResult.Question_Group_Heading].Add(procResult.prc);
+                    }
+                }
             }
 
             var catList = dict.Keys.ToList();
@@ -472,36 +457,40 @@ namespace CSETWebCore.Api.Controllers
         /// <returns></returns>
         [HttpPost]
         [Route("api/aggregation/analysis/getanswertotals")]
-        public IActionResult GetAnswerTotals(int aggregationID)
+        public async Task<IActionResult> GetAnswerTotals()
         {
+            var aggregationID = _tokenManager.PayloadInt("aggreg");
+            if (aggregationID == null)
+            {
+                return Ok();
+            }
             var assessmentList = _context.AGGREGATION_ASSESSMENT.Where(x => x.Aggregation_Id == aggregationID)
                 .Include(x => x.Assessment).OrderBy(x => x.Assessment.Assessment_Date)
                 .ToList();
 
             List<AnswerCounts> response = new List<AnswerCounts>();
 
+            // Get standards summary using LINQ
+            // (replaces usp_getStandardSummaryOverall stored procedure call)
+            var standardSummaryOverallBusiness = new StandardSummaryOverallBusiness(_context);
+
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[usp_getStandardSummaryOverall]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
-                    {
-                        var results = (List<usp_getStandardSummaryOverall>)handler.ReadToList<usp_getStandardSummaryOverall>();
+                var results = await standardSummaryOverallBusiness.GetStandardSummaryOverallAsync(a.Assessment_Id);
 
-                        var ansCount = new AnswerCounts()
-                        {
-                            AssessmentId = a.Assessment_Id,
-                            Alias = a.Alias,
-                            Total = results.Max(x => x.Total),
-                            Y = results.Where(x => x.Answer_Text == "Y").FirstOrDefault().qc,
-                            N = results.Where(x => x.Answer_Text == "N").FirstOrDefault().qc,
-                            A = results.Where(x => x.Answer_Text == "A").FirstOrDefault().qc,
-                            NA = results.Where(x => x.Answer_Text == "NA").FirstOrDefault().qc,
-                            U = results.Where(x => x.Answer_Text == "U").FirstOrDefault().qc
-                        };
+                var ansCount = new AnswerCounts()
+                {
+                    AssessmentId = a.Assessment_Id,
+                    Alias = a.Alias,
+                    Total = results.Any() ? results.Max(x => x.Total) : 0,
+                    Y = results.FirstOrDefault(x => x.Answer_Text == "Y")?.qc ?? 0,
+                    N = results.FirstOrDefault(x => x.Answer_Text == "N")?.qc ?? 0,
+                    A = results.FirstOrDefault(x => x.Answer_Text == "A")?.qc ?? 0,
+                    NA = results.FirstOrDefault(x => x.Answer_Text == "NA")?.qc ?? 0,
+                    U = results.FirstOrDefault(x => x.Answer_Text == "U")?.qc ?? 0
+                };
 
-                        response.Add(ansCount);
-                    });
+                response.Add(ansCount);
             }
 
             return Ok(response);
@@ -509,45 +498,65 @@ namespace CSETWebCore.Api.Controllers
 
 
         /// <summary>
-        /// Returns answer breakdown for all associated maturity-based assessments.
+        /// Returns an answer breakdown for all associated maturity-based assessments in the
+        /// aggregation.  This logic is flexible for models that have their own answer option lists.
+        /// In other words, no "Y", "N", "A" assumption is made.
         /// </summary>
         /// <returns></returns>
         [HttpPost]
-        [Route("api/aggregation/analysis/getmaturityanswertotals")]
-        public IActionResult GetMaturityAnswerTotals(int aggregationID)
+        [Route("api/aggregation/analysis/maturity/answertotals")]
+        public async Task<IActionResult> GetMaturityAnswerTotalsFlexible()
         {
+            var aggregationID = _tokenManager.PayloadInt("aggreg");
+            if (aggregationID == null)
+            {
+                return Ok();
+            }
             var assessmentList = _context.AGGREGATION_ASSESSMENT.Where(x => x.Aggregation_Id == aggregationID)
                 .Include(x => x.Assessment).OrderBy(x => x.Assessment.Assessment_Date)
                 .ToList();
 
-            List<AnswerCounts> response = new List<AnswerCounts>();
+            List<AnswerCountsGeneric> response = new List<AnswerCountsGeneric>();
+
+            var maturityAnswerTotalsBusiness = new MaturityAnswerTotalsBusiness(_context);
 
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[usp_getMaturitySummaryOverall]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
+                var mm = _context.AVAILABLE_MATURITY_MODELS.Where(x => x.Assessment_Id == a.Assessment.Assessment_Id)
+                    .Include(x => x.model)
+                    .FirstOrDefault();
+
+                // create a list of applicable answer options
+                var answerOrder = mm.model.Answer_Options.Split(',').ToList();
+                answerOrder.Add("U");
+
+                // Call LINQ-based method instead of SP
+                var results = await maturityAnswerTotalsBusiness.GetMaturityAnswerTotalsAsync(a.Assessment_Id);
+
+                var acg = new AnswerCountsGeneric();
+                acg.AssessmentId = a.Assessment_Id;
+                acg.ModelId = mm.model_id;
+                acg.Alias = a.Alias;
+
+                foreach (var item in answerOrder)
+                {
+                    var dbResult = results.FirstOrDefault(x => x.Answer_Text == item);
+
+                    acg.AnswerCounts.Add(new AnswerCountsAndPercentages()
                     {
-                        var results = (List<usp_getStandardSummaryOverall>)handler.ReadToList<usp_getStandardSummaryOverall>();
-
-                        var ansCount = new AnswerCounts()
-                        {
-                            AssessmentId = a.Assessment_Id,
-                            Alias = a.Alias,
-                            Total = results.Max(x => x.Total),
-                            Y = results.Where(x => x.Answer_Text == "Y").FirstOrDefault().qc,
-                            N = results.Where(x => x.Answer_Text == "N").FirstOrDefault().qc,
-                            A = results.Where(x => x.Answer_Text == "A").FirstOrDefault().qc,
-                            NA = results.Where(x => x.Answer_Text == "NA").FirstOrDefault().qc,
-                            U = results.Where(x => x.Answer_Text == "U").FirstOrDefault().qc
-                        };
-
-                        response.Add(ansCount);
+                        Answer_Text = item,
+                        QC = dbResult?.QC ?? 0,
+                        Total = dbResult?.Total ?? 0,
+                        Percent = dbResult?.Percent ?? 0
                     });
+                }
+
+                response.Add(acg);
             }
 
             return Ok(response);
         }
+
 
 
         /// <summary>
@@ -575,38 +584,34 @@ namespace CSETWebCore.Api.Controllers
 
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[GetCombinedOveralls]")
-                    .WithSqlParam("assessment_id", a.Assessment_Id)
-                    .ExecuteStoredProc((handler) =>
+                // Get combined answer distribution statistics using LINQ
+                // (replaces GetCombinedOveralls stored procedure call)
+                var procResults = _context.GetCombinedOveralls(a.Assessment_Id);
+
+                Dictionary<string, double> dict = new Dictionary<string, double>();
+                dict["Standards"] = 0;
+
+                foreach (GetCombinedOveralls row in procResults)
+                {
+                    if (row.StatType == "Requirement" || row.StatType == "Questions")
                     {
-                        var result = handler.ReadToList<GetCombinedOveralls>();
-                        var g = (List<GetCombinedOveralls>)result;
+                        dict["Standards"] += row.Value;
+                    }
+                    else
+                    {
+                        dict[row.StatType] = row.Value;
+                    }
+                }
 
-                        Dictionary<string, double> dict = new Dictionary<string, double>();
-                        dict["Standards"] = 0;
-
-                        foreach (GetCombinedOveralls row in g)
-                        {
-                            if (row.StatType == "Requirement" || row.StatType == "Questions")
-                            {
-                                dict["Standards"] += row.Value;
-                            }
-                            else
-                            {
-                                dict[row.StatType] = row.Value;
-                            }
-                        }
-
-                        var ds = new ChartDataSet
-                        {
-                            Label = a.Alias
-                        };
-                        response.Datasets.Add(ds);
-                        foreach (var statType in statTypes)
-                        {
-                            ds.Data.Add((float)dict[statType]);
-                        }
-                    });
+                var ds = new ChartDataSet
+                {
+                    Label = a.Alias
+                };
+                response.Datasets.Add(ds);
+                foreach (var statType in statTypes)
+                {
+                    ds.Data.Add((float)dict[statType]);
+                }
             }
 
             return Ok(response);
@@ -729,75 +734,145 @@ namespace CSETWebCore.Api.Controllers
         /// </summary>
         /// <returns></returns>
         [HttpPost]
-        [Route("api/aggregation/analysis/getmaturitybesttoworst")]
+        [Route("api/aggregation/analysis/maturity/besttoworst")]
         public IActionResult GetMaturityBestToWorst()
         {
             var aggregationID = _tokenManager.PayloadInt("aggreg");
+
             if (aggregationID == null)
             {
                 return Ok();
             }
 
-            Dictionary<string, List<GetComparisonBestToWorst>> dict = new Dictionary<string, List<GetComparisonBestToWorst>>();
+
+            BestToWorst response = new BestToWorst();
+
 
             var assessmentList = _context.AGGREGATION_ASSESSMENT.Where(x => x.Aggregation_Id == aggregationID)
                 .Include(x => x.Assessment).OrderBy(x => x.Assessment.Assessment_Date)
                 .ToList();
 
-            var response = new List<BestToWorstCategory>();
+
+            // get the answer options for the maturity model so that we can enforce their display order
+            var modelId = _context.AVAILABLE_MATURITY_MODELS.FirstOrDefault(x => x.Assessment_Id == assessmentList[0].Assessment_Id).model_id;
+            response.ModelId = modelId;
+
+            var model = _context.MATURITY_MODELS.FirstOrDefault(x => x.Maturity_Model_Id == modelId);
+            var answerOptions = model.Answer_Options.Split(',').ToList();
+            if (!answerOptions.Contains("U"))
+            {
+                answerOptions.Add("U");
+            }
+            response.AnswerOptions.AddRange(answerOptions);
+
 
             foreach (var a in assessmentList)
             {
-                _context.LoadStoredProc("[GetMaturityComparisonBestToWorst]")
-                        .WithSqlParam("assessment_id", a.Assessment_Id)
+                _context.LoadStoredProc("[GetAnswerCountsForGroupings]")
+                        .WithSqlParam("assessmentid", a.Assessment_Id)
                         .ExecuteStoredProc((handler) =>
                         {
-                            var result = handler.ReadToList<GetComparisonBestToWorst>();
+                            var result = handler.ReadToList<Proc_AnswerCounts>();
+
                             foreach (var r in result)
                             {
-                                r.AssessmentName = a.Alias;
+                                var groupingTotal = result.Where(x => x.Grouping_Id == r.Grouping_Id).Select(x => x.AnsCount).ToList().Sum();
 
-                                // tweak - make sure that rounding didn't end up with more than 100%
-                                var realAnswerPct = r.YesValue + r.NoValue + r.NaValue + r.AlternateValue;
-                                if (realAnswerPct + r.UnansweredValue > 100f)
+
+                                var percent = 0.0;
+                                if (groupingTotal > 0)
                                 {
-                                    r.UnansweredValue = 100f - realAnswerPct;
+                                    percent = ((double)r.AnsCount / (double)groupingTotal) * 100.0;
                                 }
 
 
-                                if (!dict.ContainsKey(r.Name))
+
+                                // Create a home for the grouping, if it doesn't exist yet
+                                var g = response.Groupings.FirstOrDefault(x => x.GroupingId == r.Grouping_Id);
+                                if (g == null)
                                 {
-                                    dict[r.Name] = new List<GetComparisonBestToWorst>();
+                                    g = new Grouping() { GroupingId = r.Grouping_Id, Title = r.Title };
+                                    response.Groupings.Add(g);
                                 }
-                                dict[r.Name].Add(r);
+
+
+                                var aa = g.Assessments.FirstOrDefault(x => x.AssessmentId == a.Assessment_Id);
+                                if (aa == null)
+                                {
+                                    aa = new AssessmentAlias() { Alias = a.Alias, AssessmentId = a.Assessment_Id };
+                                    g.Assessments.Add(aa);
+                                }
+
+                                // Add a new answer percentage object and keep the list sorted by answer order
+                                var ap = new AnswerPercentage()
+                                {
+                                    AnswerText = r.Answer_Text,
+                                    AnswerIndex = answerOptions.IndexOf(r.Answer_Text),
+                                    Percent = percent
+                                };
+                                aa.Percentages.Add(ap);
+
+                                aa.Percentages.Sort((x, y) => x.AnswerIndex.CompareTo(y.AnswerIndex));
                             }
                         });
-            }
-
-            // repackage the data 
-            var keys = dict.Keys.ToList();
-            keys.Sort();
-            foreach (string k in keys)
-            {
-                var category = new BestToWorstCategory()
-                {
-                    Category = k,
-                    Assessments = dict[k]
-                };
-
-                // sort best to worst
-                category.Assessments.Sort((a, b) => (a.YesValue + a.AlternateValue).CompareTo(b.YesValue + b.AlternateValue));
-                category.Assessments.Reverse();
-                response.Add(category);
             }
 
             return Ok(response);
         }
     }
-}
 
 
-public class AggBody
-{
-    public int AggregationID { get; set; }
+
+
+
+    /// <summary>
+    /// The model that reflects the result from the stored proc 
+    /// that brings back answer counts for each grouping.
+    /// </summary>
+    public class Proc_AnswerCounts
+    {
+        public string Title { get; set; }
+        public int Grouping_Id { get; set; }
+        public int? ParentId { get; set; }
+        public string Answer_Text { get; set; }
+        public int AnsCount { get; set; }
+    }
+
+
+    public class BestToWorst
+    {
+        public List<Grouping> Groupings { get; set; } = [];
+        public List<string> AnswerOptions { get; set; } = [];
+        public int ModelId { get; set; }
+    }
+
+
+    public class Grouping
+    {
+        public string Title { get; set; }
+        public int GroupingId { get; set; }
+        public List<AssessmentAlias> Assessments { get; set; } = [];
+    }
+
+
+    public class AssessmentAlias
+    {
+        public int AssessmentId { get; set; }
+        public string Alias { get; set; }
+        public List<AnswerPercentage> Percentages { get; set; } = [];
+    }
+
+
+    public class AnswerPercentage
+    {
+        public string AnswerText { get; set; }
+        public int AnswerIndex { get; set; }
+        public double Percent { get; set; }
+    }
+
+
+    public class AggBody
+    {
+        public int AggregationID { get; set; }
+    }
 }

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,9 +25,16 @@ import { Component, OnInit } from '@angular/core';
 import { ReportService } from '../../../services/report.service';
 
 @Component({
-  selector: 'app-c2m2-report',
-  templateUrl: './c2m2-report.component.html',
-  styleUrls: ['./c2m2-report.component.scss', '../../reports.scss']
+    selector: 'app-c2m2-report',
+    templateUrl: './c2m2-report.component.html',
+    styleUrls: ['./c2m2-report.component.scss', '../../reports.scss'],
+    standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class C2m2ReportComponent implements OnInit {
   donutData: any[] = [];

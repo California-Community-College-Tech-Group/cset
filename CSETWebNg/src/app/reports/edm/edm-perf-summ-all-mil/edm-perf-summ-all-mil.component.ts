@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,9 +26,10 @@ import { MaturityService } from '../../../services/maturity.service';
 import { ReportService } from '../../../services/report.service';
 
 @Component({
-  selector: 'app-edm-perf-summ-all-mil',
-  templateUrl: './edm-perf-summ-all-mil.component.html',
-  styleUrls: ['./edm-perf-summ-all-mil.component.scss', '../../reports.scss']
+    selector: 'app-edm-perf-summ-all-mil',
+    templateUrl: './edm-perf-summ-all-mil.component.html',
+    styleUrls: ['./edm-perf-summ-all-mil.component.scss', '../../reports.scss'],
+    standalone: false
 })
 export class EdmPerfSummAllMilComponent implements OnInit, OnChanges {
 
@@ -52,7 +53,7 @@ export class EdmPerfSummAllMilComponent implements OnInit, OnChanges {
       (r: any) => {
         this.scores = r;
       },
-      error => console.log('RF Error: ' + (<Error>error).message)
+      error => console.error('RF Error: ' + (<Error>error).message)
     );
   }
 

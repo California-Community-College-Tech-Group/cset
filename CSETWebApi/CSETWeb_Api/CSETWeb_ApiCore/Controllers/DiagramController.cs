@@ -1,35 +1,36 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using Microsoft.AspNetCore.Mvc;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Xml;
 using CSETWebCore.Business.Authorization;
 using CSETWebCore.Business.Diagram.Analysis;
+using CSETWebCore.Business.Question;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.ExportCSV;
+using CSETWebCore.Helpers;
 using CSETWebCore.Interfaces;
-using CSETWebCore.Interfaces.ACETDashboard;
 using CSETWebCore.Interfaces.Assessment;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Maturity;
 using CSETWebCore.Interfaces.ReportEngine;
 using CSETWebCore.Model.Diagram;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
-using System.Text;
-using Microsoft.AspNetCore.Hosting;
-using Newtonsoft.Json;
-using Microsoft.AspNetCore.Http.Extensions;
-using CSETWebCore.Helpers;
 using CSETWebCore.Model.Document;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.Mvc;
+using Newtonsoft.Json;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Xml;
+using CSETWebCore.Model.Question;
 
 
 namespace CSETWebCore.Api.Controllers
@@ -41,32 +42,30 @@ namespace CSETWebCore.Api.Controllers
         private readonly ITokenManager _token;
         private readonly IAssessmentBusiness _assessment;
         private readonly IMaturityBusiness _maturity;
-        private readonly IACETMaturityBusiness _acetMaturity;
         private readonly IHttpContextAccessor _http;
         private readonly IDataHandling _dataHandling;
-        private readonly IACETDashboardBusiness _acet;
         private readonly IWebHostEnvironment _webHost;
 
         private CSETContext _context;
+        private readonly Hooks _hooks;
 
         private readonly object _object;
 
 
         public DiagramController(IDiagramManager diagram, ITokenManager token,
-            IAssessmentBusiness assessment, IDataHandling dataHandling, 
-            IMaturityBusiness maturity, IACETMaturityBusiness acetMaturity,
-            IHttpContextAccessor http, IACETDashboardBusiness acet, IWebHostEnvironment webHost, CSETContext context)
+            IAssessmentBusiness assessment, IDataHandling dataHandling,
+            IMaturityBusiness maturity, IHttpContextAccessor http,
+            IWebHostEnvironment webHost, CSETContext context, Hooks hooks)
         {
             _diagram = diagram;
             _token = token;
             _assessment = assessment;
             _dataHandling = dataHandling;
             _maturity = maturity;
-            _acetMaturity = acetMaturity;
             _http = http;
-            _acet = acet;
             _webHost = webHost;
             _context = context;
+            _hooks = hooks;
             _object = new object();
         }
 
@@ -74,20 +73,23 @@ namespace CSETWebCore.Api.Controllers
         [CsetAuthorize]
         [Route("api/diagram/save")]
         [HttpPost]
-        public void SaveDiagram([FromBody] DiagramRequest req)
+        public IActionResult SaveDiagram([FromBody] DiagramRequest req)
         {
             // get the assessment ID from the JWT
             var assessmentId = _token.PayloadInt(Constants.Constants.Token_AssessmentId);
+            var stats = (CompletionCounts)null;
             DecodeDiagram(req);
+
             lock (_object)
             {
                 try
                 {
-                    XmlDocument xDoc = new XmlDocument();
                     if (string.IsNullOrEmpty(req.DiagramXml))
                     {
                         req.DiagramXml = "<mxGraphModel grid=\"1\" gridSize=\"10\"><root><mxCell id=\"0\"><mxCell id=\"1\" parent=\"0\" /></mxCell></root></mxGraphModel>";
                     }
+
+                    XmlDocument xDoc = new XmlDocument();
                     xDoc.LoadXml(req.DiagramXml);
                     _diagram.SaveDiagram((int)assessmentId, xDoc, req, true);
                 }
@@ -95,18 +97,46 @@ namespace CSETWebCore.Api.Controllers
                 {
                     NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
                 }
-
+                finally
+                {
+                    stats = _hooks.HookDiagramChanged((int)assessmentId);
+                }
             }
+            if (stats != null)
+            {
+                return Ok(new
+                {
+                    CompletedCount = stats.CompletedCount,
+                    TotalMaturityQuestionsCount = stats.TotalMaturityQuestionsCount ?? 0
+                });
+            }
+
+            return Ok();
         }
 
 
         [CsetAuthorize]
         [Route("api/diagram/saveComponent")]
         [HttpPost]
-        public void SaveDiagram([FromBody] mxGraphModelRootObject component)
+        public IActionResult SaveDiagram([FromBody] mxGraphModelRootObject component)
         {
             int? assessmentId = _token.PayloadInt(Constants.Constants.Token_AssessmentId);
             _diagram.SaveComponent(component, (int)assessmentId);
+
+            // _hooks.HookDiagramChanged((int)assessmentId);
+
+            var stats = _hooks.HookDiagramChanged((int)assessmentId);
+
+            if (stats != null)
+            {
+                return Ok(new
+                {
+                    CompletedCount = stats.CompletedCount,
+                    TotalMaturityQuestionsCount = stats.TotalMaturityQuestionsCount ?? 0
+                });
+            }
+
+            return Ok();
         }
 
 
@@ -268,6 +298,7 @@ namespace CSETWebCore.Api.Controllers
             return _diagram.GetComponentSymbols();
         }
 
+
         /// <summary>
         /// Returns the details for symbols.  This is used to build palettes and icons
         /// in the browser.
@@ -280,6 +311,55 @@ namespace CSETWebCore.Api.Controllers
         {
             return _diagram.GetAllComponentSymbols();
         }
+
+
+        /// <summary>
+        /// A refactor of the diagram data calls
+        /// to consolidate them into one call
+        /// </summary>
+        /// <returns>A container that holds all the diagram data</returns>
+        [CsetAuthorize]
+        [Route("api/diagram/getAllDiagram")]
+        [HttpGet]
+        public RootDiagramContainer GetAllDiagramData()
+        {
+            try
+            {
+                int? assessmentId = _token.PayloadInt(Constants.Constants.Token_AssessmentId);
+                var diagramXml = _diagram.GetDiagramXml((int)assessmentId);
+
+                // Requests occuring before a diagram is built will be null
+                if (diagramXml == null)
+                {
+                    return null;
+                }
+
+                RootDiagramContainer diagramContainer = new RootDiagramContainer();
+                diagramContainer.diagramXml = _diagram.GetDiagramXml((int)assessmentId);
+                String contentReader = diagramXml.ReadToEnd();
+                diagramContainer.vertices = _diagram.ProcessDiagramVertices(new StringReader(contentReader), assessmentId ?? 0);
+                diagramContainer.zones = _diagram.GetDiagramZones(diagramContainer.vertices);
+                diagramContainer.components = _diagram.GetDiagramComponents(diagramContainer.vertices);
+                diagramContainer.edges = _diagram.ProcessDiagramEdges(new StringReader(contentReader), assessmentId ?? 0);
+                diagramContainer.links = _diagram.GetDiagramLinks(diagramContainer.edges);
+                diagramContainer.shapeVertices = _diagram.ProcessDiagramShapes(new StringReader(contentReader), assessmentId ?? 0);
+                diagramContainer.shapes = _diagram.GetDiagramShapes(diagramContainer.shapeVertices);
+                diagramContainer.texts = _diagram.GetDiagramText(diagramContainer.shapeVertices);
+                diagramContainer.symbols = _diagram.GetComponentSymbols();
+
+                return diagramContainer;
+            }
+            catch (Exception exc)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
+
+                return null; //BadRequest("No components available");
+            }
+            finally
+            {
+            }
+        }
+
 
         /// <summary>
         /// Returns list of diagram components
@@ -310,6 +390,7 @@ namespace CSETWebCore.Api.Controllers
             }
         }
 
+
         /// <summary>
         /// Returns list of diagram zones
         /// </summary>
@@ -337,6 +418,7 @@ namespace CSETWebCore.Api.Controllers
             {
             }
         }
+
 
         /// <summary>
         /// Returns list of diagram lines
@@ -366,6 +448,7 @@ namespace CSETWebCore.Api.Controllers
             }
         }
 
+
         /// <summary>
         /// Returns list of diagram shapes
         /// </summary>
@@ -393,6 +476,7 @@ namespace CSETWebCore.Api.Controllers
             {
             }
         }
+
 
         /// <summary>
         /// Returns list of diagram shapes
@@ -473,7 +557,7 @@ namespace CSETWebCore.Api.Controllers
         public IActionResult GetExcelExportDiagram()
         {
             var assessmentId = _token.PayloadInt(Constants.Constants.Token_AssessmentId);
-            var stream = new ExcelExporter(_context, _dataHandling, _acetMaturity, _acet, _http).ExportToExcellDiagram(assessmentId ?? 0);
+            var stream = new ExcelExporter(_context, _dataHandling, _http, _token, _hooks).ExportToExcellDiagram(assessmentId ?? 0);
             stream.Flush();
             stream.Seek(0, System.IO.SeekOrigin.Begin);
             return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -647,6 +731,7 @@ namespace CSETWebCore.Api.Controllers
             }
         }
 
+
         /// <summary>
         /// Deletes given product from CSAF files.
         /// </summary>
@@ -669,6 +754,7 @@ namespace CSETWebCore.Api.Controllers
                 return StatusCode(500);
             }
         }
+
 
         /// <summary>
         /// Returns the details for symbols.  This is used to build palettes and icons

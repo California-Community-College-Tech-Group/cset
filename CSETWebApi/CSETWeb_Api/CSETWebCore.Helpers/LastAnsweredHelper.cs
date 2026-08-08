@@ -1,6 +1,6 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -19,7 +19,7 @@ namespace CSETWebCore.Helpers
         private readonly CSETContext _context;
 
 
-        public LastAnsweredHelper(CSETContext context) 
+        public LastAnsweredHelper(CSETContext context)
         {
             _context = context;
         }

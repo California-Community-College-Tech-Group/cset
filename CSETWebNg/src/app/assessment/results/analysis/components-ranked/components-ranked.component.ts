@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,21 +22,23 @@
 //
 ////////////////////////////////
 import { Component, OnInit } from '@angular/core';
-import { Router } from '../../../../../../node_modules/@angular/router';
+import { Router } from '@angular/router';
 import { AnalysisService } from '../../../../services/analysis.service';
 import { AssessmentService } from '../../../../services/assessment.service';
 import { NavigationService } from '../../../../services/navigation/navigation.service';
 import Chart from 'chart.js/auto';
+import { ThemeService } from '../../../../services/theme.service';
 
 @Component({
-  selector: 'app-components-ranked',
-  templateUrl: './components-ranked.component.html'
+    selector: 'app-components-ranked',
+    templateUrl: './components-ranked.component.html',
+    standalone: false
 })
 export class ComponentsRankedComponent implements OnInit {
   canvasComponentRank: Chart;
   dataRows: { title: string; rank: number; failed: number; total: number; percent: number; }[];
   initialized = false;
-  componentCount: any; 
+  componentCount: any;
 
   constructor(
     private analysisSvc: AnalysisService,

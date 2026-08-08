@@ -1,85 +1,96 @@
-<!---------------------- 
+<!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC  
+   Copyright 2026 Battelle Energy Alliance, LLC
 
-  Permission is hereby granted, free of charge, to any person obtaining a copy 
-  of this software and associated documentation files (the "Software"), to deal 
-  in the Software without restriction, including without limitation the rights 
-  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell 
-  copies of the Software, and to permit persons to whom the Software is 
-  furnished to do so, subject to the following conditions: 
- 
-  The above copyright notice and this permission notice shall be included in all 
-  copies or substantial portions of the Software. 
- 
-  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
-  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, 
-  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE 
-  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER 
-  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, 
-  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE 
-  SOFTWARE. 
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
 -------------------------->
-
-<div class="white-panel d-flex flex-column justify-content-start flex-11a" *transloco="let t">
-  <h3 class="mb-2 flex-00a">{{t('titles.control priorities')}}</h3>
-  <p class="mb-3 w-100" [innerHTML]="t('control priorities intro1') + docUrl + t('control priorities intro2')">
-  </p>
-  <div *ngIf="!initialized" class="d-flex flex-11a w-100">
-    <div class="spinner-container d-flex justify-content-center align-items-center flex-11a w-100">
-      <div style="max-width: 50px; max-height: 50px;"></div>
-    </div>
-  </div>
-  <div class="mb-4 d-flex flex-column justify-content-between flex-00a" [hidden]="!initialized"
-    *ngFor="let row of this.dataRows">
-    <div class="b-secondary br-standard d-flex flex-column justify-content-between flex-00a o-hidden">
-      <!-- Row 1 -->
-      <div class="p-3 bgc-primary-50 c-gray-900 d-flex justify-content-between flex-11a">
-        <!-- Col 1  -->
-        <div class="d-flex flex-column justify-content-start flex-11a">
-          <div class="mb-2 d-flex justify-content-start flex-11a">
-            <label id="rq-standard-label" for="rq-category-text"
-              class="rq-label-min-width m-0 mr-2 fs-base fw-600">{{t('reports.standard')}}:</label>
-            <span id="rq-category-text" class="fs-base">{{row.standard}}</span>
-          </div>
-          <div class="mb-2 d-flex justify-content-start flex-11a">
-            <label id="rq-category-label" for="rq-category-text"
-              class="rq-label-min-width m-0 mr-2 fs-base fw-600">{{t('reports.category')}}:</label>
-            <span id="rq-category-text" class="fs-base">{{row.category}}</span>
-          </div>
-          <div class="d-flex justify-content-start flex-11a">
-            <label id="rq-answer-label" for="rq-answer-text"
-              class="rq-label-min-width m-0 mr-2 fs-base fw-600">{{t('reports.answer')}}:</label>
-            <span id="rq-answer-text" name="rq-answer-text" class="fs-base">{{row.displayAnswer}}</span>
-          </div>
-        </div>
-
-        <!-- Col 2 -->
-        <div class="px-3 d-flex flex-column justify-content-center align-items-center flex-00a">
-          <label id="m-0 rq-rank-label" for="rq-rank-text" class="mb-2 fs-base fw-600">{{t('reports.rank')}}</label>
-          <span id="rq-rank-text" class="fs-base-8 fw-600">{{row.rank}}</span>
-        </div>
+<div>
+  <div class="white-panel d-flex flex-column justify-content-start flex-11a" *transloco="let t">
+    <p class="mb-3 w-100">
+      {{t('control priorities intro1')}}
+    </p>
+    <p class="mb-3 w-100">
+      {{t('control priorities intro2')}}
+    </p>
+    <ul>
+      <li>{{t('control priorities bullet1')}}</li>
+      <li>{{t('control priorities bullet2')}}</li>
+      <li>{{t('control priorities bullet3')}}</li>
+      <li>{{t('control priorities bullet4')}}</li>
+    </ul>
+    <p class="mb-3 w-100">
+      {{t('control priorities intro3')}}
+    </p>
+    <div *ngIf="!initialized" class="d-flex flex-11a w-100">
+      <div class="spinner-container d-flex justify-content-center align-items-center flex-11a w-100">
+        <div style="max-width: 50px; max-height: 50px;"></div>
       </div>
-
-      <!-- Row 2 -->
-      <div class="bgc-primary-100 c-gray-900 d-flex justify-content-start flex-11a">
-        <div class="px-3 py-4 d-flex flex-column justify-content-start flex-11a w-100">
-          <div class="d-flex justify-content-between flex-11a">
-            <label id="rq-question-label" for="rq-question-group-text"
-              class="rq-label-min-width m-0 mb-1 fs-base fw-600">{{t('reports.question')}}:</label>
-            <div class="mb-2 d-flex justify-content-start flex-00a">
-              <label id="rq-question-reference-label" for="rq-question-reference-text"
-                class="rq-label-min-width m-0 mr-2 fs-base fw-600">{{t('reports.reference number')}}</label>
-              <span id="rq-question-reference-text" name="rq-question-reference-text"
-                class="fs-base">{{row.questionRef}}</span>
+    </div>
+    <div class="mb-4 d-flex flex-column justify-content-between flex-00a" [hidden]="!initialized"
+      *ngFor="let row of this.dataRows">
+      <div class="b-secondary br-standard d-flex flex-column justify-content-between flex-00a o-hidden">
+        <!-- Row 1 -->
+        <div class="p-3 tw:bg-bg-highlight c-gray-900 d-flex justify-content-between flex-11a">
+          <!-- Col 1  -->
+          <div class="d-flex flex-column justify-content-start flex-11a">
+            <div class="mb-2 d-flex justify-content-start flex-11a">
+              <label id="rq-standard-label" for="rq-category-text"
+                class="rq-label-min-width m-0 me-2 fs-base fw-600">{{t('reports.standard')}}:</label>
+              <span id="rq-category-text" class="fs-base">{{row.standard}}</span>
+            </div>
+            <div class="mb-2 d-flex justify-content-start flex-11a">
+              <label id="rq-category-label" for="rq-category-text"
+                class="rq-label-min-width m-0 me-2 fs-base fw-600">{{t('reports.category')}}:</label>
+              <span id="rq-category-text" class="fs-base">{{row.category}}</span>
+            </div>
+            <div class="d-flex justify-content-start flex-11a">
+              <label id="rq-answer-label" for="rq-answer-text"
+                class="rq-label-min-width m-0 me-2 fs-base fw-600">{{t('reports.answer')}}:</label>
+              <span id="rq-answer-text" name="rq-answer-text" class="fs-base">{{row.displayAnswer}}</span>
             </div>
           </div>
-          <span id="rq-question-text" class="fs-base w-100" [innerHTML]="row.questionText | safe"></span>
+
+          <!-- Col 2 -->
+          <div class="px-3 d-flex flex-column justify-content-center align-items-center flex-00a">
+            <label id="m-0 rq-rank-label" for="rq-rank-text" class="mb-2 fs-base fw-600">{{t('reports.rank')}}</label>
+            <span id="rq-rank-text" class="fs-base-8 fw-600">{{row.rank}}</span>
+          </div>
+        </div>
+
+        <!-- Row 2 -->
+        <div class="tw:bg-bg-secondary tw:text-text-primary d-flex justify-content-start flex-11a">
+          <div class="px-3 py-4 d-flex flex-column justify-content-start flex-11a w-100">
+            <div class="d-flex justify-content-between flex-11a">
+              <label id="rq-question-label" for="rq-question-group-text"
+                class="rq-label-min-width m-0 mb-1 fs-base fw-600">{{t('reports.question')}}:</label>
+              <div class="mb-2 d-flex justify-content-start flex-00a">
+                <label id="rq-question-reference-label" for="rq-question-reference-text"
+                  class="rq-label-min-width m-0 me-2 fs-base fw-600">{{t('reports.reference number')}}</label>
+                <span id="rq-question-reference-text" name="rq-question-reference-text"
+                  class="fs-base">{{row.questionRef}}</span>
+              </div>
+            </div>
+            <span id="rq-question-text" class="fs-base w-100" [innerHTML]="row.questionText | safe"></span>
+          </div>
         </div>
       </div>
     </div>
   </div>
-
   <app-nav-back-next [page]="'ranked-questions'"></app-nav-back-next>
-
 </div>

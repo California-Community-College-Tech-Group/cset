@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -80,7 +80,7 @@ namespace ProcViewSerializer
                     fileType = "view";
                     break;
                 case "SQL_STORED_PROCEDURE":
-                    filePath = Path.Combine(this.basePath, "Stored Procedures");
+                    filePath = Path.Combine(this.basePath, "StoredProcedures");
                     fileType = "proc";
                     break;
                 case "SQL_TABLE_VALUED_FUNCTION":

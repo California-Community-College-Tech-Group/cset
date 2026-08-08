@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,6 +27,7 @@ import { ConfigService } from './config.service';
 import { Utilities } from './utilities.service';
 import Chart from 'chart.js/auto';
 import { QuestionsService } from './questions.service';
+import { ThemeService } from './theme.service';
 
 
 /**
@@ -41,8 +42,27 @@ export class ChartService {
   constructor(
     private http: HttpClient,
     private configSvc: ConfigService,
-    private questionsSvc: QuestionsService
+    private questionsSvc: QuestionsService,
+    private themeSvc: ThemeService
   ) { }
+
+  /**
+   * Deep merge two objects, preserving nested properties from the target
+   * @param target The target object to merge into
+   * @param source The source object to merge from
+   */
+  private deepMerge(target: any, source: any): any {
+    for (const key in source) {
+      if (source.hasOwnProperty(key)) {
+        if (source[key] instanceof Object && key in target && target[key] instanceof Object) {
+          this.deepMerge(target[key], source[key]);
+        } else {
+          target[key] = source[key];
+        }
+      }
+    }
+    return target;
+  }
 
   /**
   * Builds a line chart from the aggregation API response.
@@ -147,12 +167,28 @@ export class ChartService {
     }
     let percent = isPercent ? '%' : ' ';
 
+    // Get theme-aware colors
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#f8fafc' : '#000000dd';
+    const gridColor = isDark
+      ? this.themeSvc.updateAlpha('#ffffff', 0.25)
+      : 'rgba(0, 0, 0, 0.1)';
+    const axisBorderColor = isDark
+      ? this.themeSvc.updateAlpha('#ffffff', 0.45)
+      : 'rgba(0, 0, 0, 0.3)';
+
     var myOptions: any = {
       indexAxis: 'y',
       maintainAspectRatio: maintainAspectRatio,
       responsive: true,
       plugins: {
-        legend: { display: showLegend, position: 'top' },
+        legend: {
+          display: showLegend,
+          position: 'top',
+          labels: {
+            color: textColor
+          }
+        },
         tooltip: {
           callbacks: {
             label: ((context) =>
@@ -160,18 +196,42 @@ export class ChartService {
               + (<Number>context.dataset.data[context.dataIndex]).toFixed() + percent)
           }
         },
-
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: textColor,
+            font: { weight: '500' }
+          },
+          grid: {
+            color: gridColor
+          },
+          border: {
+            color: axisBorderColor
+          }
+        },
+        y: {
+          ticks: {
+            color: textColor,
+            font: { weight: '500' }
+          },
+          grid: {
+            color: gridColor
+          },
+          border: {
+            color: axisBorderColor
+          }
+        }
       }
     };
 
-    // overlay the options object with any passed-in properties
-    Object.assign(myOptions, opts);
+    // Deep merge the options object with any passed-in properties
+    this.deepMerge(myOptions, opts);
 
     // set the scale if desired
     if (zeroHundred) {
       myOptions.scale = { min: 0, max: 100 };
     }
-
 
     return new Chart(canvasId, {
       type: 'bar',
@@ -188,7 +248,7 @@ export class ChartService {
    * @param canvasId
    * @param x
    */
-  buildDoughnutChart(canvasId: string, x: any) {
+  buildDoughnutChart(canvasId: string, x: any, modelName?: string) {
     let tempChart = Chart.getChart(canvasId);
     if (tempChart) {
       tempChart.destroy();
@@ -199,7 +259,7 @@ export class ChartService {
     let segmentLabels = [];
     x.labels.forEach(element => {
       segmentColors.push(this.segmentColor(element));
-      segmentLabels.push(this.questionsSvc.answerDisplayLabel('', element));
+      segmentLabels.push(this.questionsSvc.answerDisplayLabel(modelName ?? '', element));
     });
 
 
@@ -209,6 +269,13 @@ export class ChartService {
       segmentLabels = x.labels;
     }
 
+    // Get the current theme colors for dark mode support
+    const isDark = this.themeSvc.isDarkMode();
+    let textColor = isDark ? '#ffffffdd' : '#000000dd';
+
+    if (x.forceLightMode) {
+      textColor = '#000000dd';
+    }
 
     return new Chart(canvasId, {
       type: 'doughnut',
@@ -242,6 +309,7 @@ export class ChartService {
             display: true,
             position: 'bottom',
             labels: {
+              color: textColor,
               //@ts-ignore
               generateLabels: function (chart) { // Add values to legend labels
                 var data = chart.data;
@@ -265,7 +333,8 @@ export class ChartService {
                       strokeStyle: stroke,
                       lineWidth: bw,
                       hidden: isNaN(<number>ds.data[i]) || meta.hidden,
-                      index: i
+                      index: i,
+                      fontColor: textColor
                     };
                   });
                 } else {
@@ -349,6 +418,32 @@ export class ChartService {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get theme-aware colors
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#f8fafc' : '#000000dd';
+    const gridColor = isDark
+      ? this.themeSvc.updateAlpha('#ffffff', 0.25)
+      : 'rgba(0, 0, 0, 0.1)';
+    const axisBorderColor = isDark
+      ? this.themeSvc.updateAlpha('#ffffff', 0.45)
+      : 'rgba(0, 0, 0, 0.3)';
+
+    // Plugin to set canvas background color - checks theme dynamically
+    const backgroundColorPlugin = {
+      id: 'customCanvasBackgroundColor',
+      beforeDraw: (chart) => {
+        const isDarkNow = this.themeSvc.isDarkMode();
+        const backgroundColor = isDarkNow ? '#002236' : '#f9fafb';
+        const ctx = chart.canvas.getContext('2d');
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = backgroundColor;
+        ctx.fillRect(0, 0, chart.width, chart.height);
+        ctx.restore();
+      }
+    };
+
     return new Chart(canvasId, {
       type: 'bar',
       data: {
@@ -364,15 +459,36 @@ export class ChartService {
             beginAtZero: true,
             max: 100,
             ticks: {
-              stepSize: 20
+              stepSize: 20,
+              color: textColor
+            },
+            grid: {
+              color: gridColor
+            },
+            border: {
+              color: axisBorderColor
             }
           },
           y: {
-            stacked: true
+            stacked: true,
+            ticks: {
+              color: textColor
+            },
+            grid: {
+              color: gridColor
+            },
+            border: {
+              color: axisBorderColor
+            }
           }
         },
         maintainAspectRatio: false,
         plugins: {
+          legend: {
+            labels: {
+              color: textColor
+            }
+          },
           tooltip: {
             callbacks: {
               label: ((context) =>
@@ -381,7 +497,8 @@ export class ChartService {
             }
           }
         }
-      }
+      },
+      plugins: [backgroundColorPlugin]
     });
   }
 
@@ -452,6 +569,10 @@ export class ChartService {
       case 'N':
       case 'No':
         return '#DC3545';
+      case "I":
+      case "Incomplete":
+      case "Inc":
+        return '#B17300';
       default:
         return '#000000';
     }

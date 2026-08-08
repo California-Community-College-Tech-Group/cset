@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -19,6 +19,8 @@ namespace CSETWebCore.Model.Aggregation
         public bool useMaturity { get; set; }
 
         public bool useStandard { get; set; }
+
+        public bool useDiagram { get; set; }
 
         public List<SelectedStandards> SelectedStandards { get; set; }
 

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,9 +26,10 @@ import { MaturityService } from '../../../services/maturity.service';
 
 
 @Component({
-  selector: 'app-edm-summary-results',
-  templateUrl: './edm-summary-results.component.html',
-  styleUrls: ['./edm-summary-results.component.scss', '../../reports.scss']
+    selector: 'app-edm-summary-results',
+    templateUrl: './edm-summary-results.component.html',
+    styleUrls: ['./edm-summary-results.component.scss'],
+    standalone: false
 })
 export class EdmSummaryResultsComponent implements OnInit {
 
@@ -59,7 +60,7 @@ export class EdmSummaryResultsComponent implements OnInit {
         this.getBlueIndicator();
       },
       (failure) => {
-        console.log(failure);
+        console.error(failure);
       }
     )
   }
@@ -157,7 +158,6 @@ export class EdmSummaryResultsComponent implements OnInit {
   getBlueBarWidth(input) {
     let width = 0;
     if (input < 0 || input > 5) {
-      // console.log("BLUE BAR WIDTH VALUE OUTSIDE OF 0-5 RANGE")
     }
     else if (input < 1) {
       width = (input * .5) * 100;

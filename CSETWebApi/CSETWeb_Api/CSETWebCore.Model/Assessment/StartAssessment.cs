@@ -1,11 +1,9 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System.Collections.Generic;
-
 namespace CSETWebCore.Model.Assessment
 {
     public class StartAssessment

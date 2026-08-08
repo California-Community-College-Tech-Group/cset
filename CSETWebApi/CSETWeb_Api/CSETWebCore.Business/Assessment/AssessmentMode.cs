@@ -1,15 +1,12 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using CSETWebCore.DataLayer.Model;
-using System.Threading.Tasks;
 using CSETWebCore.Enum;
 using CSETWebCore.Interfaces.Helpers;
 
@@ -138,15 +135,6 @@ namespace CSETWebCore.Business.Assessment
         public string DetermineDefaultApplicationMode()
         {
             string defaultMode = QUESTIONS_BASED_APPLICATION_MODE;
-
-            // ACET defaults to Requirements mode
-            string scope = _tokenManager.Payload("scope");
-
-            if (scope == "ACET")
-            {
-                defaultMode = REQUIREMENTS_BASED_APPLICATION_MODE;
-            }
-
             return defaultMode;
         }
 

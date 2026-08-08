@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,15 +21,18 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnChanges, OnInit } from '@angular/core';
 import { QuestionsService } from '../../services/questions.service';
+import { Utilities } from '../../services/utilities.service';
+import { TranslocoService } from '@jsverse/transloco';
 
 @Component({
-  selector: 'app-component-question-list',
-  templateUrl: './component-question-list.component.html',
-  styleUrls: ['../reports.scss']
+    selector: 'app-component-question-list',
+    templateUrl: './component-question-list.component.html',
+    styleUrls: ['../reports.scss'],
+    standalone: false
 })
-export class ComponentQuestionListComponent implements OnInit {
+export class ComponentQuestionListComponent implements OnInit, OnChanges {
 
   @Input()
   data: any[];
@@ -38,13 +41,22 @@ export class ComponentQuestionListComponent implements OnInit {
    * 
    */
   constructor(
-    public questionsSvc: QuestionsService
+    public questionsSvc: QuestionsService,
+    public utilitiesSvc: Utilities,
+    public tSvc: TranslocoService
   ) { }
 
   /**
    * 
    */
-  ngOnInit(): void {
-  }
+  ngOnInit(): void { }
 
+  /**
+   * 
+   */
+  ngOnChanges(): void {
+    this.data.forEach(x => {
+      x.componentName = this.utilitiesSvc.removeHtmlTags(x.componentName);
+    });
+  }
 }

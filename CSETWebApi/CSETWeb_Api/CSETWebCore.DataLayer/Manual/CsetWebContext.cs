@@ -1,6 +1,10 @@
-﻿#nullable disable
-using System;
-using System.Collections.Generic;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
+#nullable disable
 using Microsoft.EntityFrameworkCore;
 
 namespace CSETWebCore.DataLayer.Model;

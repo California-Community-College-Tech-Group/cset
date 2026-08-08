@@ -1,6 +1,6 @@
 <!---------------------- 
 
-   Copyright 2024 Battelle Energy Alliance, LLC  
+   Copyright 2026 Battelle Energy Alliance, LLC  
 
   Permission is hereby granted, free of charge, to any person obtaining a copy 
   of this software and associated documentation files (the "Software"), to deal 
@@ -20,28 +20,32 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE 
   SOFTWARE. 
 -------------------------->
-<div class="text-left">
+<div class="text-start" *transloco="let t">
+
   <div class="mb-3">
-    This table lists questions or requirements that were answered 'No' in all assessments.
+    {{t('aggregation.compare.para 11')}}
   </div>
-  <table class="assessment-summary td-p-1 td-text-left mb-5">
+
+  <table class="table-bordered table-td-p2 mb-5">
     <tr>
-      <th class="pr-5">Category</th>
-      <th class="pr-5">Subcategory</th>
-      <th>Question</th>
+      <th class="align-top">{{t('aggregation.compare.category')}}</th>
+      <th class="ps-2 pe-4 align-top">{{t('aggregation.compare.subcategory')}}</th>
+      <th class="px-2 align-top">{{t('aggregation.compare.question')}}</th>
     </tr>
     <tr *ngFor="let q of missedQuestions">
-      <td class="pr-5">{{ q.category }}</td>
-      <td class="pr-5">{{ q.subcategory }}</td>
-      <td>{{ q.questionText }}</td>
+      <td class="align-top">{{ q.category }}</td>
+      <td class="ps-2 pe-4 align-top">{{ q.subcategory }}</td>
+      <td class="px-2 align-top" [innerHTML]="q.questionText"></td>
     </tr>
   </table>
+
   <div *ngIf="missedQuestions == null">
     <div class="spinner-container" style="margin: 2em auto">
       <div style="max-width: 50px; max-height: 50px;"></div>
     </div>
   </div>
-  <div *ngIf="missedQuestions?.length === 0" class="mb-5 alert-warning p-3 font-weight-bold text-center">
-    There are no questions that were answered 'No' on all assessments.
+
+  <div *ngIf="missedQuestions?.length === 0" class="mb-5 alert-warning p-3 fw-bold text-center">
+    {{t('aggregation.compare.no missed questions')}}
   </div>
 </div>

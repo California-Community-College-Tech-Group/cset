@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -26,26 +26,6 @@
 <head>
     <meta charset="utf-8">
     <script>
-        function isElectron() {
-            // Renderer process
-            if (typeof window !== 'undefined' && typeof window.process === 'object' && window.process.type === 'renderer') {
-                return true;
-            }
-
-            // Main process
-            if (typeof process !== 'undefined' && typeof process.versions === 'object' && !!process.versions.electron) {
-                return true;
-            }
-
-            // Detect the user agent when the 'nodeIntegration' option is set to true
-            if (typeof navigator === 'object' && typeof navigator.userAgent === 'string' && navigator.userAgent.indexOf('Electron') >= 0) {
-                return true;
-            }
-
-            return false;
-        }
-
-        localStorage.setItem('isRunningInElectron', isElectron().toString());
         sessionStorage.setItem('hasUserAgreedToPrivacyWarning', 'false');
 
         function getParameterByName(name, url) {
@@ -64,29 +44,45 @@
             var libraryUrl = getParameterByName("libraryUrl");
             if (redirectid != null)
                 localStorage.setItem("redirectid", redirectid);
-            if (returnPath != null)
+            if (returnPath != null) {
+                // Collect any additional query params (like m, mm) that should be
+                // appended to returnPath for proper routing (e.g., module-content reports)
+                var knownParams = ['assessment_id', 'returnPath', 'apiUrl', 'libraryUrl'];
+                var queryString = window.location.search;
+                if (queryString && queryString.length > 1) {
+                    var additionalParams = [];
+                    var pairs = queryString.substring(1).split('&');
+                    for (var i = 0; i < pairs.length; i++) {
+                        var pair = pairs[i].split('=');
+                        var key = decodeURIComponent(pair[0]);
+                        if (knownParams.indexOf(key) === -1 && pair.length > 1) {
+                            additionalParams.push(pair[0] + '=' + pair[1]);
+                        }
+                    }
+                    if (additionalParams.length > 0) {
+                        var separator = returnPath.includes('?') ? '&' : '?';
+                        returnPath = returnPath + separator + additionalParams.join('&');
+                    }
+                }
                 localStorage.setItem("returnPath", returnPath);
+            }
             if (apiUrl != null)
                 localStorage.setItem("apiUrl", apiUrl);
-            if (apiUrl != null)
+            if (libraryUrl != null)
                 localStorage.setItem("libraryUrl", libraryUrl);
         } else {
             // Sorry! No Web Storage support..
         }
     </script>
-
     <title></title>
     <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="">
     <!-- polyfill(s) for older browsers -->
     <script src="assets/shim.min.js"></script>
-    <!-- <script src="http://localhost:44363/js/chart.js"></script> -->
-    <!-- <script src="https://unpkg.com/reflect-metadata@0.1.12"></script> -->
-    <!-- <script src="https://unpkg.com/systemjs@0.19.27/dist/system.src.js"></script> -->
 </head>
 
-<body class="d-flex flex-column flex-11a h-100 w-100 bgc-white">
+<body class="d-flex flex-column flex-11a w-100 bgc-white">
     <app-root class="bgc-page d-flex flex-column flex-11a w-100 root">
         <style>
             app-root {
@@ -102,12 +98,7 @@
                 margin-top: -194px;
                 margin-left: -194px;
             }
-
-            .acet-background {
-                background-color: #0f3c7a;
-            }
         </style>
-        <img src="assets/images/NCUA/ncua_seal_white.svg" alt="ncua" height="388px" class="centered ncua-seal d-none" />
     </app-root>
 </body>
 

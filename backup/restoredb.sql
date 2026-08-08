@@ -1,11 +1,6 @@
-ALTER DATABASE CSETWeb
-SET SINGLE_USER
-WITH ROLLBACK IMMEDIATE
-GO
-
-RESTORE DATABASE CSETWeb
-FROM DISK = '/var/opt/mssql/backup/CSETWeb.bak'
+RESTORE DATABASE CSET
+FROM DISK = '/var/opt/mssql/backup/CSET.bak'
 WITH REPLACE,
-MOVE 'CSETWeb' TO '/var/opt/mssql/data/CSETWeb.mdf',
-MOVE 'CSETWeb_Log' TO '/var/opt/mssql/data/CSETWeb_Log.ldf'
+MOVE 'CSET' TO '/var/opt/mssql/data/CSET.mdf',
+MOVE 'CSET_log' TO '/var/opt/mssql/data/CSET_log.ldf'
 GO

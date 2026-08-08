@@ -9,29 +9,33 @@
       "projectType": "application",
       "architect": {
         "build": {
-          "builder": "@angular-builders/custom-webpack:browser",
+          "builder": "@angular/build:application",
           "options": {
             "aot": true,
-            "outputPath": "dist",
-            "index": "src/index.html",
-            "main": "src/main.ts",
-            "tsConfig": "src/tsconfig.app.json",
-            "polyfills": "src/polyfills.ts",
-            "customWebpackConfig": {
-              "path": "./webpack/monaco-custom-webpack.config.js"
+            "outputPath": {
+              "base": "dist",
+              "browser": ""
             },
+            "index": "src/index.html",
+            "browser": "src/main.ts",
+            "tsConfig": "src/tsconfig.app.json",
+            "polyfills": ["src/polyfills.ts"],
             "allowedCommonJsDependencies": [
               "jquery",
               "lodash",
+              "rfdc",
               "rxjs/Subscription",
               "rxjs/observable/forkJoin",
               "rxjs/operators/startWith",
               "rxjs/operators/debounce",
               "rxjs/operators",
               "rxjs/Subject",
+              "sanitize-html",
               "file-saver",
               "chart.js",
-              "mousetrap"
+              "mousetrap",
+              "screenfull",
+              "monaco-editor"
             ],
             "stylePreprocessorOptions": {
               "includePaths": [
@@ -54,34 +58,29 @@
                 "input": "./node_modules/@kolkov/angular-editor/assets/",
                 "output": "./assets/fonts/"
               },
+              {
+                "glob": "**/*",
+                "input": "./node_modules/@kolkov/angular-editor/assets/icons",
+                "output": "./assets/ae-icons/"
+              },
               "src/assets",
-              "src/favicon_cset.ico",
-              "src/favicon_acet.ico",
-              "src/favicon_tsa.ico",
-              "src/favicon_cf.ico",
-              "src/favicon_renew.ico",
               "src/uploadAssessment.html",
               "src/sass",
               "src/web.config"
             ],
             "styles": [
-              "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "node_modules/material-design-icons/iconfont/material-icons.css",
-              "node_modules/@angular/material/prebuilt-themes/indigo-pink.css",
               "node_modules/font-awesome/css/font-awesome.min.css",
               "node_modules/@fortawesome/fontawesome-free/css/all.min.css",
-              "src/styles.css"
+              "src/styles.scss",
+              "node_modules/bootstrap/dist/css/bootstrap.min.css"
             ],
             "scripts": [
               "node_modules/jquery/dist/jquery.min.js",
               "node_modules/bootstrap/dist/js/bootstrap.min.js",
               "node_modules/@fortawesome/fontawesome-free/js/all.min.js",
               "src/assets/cset.js",
-              "src/assets/shim.min.js",
-              "src/assets/zone.js",
-              {
-                "input": "node_modules/document-register-element/build/document-register-element.js"
-              }
+              "src/assets/shim.min.js"
             ]
           },
           "configurations": {
@@ -89,19 +88,35 @@
               "optimization": false,
               "sourceMap": true,
               "namedChunks": true,
-              "extractLicenses": true,
-              "vendorChunk": true,
-              "buildOptimizer": false,
+              "extractLicenses": false,
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "2mb",
-                  "maximumError": "6mb"
+                  "maximumWarning": "150mb",
+                  "maximumError": "200mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "6kb",
-                  "maximumError": "10kb"
+                  "maximumWarning": "512kb",
+                  "maximumError": "1mb"
+                }
+              ]
+            },
+            "ultra-fast": {
+              "optimization": false,
+              "sourceMap": false,
+              "namedChunks": false,
+              "extractLicenses": false,
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "150mb",
+                  "maximumError": "200mb"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "512kb",
+                  "maximumError": "1mb"
                 }
               ]
             },
@@ -109,17 +124,23 @@
               "budgets": [
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "400kb"
+                  "maximumWarning": "256kb",
+                  "maximumError": "512kb"
                 }
               ],
-              "optimization": true,
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "outputHashing": "all",
               "sourceMap": false,
               "namedChunks": false,
               "aot": true,
               "extractLicenses": true,
-              "vendorChunk": false,
-              "buildOptimizer": true,
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
@@ -131,17 +152,23 @@
               "budgets": [
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "6kb"
+                  "maximumWarning": "256kb",
+                  "maximumError": "512kb"
                 }
               ],
-              "optimization": true,
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "outputHashing": "all",
               "sourceMap": false,
               "namedChunks": false,
               "aot": true,
               "extractLicenses": true,
-              "vendorChunk": false,
-              "buildOptimizer": true,
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
@@ -149,35 +176,39 @@
                 }
               ]
             }
-          }
+          },
+          "defaultConfiguration": "development"
         },
         "serve": {
-          "builder": "@angular-builders/custom-webpack:dev-server",
+          "builder": "@angular/build:dev-server",
           "options": {
-            "browserTarget": "csetweb-ng:build"
+            "buildTarget": "csetweb-ng:build"
           },
           "configurations": {
             "production": {
-              "browserTarget": "csetweb-ng:build:production"
+              "buildTarget": "csetweb-ng:build:production"
             },
             "development": {
-              "browserTarget": "csetweb-ng:build:development"
+              "buildTarget": "csetweb-ng:build:development"
+            },
+            "ultra-fast": {
+              "buildTarget": "csetweb-ng:build:ultra-fast"
             }
           },
           "defaultConfiguration": "development"
         },
         "extract-i18n": {
-          "builder": "@angular-builders/custom-webpack:extract-i18n",
+          "builder": "@angular/build:extract-i18n",
           "options": {
-            "browserTarget": "csetweb-ng:build"
+            "buildTarget": "csetweb-ng:build"
           }
         },
         "test": {
-          "builder": "@angular-devkit/build-angular:karma",
+          "builder": "@angular/build:karma",
           "options": {
             "main": "src/test.ts",
             "karmaConfig": "./karma.conf.js",
-            "polyfills": "src/polyfills.ts",
+            "polyfills": ["src/polyfills.ts"],
             "tsConfig": "src/tsconfig.spec.json",
             "scripts": [
               "node_modules/jquery/dist/jquery.min.js",
@@ -185,11 +216,10 @@
               "src/assets/cset.js"
             ],
             "styles": [
-              "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "node_modules/font-awesome/css/font-awesome.css",
-              "node_modules/@angular/material/prebuilt-themes/indigo-pink.css",
               "src/sass/styles.scss",
-              "src/styles.css",
+              "src/styles.scss",
+              "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "src/sass/cmmc-results.scss"
             ],
             "assets": [
@@ -227,10 +257,30 @@
   "schematics": {
     "@schematics/angular:component": {
       "prefix": "app",
-      "style": "scss"
+      "style": "scss",
+      "type": "component"
     },
     "@schematics/angular:directive": {
-      "prefix": "app"
+      "prefix": "app",
+      "type": "directive"
+    },
+    "@schematics/angular:service": {
+      "type": "service"
+    },
+    "@schematics/angular:guard": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:interceptor": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:module": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:pipe": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:resolver": {
+      "typeSeparator": "."
     }
   },
   "cli": {
@@ -239,6 +289,7 @@
       "@angular-eslint/schematics"
     ],
     "cache": {
-      "enabled": false
+      "enabled": true
+    }
   }
 }

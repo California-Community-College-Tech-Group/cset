@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,9 +27,10 @@ import { MaturityService } from '../../../services/maturity.service';
 
 
 @Component({
-  selector: 'edm-framework-summary',
-  templateUrl: './edm-framework-summ.component.html',
-  styleUrls: ['../../reports.scss']
+    selector: 'edm-framework-summary',
+    templateUrl: './edm-framework-summ.component.html',
+    styleUrls: ['../../reports.scss'],
+    standalone: false
 })
 export class EDMFrameworkSummary implements OnInit {
 
@@ -50,7 +51,7 @@ export class EDMFrameworkSummary implements OnInit {
         this.edm_framework_data = success as [];
       },
       (failure) => {
-        console.log(failure)
+        console.error(failure)
       }
     )
   }

@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -23,45 +23,43 @@
 <ng-container *transloco="let t">
     <h4>{{t('organization details')}}</h4>
     <form #f="ngForm">
-        <div class="form-row">
+        <div class="row mb-3">
             <p *ngIf="showAssessmentNameDisclaimer()">{{t('no pii in name')}}</p>
-            <div class="form-group col-md-6">
-
-                <label class="mb-1" for="name">{{t('assessment name')}}</label>
-                <input type="text" maxlength="100" [disabled]="configSvc.installationMode === 'ACET'"
-                    class="form-control" id="name" name="name" required focusOnInit="true"
-                    [(ngModel)]="assessment.assessmentName" (ngModelChange)="assessment.assessmentName"
-                    (change)="update($event)" autofocus tabindex="0">
-                <div class="invalid-feedback d-block text-muted" *ngIf="configSvc.installationMode === 'ACET'">
-                    Auto-populated based on data provided
-                </div>
+            <div class="col">
+                <label class="form-label" for="name">{{t('assessment name')}}</label>
+                <input type="text" maxlength="100" class="form-control" id="name" name="name" required
+                    focusOnInit="true" [(ngModel)]="assessment.assessmentName"
+                    (ngModelChange)="assessment.assessmentName" (change)="update($event)" autofocus tabindex="0">
             </div>
-            <div class="form-group col-md-6">
-                <label class="mb-1" for="date">{{t('assessment date')}}</label>
+            <div class="col">
+                <label class="form-label" for="date">{{t('assessment date')}}</label>
                 <input matInput MatDatepickerInput class="form-control" id="date" name="date"
                     [(ngModel)]="assessment.assessmentDate" [matDatepicker]="picker" (focus)="picker.open()"
                     (blur)="update($event)" (click)="picker.open()" (ngModelChange)="update($event)" tabindex="0">
                 <mat-datepicker #picker></mat-datepicker>
             </div>
         </div>
-        <div class="form-group" *ngIf="showFacilityName()">
-            <label class="mb-1" for="facility">{{t('facility name')}}</label>
+
+        <div class="col mb-3" *ngIf="showFacilityName()">
+            <label class="form-label" for="facility">{{t('facility name')}}</label>
             <input type="text" maxlength="100" class="form-control" id="facility" name="facility"
                 [(ngModel)]="assessment.facilityName" (change)="update($event)" tabindex="0">
         </div>
-        <div class="form-row">
-            <div class="form-group col-md-6" *ngIf="showCityName()">
-                <label class="mb-1" for="citySite">{{t('city or site name')}}</label>
+
+        <div class="row mb-4">
+            <div class="col" *ngIf="showCityName()">
+                <label class="form-label" for="citySite">{{t('city or site name')}}</label>
                 <input type="text" maxlength="100" class="form-control" id="citySite" name="citySite"
                     [(ngModel)]="assessment.cityOrSiteName" (change)="update($event)" tabindex="0">
             </div>
-            <div class="form-group col-md-6" *ngIf="showStateName()">
-                <label class="mb-1" for="stateProvRegion">{{t('state province region')}}</label>
+            <div class="col" *ngIf="showStateName()">
+                <label class="form-label" for="stateProvRegion">{{t('state province region')}}</label>
                 <input type="text" maxlength="100" class="form-control" id="stateProvRegion" name="stateProvRegion"
                     [(ngModel)]="assessment.stateProvRegion" (change)="update($event)" tabindex="0">
             </div>
         </div>
     </form>
+
     <div class="mt-4">
         <h4>{{t('assessment type')}}</h4>
         <h5>{{ assessment.typeTitle || 'Blank Assessment' }}</h5>
@@ -70,10 +68,43 @@
 
         <div *ngIf="isAwwa">
             <p>
-                Results from the <a href="https://awwa.org/cyber" target="_blank">AWWA Cybersecurity Assessment Tool</a>
+                Results from the <a href="{{awwaSvc.url}}" target="_blank">AWWA Cybersecurity Assessment Tool</a>
                 can be imported into this assessment.
             </p>
             <button class="btn btn-primary" (click)="showAwwaDialog()">Import AWWA Tool Results</button>
+        </div>
+
+    </div>
+    <div class="mt-4">
+        <h4>{{ t('assessment settings') }}</h4>
+
+        <div *ngIf="this.configSvc.userIsCisaAssessor" class="mb-4">
+            <label for="assessorMode" class="me-2">{{t('assessor workflow.control label')}}</label>
+            <input type="checkbox" name="assessorMode" id="assessorMode" [checked]="assessment.assessorMode"
+                (change)="updateAssessorMode()" class="tw:toggle">
+            <p class="text-muted fst-italic">{{t('assessor workflow.assessor workflow explanation')}}</p>
+        </div>
+
+        <!-- show the Technology Domain field for CPG2 -->
+        @if(this.assessment?.maturityModel?.modelId == 21) {
+        <div class="mb-4">
+            <label class="form-label" for="techDomain">{{t('tech domain.label')}}</label>
+            <select class="form-select" id="techDomain" tabindex="0" name="techDomain" (change)="updateDemographics()"
+                [(ngModel)]="demographics.techDomain">
+                <option value="IT">{{t('tech domain.it')}}</option>
+                <option value="OT">{{t('tech domain.ot')}}</option>
+                <option value="OT+IT">{{t('tech domain.ot+it')}}</option>
+            </select>
+            <p class="text-muted fst-italic">
+                {{t('tech domain.explanation')}}
+            </p>
+        </div>
+        }
+
+        <div class="mb-4">
+            <label for="self-assessment" class="form-label tw:me-3">{{ t('self assessment') }}</label>
+            <input type="checkbox" name="self-assessment" id="self-assessment" [(ngModel)]="demographics.selfAssessment"
+                (change)="updateDemographics()" class="tw:toggle">
         </div>
 
     </div>

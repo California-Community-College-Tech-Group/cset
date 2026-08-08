@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,16 +21,28 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-
+import { SectorSub } from './demographics-extended.model';
 
 export interface DemographicsIod {
+  acknowledgement?: boolean;
   assessmentId?: number;
   version?: number;
   organizationType?: number;
   organizationName?: string;
+  facilityName?: string;
   businessUnit?: string;
-  sector?: number;
-  subsector?: number;
+
+  // PPD-21 or NIPP
+  sectorDirective?: string;
+
+  sectorSubsectors?: SectorSub[];
+
+
+  // TODO-3261 ssgSectors?: number[];
+
+  // Technology Domain (IT vs OT)
+  techDomain?: string;
+
   numberEmployeesTotal?: number;
   numberEmployeesUnit?: number;
   annualRevenue?: number;
@@ -70,7 +82,6 @@ export interface DemographicsIod {
   listRegulationTypes?: any[];
   listShareOrgs?: any[];
   listBarriers?: any[];
-
 }
 
 export interface CisaWorkflowFieldValidationResponse {

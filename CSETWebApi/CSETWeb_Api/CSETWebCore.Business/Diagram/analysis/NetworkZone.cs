@@ -1,10 +1,9 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using CSETWebCore.Business;
 using System.Collections.Generic;
 
 namespace CSETWebCore.Business.Diagram.Analysis

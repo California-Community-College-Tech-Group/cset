@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -29,9 +29,16 @@ import { ConfigService } from '../../../services/config.service';
 import { CmuService } from '../../../services/cmu.service';
 
 @Component({
-  selector: 'app-imr-report',
-  templateUrl: './imr-report.component.html',
-  styleUrls: ['./imr-report.component.scss']
+    selector: 'app-imr-report',
+    templateUrl: './imr-report.component.html',
+    styleUrls: ['./imr-report.component.scss'],
+    standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class ImrReportComponent implements OnInit {
   model: CmuReportModel = {};
@@ -66,7 +73,7 @@ export class ImrReportComponent implements OnInit {
       (resp: any) => {
         this.model.structure = resp;
       },
-      (error) => console.log('Error loading IMR report: ' + (<Error>error).message)
+      (error) => console.error('Error loading IMR report: ' + (<Error>error).message)
     );
 
     this.cmuSvc.getDomainCompliance().subscribe((resp: any) => {

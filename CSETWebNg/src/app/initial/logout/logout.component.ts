@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,26 +23,40 @@
 ////////////////////////////////
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
+import { OAuthService } from 'angular-oauth2-oidc';
 
 @Component({
   selector: 'app-logout',
-  templateUrl: './logout.component.html'
+  templateUrl: './logout.component.html',
+  standalone: false
 })
 export class LogoutComponent implements OnInit {
 
   constructor(
     private router: Router
-  ) {
-    // remove user from session storage to log user out
-    localStorage.clear();
-    this.router.navigate(['/home/login'], { queryParamsHandling: "preserve" });
-  }
+  ) { }
 
   /**
-   * 
+   *
    */
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
+    // Grab a couple of items that should be persisted across sessions
+    const savedLang = localStorage.getItem('cset-language');
+    const savedTheme = localStorage.getItem('cset-theme');
+    
+    localStorage.clear();
 
+    // Restore those items
+    if (savedTheme) {
+      localStorage.setItem('cset-theme', savedTheme);
+    }
+    if (savedLang) {
+      localStorage.setItem('cset-language', savedLang);
+    }
+
+
+    sessionStorage.removeItem('cset-assessments-page');
+
+    this.router.navigate(['/home/login'], { queryParamsHandling: "preserve" });
   }
-
 }

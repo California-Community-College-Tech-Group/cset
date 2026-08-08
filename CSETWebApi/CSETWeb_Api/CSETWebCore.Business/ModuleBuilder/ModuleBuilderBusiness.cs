@@ -1,14 +1,12 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Text;
 using System.Text.RegularExpressions;
 using CSETWebCore.Business.GalleryParser;
 using CSETWebCore.DataLayer.Model;
@@ -17,7 +15,6 @@ using CSETWebCore.Interfaces.ModuleBuilder;
 using CSETWebCore.Interfaces.Question;
 using CSETWebCore.Model.Document;
 using CSETWebCore.Model.Set;
-using DocumentFormat.OpenXml.Drawing.Charts;
 using J2N.Text;
 using Microsoft.EntityFrameworkCore;
 
@@ -106,10 +103,10 @@ namespace CSETWebCore.Business.ModuleBuilder
         {
             try
             {
-                _context.usp_CopyIntoSet_Delete(setName);
+                DeleteCopiedSetData(setName);
                 foreach (string sourceSet in setNames)
                 {
-                    _context.usp_CopyIntoSet(sourceSet, setName);
+                    CopyIntoSet(sourceSet, setName);
                 }
             }
             catch (Exception exc)
@@ -214,18 +211,382 @@ namespace CSETWebCore.Business.ModuleBuilder
 
         public void AddCopyToSet(string sourceSetName, string destinationSetName)
         {
-
-            _context.usp_CopyIntoSet(sourceSetName, destinationSetName);
-
+            CopyIntoSet(sourceSetName, destinationSetName);
         }
+
 
         public void DeleteCopyToSet(string setName)
         {
-            _context.usp_CopyIntoSet_Delete(setName);
+            DeleteCopiedSetData(setName);
         }
 
+
         /// <summary>
-        /// Copies the structure of an existing set into a new one.  
+        /// Deletes all data associated with a copied custom set.
+        /// This replaces the usp_CopyIntoSet_Delete stored procedure.
+        /// </summary>
+        /// <param name="setName">The name of the set to delete data for</param>
+        private void DeleteCopiedSetData(string setName)
+        {
+            // Validate: cannot modify standard (non-custom) sets
+            var set = _context.SETS.FirstOrDefault(s => s.Set_Name == setName);
+            if (set != null && !set.Is_Custom)
+            {
+                throw new InvalidOperationException("Destination set is not a custom set. Standard sets cannot be modified.");
+            }
+
+            // Phase 1: Remove question/requirement mappings and custom questions.
+            // Child tables (NQS, RQS, RS) must be deleted before NEW_QUESTION
+            // because the FK from NEW_QUESTION to USCH uses NO_ACTION at the DB
+            // level and ClientSetNull in EF Core — neither cascades automatically.
+            _context.REQUIREMENT_SETS.RemoveRange(
+                _context.REQUIREMENT_SETS.Where(rs => rs.Set_Name == setName));
+
+            _context.REQUIREMENT_QUESTIONS_SETS.RemoveRange(
+                _context.REQUIREMENT_QUESTIONS_SETS.Where(rqs => rqs.Set_Name == setName));
+
+            _context.NEW_QUESTION_SETS.RemoveRange(
+                _context.NEW_QUESTION_SETS.Where(nqs => nqs.Set_Name == setName));
+
+            _context.NEW_QUESTION.RemoveRange(
+                _context.NEW_QUESTION.Where(nq => nq.Original_Set_Name == setName));
+
+            _context.SaveChanges();
+
+            // Phase 2: Delete USCH rows for this set, but only those not still
+            // referenced by a NEW_QUESTION from another set. GetHeadingPair uses
+            // FirstOrDefault without filtering by Set_Name, so a question in a
+            // different set may have been assigned a Heading_Pair_Id that belongs
+            // to this set's USCH. Skipping those avoids the NO_ACTION FK violation.
+            var safeToDeleteUsch = _context.UNIVERSAL_SUB_CATEGORY_HEADINGS
+                .Where(usch => usch.Set_Name == setName)
+                .Where(usch => !_context.NEW_QUESTION.Any(nq => nq.Heading_Pair_Id == usch.Heading_Pair_Id))
+                .ToList();
+            _context.UNIVERSAL_SUB_CATEGORY_HEADINGS.RemoveRange(safeToDeleteUsch);
+
+            _context.NEW_REQUIREMENT.RemoveRange(
+                _context.NEW_REQUIREMENT.Where(nr => nr.Original_Set_Name == setName));
+
+            _context.CUSTOM_STANDARD_BASE_STANDARD.RemoveRange(
+                _context.CUSTOM_STANDARD_BASE_STANDARD.Where(csbs => csbs.Custom_Questionaire_Name == setName));
+
+            _context.SaveChanges();
+        }
+
+
+        /// <summary>
+        /// Copies a base set into an existing custom set.
+        /// This replaces the usp_CopyIntoSet stored procedure.
+        /// </summary>
+        /// <param name="sourceSetName">The source set to copy from</param>
+        /// <param name="destinationSetName">The destination custom set to copy into</param>
+        private void CopyIntoSet(string sourceSetName, string destinationSetName)
+        {
+            // Step 1: Validate destination is a custom set
+            var destinationSet = _context.SETS.FirstOrDefault(s => s.Set_Name == destinationSetName);
+            if (destinationSet != null && !destinationSet.Is_Custom)
+            {
+                throw new InvalidOperationException("Destination set is not a custom set. Standard sets cannot be modified.");
+            }
+
+            // Step 2: Record base relationship
+            _context.CUSTOM_STANDARD_BASE_STANDARD.Add(new CUSTOM_STANDARD_BASE_STANDARD
+            {
+                Custom_Questionaire_Name = destinationSetName,
+                Base_Standard = sourceSetName
+            });
+            _context.SaveChanges();
+
+            // Step 3: Copy headers (UNIVERSAL_SUB_CATEGORY_HEADINGS)
+            CopySubCategoryHeadings(sourceSetName, destinationSetName);
+
+            // Step 4: Copy requirements (NEW_REQUIREMENT with Old_Id_For_Copy)
+            CopyRequirements(sourceSetName, destinationSetName);
+
+            // Step 5: Copy requirement-set mappings (REQUIREMENT_SETS)
+            CopyRequirementSets(sourceSetName, destinationSetName);
+
+            // Step 6: Copy requirement levels (REQUIREMENT_LEVELS)
+            CopyRequirementLevels(sourceSetName, destinationSetName);
+
+            // Step 7: Copy requirement-question mappings (REQUIREMENT_QUESTIONS_SETS)
+            CopyRequirementQuestionsSets(sourceSetName, destinationSetName);
+
+            // Step 8: Copy question-set mappings (NEW_QUESTION_SETS)
+            CopyQuestionSets(sourceSetName, destinationSetName);
+
+            // Step 9: Copy question levels (NEW_QUESTION_LEVELS)
+            CopyQuestionLevels(sourceSetName, destinationSetName);
+        }
+
+
+        /// <summary>
+        /// Copies UNIVERSAL_SUB_CATEGORY_HEADINGS from source to destination set,
+        /// avoiding duplicates based on Question_Group_Heading_Id and Universal_Sub_Category_Id.
+        /// </summary>
+        private void CopySubCategoryHeadings(string sourceSetName, string destinationSetName)
+        {
+            // Get existing headings in destination to avoid duplicates
+            var existingInDestination = _context.UNIVERSAL_SUB_CATEGORY_HEADINGS
+                .Where(h => h.Set_Name == destinationSetName)
+                .Select(h => new { h.Question_Group_Heading_Id, h.Universal_Sub_Category_Id })
+                .ToList()
+                .ToHashSet();
+
+            // Get source headings that don't already exist in destination
+            var sourceHeadings = _context.UNIVERSAL_SUB_CATEGORY_HEADINGS
+                .Where(h => h.Set_Name == sourceSetName)
+                .ToList();
+
+            var headingsToAdd = sourceHeadings
+                .Where(h => !existingInDestination.Contains(new { h.Question_Group_Heading_Id, h.Universal_Sub_Category_Id }))
+                .Select(h => new UNIVERSAL_SUB_CATEGORY_HEADINGS
+                {
+                    Sub_Heading_Question_Description = h.Sub_Heading_Question_Description,
+                    Question_Group_Heading_Id = h.Question_Group_Heading_Id,
+                    Universal_Sub_Category_Id = h.Universal_Sub_Category_Id,
+                    Set_Name = destinationSetName
+                })
+                .ToList();
+
+            if (headingsToAdd.Count > 0)
+            {
+                _context.UNIVERSAL_SUB_CATEGORY_HEADINGS.AddRange(headingsToAdd);
+                _context.SaveChanges();
+            }
+        }
+
+
+        /// <summary>
+        /// Copies requirements from source set to destination set.
+        /// Sets Old_Id_For_Copy to track the original requirement ID for later mapping.
+        /// </summary>
+        private void CopyRequirements(string sourceSetName, string destinationSetName)
+        {
+            // Get requirements from source set ordered by sequence
+            var sourceRequirements = (from rs in _context.REQUIREMENT_SETS
+                                      join r in _context.NEW_REQUIREMENT on rs.Requirement_Id equals r.Requirement_Id
+                                      where rs.Set_Name == sourceSetName
+                                      orderby rs.Requirement_Sequence
+                                      select r).ToList();
+
+            var newRequirements = sourceRequirements.Select(r => new NEW_REQUIREMENT
+            {
+                Requirement_Title = r.Requirement_Title,
+                Requirement_Text = r.Requirement_Text,
+                Supplemental_Info = r.Supplemental_Info,
+                Standard_Category = r.Standard_Category,
+                Standard_Sub_Category = r.Standard_Sub_Category,
+                Weight = r.Weight,
+                Implementation_Recommendations = r.Implementation_Recommendations,
+                Original_Set_Name = destinationSetName,
+                NCSF_Cat_Id = r.NCSF_Cat_Id,
+                NCSF_Number = r.NCSF_Number,
+                Ranking = r.Ranking,
+                Question_Group_Heading_Id = r.Question_Group_Heading_Id,
+                ExaminationApproach = r.ExaminationApproach,
+                Old_Id_For_Copy = r.Requirement_Id
+            }).ToList();
+
+            if (newRequirements.Count > 0)
+            {
+                _context.Database.ExecuteSqlRaw("DBCC CHECKIDENT('NEW_REQUIREMENT', RESEED)");
+                _context.NEW_REQUIREMENT.AddRange(newRequirements);
+                _context.SaveChanges();
+            }
+        }
+
+
+        /// <summary>
+        /// Copies REQUIREMENT_SETS mappings using Old_Id_For_Copy to link new requirements.
+        /// </summary>
+        private void CopyRequirementSets(string sourceSetName, string destinationSetName)
+        {
+            // Get source requirement sequences
+            var sourceSequences = _context.REQUIREMENT_SETS
+                .Where(rs => rs.Set_Name == sourceSetName)
+                .ToDictionary(rs => rs.Requirement_Id, rs => rs.Requirement_Sequence);
+
+            // Get newly created requirements for destination set with their original IDs
+            var newRequirements = _context.NEW_REQUIREMENT
+                .Where(nr => nr.Original_Set_Name == destinationSetName && nr.Old_Id_For_Copy != null)
+                .ToList();
+
+            var requirementSetsToAdd = newRequirements
+                .Where(nr => sourceSequences.ContainsKey(nr.Old_Id_For_Copy.Value))
+                .Select(nr => new REQUIREMENT_SETS
+                {
+                    Requirement_Id = nr.Requirement_Id,
+                    Set_Name = destinationSetName,
+                    Requirement_Sequence = sourceSequences[nr.Old_Id_For_Copy.Value]
+                })
+                .ToList();
+
+            if (requirementSetsToAdd.Count > 0)
+            {
+                _context.REQUIREMENT_SETS.AddRange(requirementSetsToAdd);
+                _context.SaveChanges();
+            }
+        }
+
+
+        /// <summary>
+        /// Copies REQUIREMENT_LEVELS from source requirements to new requirements.
+        /// </summary>
+        private void CopyRequirementLevels(string sourceSetName, string destinationSetName)
+        {
+            // Get new requirements with their Old_Id_For_Copy mappings
+            var newRequirements = _context.NEW_REQUIREMENT
+                .Where(nr => nr.Original_Set_Name == destinationSetName && nr.Old_Id_For_Copy != null)
+                .ToDictionary(nr => nr.Old_Id_For_Copy.Value, nr => nr.Requirement_Id);
+
+            // Get source requirement levels
+            var sourceLevels = (from rs in _context.REQUIREMENT_SETS
+                                join rl in _context.REQUIREMENT_LEVELS on rs.Requirement_Id equals rl.Requirement_Id
+                                where rs.Set_Name == sourceSetName
+                                select rl).ToList();
+
+            var levelsToAdd = sourceLevels
+                .Where(sl => newRequirements.ContainsKey(sl.Requirement_Id))
+                .Select(sl => new REQUIREMENT_LEVELS
+                {
+                    Requirement_Id = newRequirements[sl.Requirement_Id],
+                    Level_Type = sl.Level_Type,
+                    Standard_Level = sl.Standard_Level
+                })
+                .ToList();
+
+            if (levelsToAdd.Count > 0)
+            {
+                _context.REQUIREMENT_LEVELS.AddRange(levelsToAdd);
+                _context.SaveChanges();
+            }
+        }
+
+
+        /// <summary>
+        /// Copies REQUIREMENT_QUESTIONS_SETS mappings, avoiding duplicates.
+        /// </summary>
+        private void CopyRequirementQuestionsSets(string sourceSetName, string destinationSetName)
+        {
+            // Get new requirements with their Old_Id_For_Copy mappings
+            var newRequirements = _context.NEW_REQUIREMENT
+                .Where(nr => nr.Original_Set_Name == destinationSetName && nr.Old_Id_For_Copy != null)
+                .ToDictionary(nr => nr.Old_Id_For_Copy.Value, nr => nr.Requirement_Id);
+
+            // Get existing question mappings for destination set to avoid duplicates
+            var existingMappings = _context.REQUIREMENT_QUESTIONS_SETS
+                .Where(rqs => rqs.Set_Name == destinationSetName)
+                .Select(rqs => rqs.Question_Id)
+                .ToHashSet();
+
+            // Get source requirement-question mappings
+            var sourceRqs = _context.REQUIREMENT_QUESTIONS_SETS
+                .Where(rqs => rqs.Set_Name == sourceSetName)
+                .ToList();
+
+            var mappingsToAdd = sourceRqs
+                .Where(rqs => newRequirements.ContainsKey(rqs.Requirement_Id) && !existingMappings.Contains(rqs.Question_Id))
+                .Select(rqs => new REQUIREMENT_QUESTIONS_SETS
+                {
+                    Question_Id = rqs.Question_Id,
+                    Requirement_Id = newRequirements[rqs.Requirement_Id],
+                    Set_Name = destinationSetName
+                })
+                .ToList();
+
+            if (mappingsToAdd.Count > 0)
+            {
+                _context.REQUIREMENT_QUESTIONS_SETS.AddRange(mappingsToAdd);
+                _context.SaveChanges();
+            }
+        }
+
+
+        /// <summary>
+        /// Copies NEW_QUESTION_SETS mappings, avoiding duplicates.
+        /// </summary>
+        private void CopyQuestionSets(string sourceSetName, string destinationSetName)
+        {
+            // Get existing question-set mappings in destination to avoid duplicates
+            var existingQuestionIds = _context.NEW_QUESTION_SETS
+                .Where(nqs => nqs.Set_Name == destinationSetName)
+                .Select(nqs => nqs.Question_Id)
+                .ToHashSet();
+
+            // Get source question-set mappings
+            var sourceQuestions = _context.NEW_QUESTION_SETS
+                .Where(nqs => nqs.Set_Name == sourceSetName)
+                .Select(nqs => nqs.Question_Id)
+                .ToList();
+
+            var questionSetsToAdd = sourceQuestions
+                .Where(qid => !existingQuestionIds.Contains(qid))
+                .Select(qid => new NEW_QUESTION_SETS
+                {
+                    Set_Name = destinationSetName,
+                    Question_Id = qid
+                })
+                .ToList();
+
+            if (questionSetsToAdd.Count > 0)
+            {
+                _context.Database.ExecuteSqlRaw("DBCC CHECKIDENT('NEW_QUESTION_SETS', RESEED)");
+                _context.NEW_QUESTION_SETS.AddRange(questionSetsToAdd);
+                _context.SaveChanges();
+            }
+        }
+
+
+        /// <summary>
+        /// Copies NEW_QUESTION_LEVELS for newly added question sets.
+        /// </summary>
+        private void CopyQuestionLevels(string sourceSetName, string destinationSetName)
+        {
+            // Get source question set IDs with their levels
+            var sourceLevels = (from nqs in _context.NEW_QUESTION_SETS
+                                join nql in _context.NEW_QUESTION_LEVELS on nqs.New_Question_Set_Id equals nql.New_Question_Set_Id
+                                where nqs.Set_Name == sourceSetName
+                                select new { nqs.Question_Id, nql.Universal_Sal_Level })
+                                .Distinct()
+                                .ToList();
+
+            // Get destination question sets that don't have levels yet
+            var destQuestionSets = _context.NEW_QUESTION_SETS
+                .Where(nqs => nqs.Set_Name == destinationSetName)
+                .ToList();
+
+            var destQuestionSetIds = destQuestionSets.Select(dqs => dqs.New_Question_Set_Id).ToList();
+
+            var existingDestLevels = _context.NEW_QUESTION_LEVELS
+                .Where(nql => destQuestionSetIds.Contains(nql.New_Question_Set_Id))
+                .Select(nql => nql.New_Question_Set_Id)
+                .ToHashSet();
+
+            // Only add levels for question sets that don't already have levels
+            var questionSetsWithoutLevels = destQuestionSets
+                .Where(nqs => !existingDestLevels.Contains(nqs.New_Question_Set_Id))
+                .ToDictionary(nqs => nqs.Question_Id, nqs => nqs.New_Question_Set_Id);
+
+            var levelsToAdd = sourceLevels
+                .Where(sl => questionSetsWithoutLevels.ContainsKey(sl.Question_Id))
+                .Select(sl => new NEW_QUESTION_LEVELS
+                {
+                    New_Question_Set_Id = questionSetsWithoutLevels[sl.Question_Id],
+                    Universal_Sal_Level = sl.Universal_Sal_Level
+                })
+                .ToList();
+
+            if (levelsToAdd.Count > 0)
+            {
+                _context.NEW_QUESTION_LEVELS.AddRange(levelsToAdd);
+                _context.SaveChanges();
+            }
+        }
+
+
+        /// <summary>
+        /// Copies the structure of an existing set into a new one.
         /// </summary>
         public SetDetail CloneSet(string setName)
         {
@@ -405,16 +766,17 @@ namespace CSETWebCore.Business.ModuleBuilder
                 dbSet.Set_Category_Id = set.SetCategory == 0 ? null : set.SetCategory;
                 dbSet.Is_Custom = set.IsCustom;
                 dbSet.Is_Displayed = set.IsDisplayed;
-
-                var gallItem = _context.GALLERY_ITEM.Where(x => x.Configuration_Setup.Contains($"[\"{originalSet.Set_Name}\"]")).FirstOrDefault();
-
-                gallItem.Description = gallDescription;
-                gallItem.Title = dbSet.Full_Name;
-
                 _context.SETS.Update(dbSet);
                 _context.SaveChanges();
 
-                _context.GALLERY_ITEM.Update(gallItem);
+                var gallItem = _context.GALLERY_ITEM.Where(x => x.Configuration_Setup.Contains($"[\"{originalSet.Set_Name}\"]")).FirstOrDefault();
+
+                if (gallItem != null)
+                {
+                    gallItem.Description = gallDescription;
+                    gallItem.Title = dbSet.Full_Name;
+                    _context.GALLERY_ITEM.Update(gallItem);
+                }
             }
 
             _context.SaveChanges();
@@ -680,30 +1042,32 @@ namespace CSETWebCore.Business.ModuleBuilder
 
 
             // Add question to set
-            NEW_QUESTION_SETS nqs = new NEW_QUESTION_SETS
+            if (!_context.NEW_QUESTION_SETS.Any(x => x.Question_Id == q.Question_Id && x.Set_Name == request.SetName))
             {
-                Question_Id = q.Question_Id,
-                Set_Name = request.SetName
-            };
-
-            _context.NEW_QUESTION_SETS.Add(nqs);
-
-            _context.SaveChanges();
-
-
-            // Define SALs
-            foreach (string level in request.SalLevels)
-            {
-                NEW_QUESTION_LEVELS nql = new NEW_QUESTION_LEVELS
+                NEW_QUESTION_SETS nqs = new NEW_QUESTION_SETS
                 {
-                    New_Question_Set_Id = nqs.New_Question_Set_Id,
-                    Universal_Sal_Level = level
+                    Question_Id = q.Question_Id,
+                    Set_Name = request.SetName
                 };
 
-                _context.NEW_QUESTION_LEVELS.Add(nql);
-            }
+                _context.Database.ExecuteSqlRaw("DBCC CHECKIDENT('NEW_QUESTION_SETS', RESEED)");
+                _context.NEW_QUESTION_SETS.Add(nqs);
+                _context.SaveChanges();
 
-            _context.SaveChanges();
+                // Define SALs
+                foreach (string level in request.SalLevels)
+                {
+                    NEW_QUESTION_LEVELS nql = new NEW_QUESTION_LEVELS
+                    {
+                        New_Question_Set_Id = nqs.New_Question_Set_Id,
+                        Universal_Sal_Level = level
+                    };
+
+                    _context.NEW_QUESTION_LEVELS.Add(nql);
+                }
+
+                _context.SaveChanges();
+            }
         }
 
 
@@ -740,18 +1104,24 @@ namespace CSETWebCore.Business.ModuleBuilder
 
 
             // Attach this question to the Set
-            NEW_QUESTION_SETS nqs = new NEW_QUESTION_SETS
+            var existingNqs = _context.NEW_QUESTION_SETS
+                .FirstOrDefault(x => x.Question_Id == request.QuestionID && x.Set_Name == request.SetName);
+
+            if (existingNqs == null)
             {
-                Question_Id = request.QuestionID,
-                Set_Name = request.SetName
-            };
+                existingNqs = new NEW_QUESTION_SETS
+                {
+                    Question_Id = request.QuestionID,
+                    Set_Name = request.SetName
+                };
 
-            _context.NEW_QUESTION_SETS.Add(nqs);
-            _context.SaveChanges();
-
+                _context.Database.ExecuteSqlRaw("DBCC CHECKIDENT('NEW_QUESTION_SETS', RESEED)");
+                _context.NEW_QUESTION_SETS.Add(existingNqs);
+                _context.SaveChanges();
+            }
 
             // SAL levels
-            var nqls = _context.NEW_QUESTION_LEVELS.Where(l => l.New_Question_Set_Id == nqs.New_Question_Set_Id);
+            var nqls = _context.NEW_QUESTION_LEVELS.Where(l => l.New_Question_Set_Id == existingNqs.New_Question_Set_Id);
             foreach (NEW_QUESTION_LEVELS l in nqls)
             {
                 _context.NEW_QUESTION_LEVELS.Remove(l);
@@ -762,7 +1132,7 @@ namespace CSETWebCore.Business.ModuleBuilder
             {
                 NEW_QUESTION_LEVELS nql = new NEW_QUESTION_LEVELS
                 {
-                    New_Question_Set_Id = nqs.New_Question_Set_Id,
+                    New_Question_Set_Id = existingNqs.New_Question_Set_Id,
                     Universal_Sal_Level = l
                 };
 
@@ -960,8 +1330,6 @@ namespace CSETWebCore.Business.ModuleBuilder
 
 
             // Then, include a multi-part LIKE search with the supplied words (search terms)
-            StringBuilder sbWhereClause = new StringBuilder();
-
             List<string> searchTerms = new List<string>();
 
             // pull out any quoted literals as a single term
@@ -976,18 +1344,19 @@ namespace CSETWebCore.Business.ModuleBuilder
             searchParms.SearchTerms = Regex.Replace(searchParms.SearchTerms, pattern, "");
 
             searchTerms.AddRange(new List<string>(searchParms.SearchTerms.Split(' ')));
+
+            // Start with all questions and apply LIKE filter for each search term using LINQ
+            var questions = _context.NEW_QUESTION.AsQueryable();
             foreach (string term in searchTerms)
             {
-                if (term != "")
+                if (!string.IsNullOrEmpty(term))
                 {
-                    sbWhereClause.AppendFormat("[Simple_Question] like '%{0}%' and ", term.Replace('*', '%').Replace("\'", "''"));
+                    string searchTerm = term.Replace('*', '%');
+                    questions = questions.Where(q => EF.Functions.Like(q.Simple_Question, $"%{searchTerm}%"));
                 }
             }
 
-            string whereClause = sbWhereClause.ToString();
-            whereClause = whereClause.Substring(0, whereClause.Length - 5);
-
-            var hits2 = _context.NEW_QUESTION.FromSqlRaw("SELECT * FROM [NEW_QUESTION] where " + whereClause).ToList();
+            var hits2 = questions.ToList();
 
             var hits3 = from q in hits2
                         join usch in _context.UNIVERSAL_SUB_CATEGORY_HEADINGS on q.Heading_Pair_Id equals usch.Heading_Pair_Id
@@ -1233,6 +1602,12 @@ namespace CSETWebCore.Business.ModuleBuilder
             List<NEW_REQUIREMENT> reqs = new List<NEW_REQUIREMENT>();
 
             var set = _context.SETS.Where(x => x.Set_Name == setName).FirstOrDefault();
+
+            if (set == null)
+            {
+                return response;
+            }
+
             response.SetFullName = set.Full_Name;
             response.SetShortName = set.Short_Name;
             response.SetDescription = set.Standard_ToolTip;
@@ -1501,7 +1876,7 @@ namespace CSETWebCore.Business.ModuleBuilder
             {
                 sourceList.Add(new ReferenceDoc
                 {
-                    SectionRef = reff.Section_Ref,
+                    SectionRef = reff.Section_Ref.Trim(),
                     ID = reff.Gen_File_Id,
                     Title = reff.Gen_File.Title,
                     Name = reff.Gen_File.Name,
@@ -1513,6 +1888,7 @@ namespace CSETWebCore.Business.ModuleBuilder
                     Summary = reff.Gen_File.Summary,
                     Description = reff.Gen_File.Description,
                     Comments = reff.Gen_File.Comments,
+                    Language = reff.Gen_File.Language,
                 });
             }
 
@@ -1525,7 +1901,7 @@ namespace CSETWebCore.Business.ModuleBuilder
             {
                 resourceList.Add(new ReferenceDoc
                 {
-                    SectionRef = reff.Section_Ref,
+                    SectionRef = reff.Section_Ref.Trim(),
                     ID = reff.Gen_File_Id,
                     Title = reff.Gen_File.Title,
                     Name = reff.Gen_File.Name,
@@ -1537,6 +1913,8 @@ namespace CSETWebCore.Business.ModuleBuilder
                     Summary = reff.Gen_File.Summary,
                     Description = reff.Gen_File.Description,
                     Comments = reff.Gen_File.Comments,
+                    Language = reff.Gen_File.Language,
+
                 });
             }
 
@@ -1795,7 +2173,7 @@ namespace CSETWebCore.Business.ModuleBuilder
                         {
                             Gen_File_Id = docId,
                             Requirement_Id = requirementId,
-                            Section_Ref = bookmark.TrimStart('#'), 
+                            Section_Ref = bookmark.TrimStart('#'),
                             Source = true
                         };
                         _context.REQUIREMENT_REFERENCES.Add(reqref);
@@ -1880,7 +2258,8 @@ namespace CSETWebCore.Business.ModuleBuilder
                     File_Size = file.FileSize,
                     Doc_Num = "NONE",
                     Short_Name = "(no short name)",
-                    Data = file.FileBytes
+                    Data = file.FileBytes,
+                    Is_Uploaded = true
                 };
                 _context.GEN_FILE.Add(gf);
                 _context.SaveChanges();

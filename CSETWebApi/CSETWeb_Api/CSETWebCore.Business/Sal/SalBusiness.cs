@@ -1,10 +1,9 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
 using System.Linq;
 using System.Globalization;
 using CSETWebCore.Interfaces.Helpers;
@@ -100,7 +99,7 @@ namespace CSETWebCore.Business.Sal
         /// 
         /// </summary>
         /// <param name="assessmentId"></param>
-        public void SetDefaultSAL_IfNotSet(int assessmentId)
+        public void SetDefaultSalIfNotSet(int assessmentId)
         {
             if (_context.STANDARD_SELECTION.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault() == null)
             {
@@ -113,7 +112,7 @@ namespace CSETWebCore.Business.Sal
         /// 
         /// </summary>
         /// <param name="assessmentId"></param>
-        public void SetDefaultSALs(int assessmentId, string level = "Low")
+        public void SetDefaultSal(int assessmentId, string level = "Low")
         {
             SetDefault(assessmentId, level);
         }
@@ -126,7 +125,7 @@ namespace CSETWebCore.Business.Sal
         public void SetDefault(int assessmentId, string level = "Low")
         {
             TextInfo ti = new CultureInfo("en-US", false).TextInfo;
-            level = ti.ToTitleCase(level);
+            level = ti.ToTitleCase(level.ToLower());
 
             TinyMapper.Bind<STANDARD_SELECTION, Sals>();
             TinyMapper.Bind<Sals, STANDARD_SELECTION>();

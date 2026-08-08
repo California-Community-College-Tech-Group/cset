@@ -102,6 +102,9 @@ public partial class GEN_FILE
 
     public bool Is_Uploaded { get; set; }
 
+    [StringLength(50)]
+    public string Language { get; set; }
+
     [ForeignKey("Doc_Num")]
     [InverseProperty("GEN_FILE")]
     public virtual FILE_REF_KEYS Doc_NumNavigation { get; set; }
@@ -118,10 +121,10 @@ public partial class GEN_FILE
 
     [InverseProperty("Gen_File")]
     public virtual ICollection<MATURITY_REFERENCES> MATURITY_REFERENCES { get; set; } = new List<MATURITY_REFERENCES>();
-    
+
     [InverseProperty("Gen_File")]
     public virtual ICollection<REQUIREMENT_REFERENCES> REQUIREMENT_REFERENCES { get; set; } = new List<REQUIREMENT_REFERENCES>();
-    
+
     [InverseProperty("Gen_File")]
     public virtual ICollection<SET_FILES> SET_FILES { get; set; } = new List<SET_FILES>();
 }

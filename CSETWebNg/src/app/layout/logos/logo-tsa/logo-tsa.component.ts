@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,9 +24,10 @@
 import { Component, Input, OnInit } from '@angular/core';
 
 @Component({
-  selector: 'app-logo-tsa',
-  templateUrl: './logo-tsa.component.html',
-  styleUrls: ['./logo-tsa.component.scss']
+    selector: 'app-logo-tsa',
+    templateUrl: './logo-tsa.component.html',
+    styleUrls: ['./logo-tsa.component.scss'],
+    standalone: false
 })
 export class LogoTsaComponent implements OnInit {
 
@@ -58,11 +59,11 @@ export class LogoTsaComponent implements OnInit {
     //this.logoWidth = this.logoHeight * 4.28;
 
     if (this.mode == 'white') {
-      this.color1 = 'fill-primary';
+      this.color1 = 'cset-logo-fill-color';
       this.color2 = 'fill-white';
     } else {
       this.color1 = 'fill-white';
-      this.color2 = 'fill-primary';
+      this.color2 = 'cset-logo-fill-color';
     }
   }
 

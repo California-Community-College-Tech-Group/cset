@@ -1,12 +1,11 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Helpers.ReportWidgets;
-using CSETWebCore.Interfaces.AdminTab;
 using CSETWebCore.Interfaces.Assessment;
 using CSETWebCore.Interfaces.Demographic;
 using CSETWebCore.Interfaces.Helpers;
@@ -22,6 +21,7 @@ using System.Xml.Linq;
 using System.Xml.XPath;
 using System.Collections.Generic;
 using System.Linq;
+using CSETWebCore.Model.Maturity;
 
 namespace CSETWebCore.Api.Controllers
 {
@@ -35,13 +35,12 @@ namespace CSETWebCore.Api.Controllers
         private readonly IAssessmentBusiness _assessment;
         private readonly IDemographicBusiness _demographic;
         private readonly IAssessmentUtil _assessmentUtil;
-        private readonly IAdminTabBusiness _adminTabBusiness;
         private readonly IReportsDataBusiness _report;
         private readonly CSETContext _context;
 
         public ReportsCmuController(ITokenManager token, IAssessmentBusiness assessment,
           IDemographicBusiness demographic, IReportsDataBusiness report,
-          IAssessmentUtil assessmentUtil, IAdminTabBusiness admin,
+          IAssessmentUtil assessmentUtil,
           ICmuScoringHelper cmuScoringHelper, CSETContext context)
         {
             _token = token;
@@ -49,7 +48,6 @@ namespace CSETWebCore.Api.Controllers
             _demographic = demographic;
             _report = report;
             _assessmentUtil = assessmentUtil;
-            _adminTabBusiness = admin;
             _context = context;
             _scoring = cmuScoringHelper;
         }
@@ -78,8 +76,9 @@ namespace CSETWebCore.Api.Controllers
             var demographics = _demographic.GetDemographics(assessmentId);
             _report.SetReportsAssessmentId(assessmentId);
 
-            var biz = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-            var modelXml = biz.GetMaturityStructureAsXml(assessmentId, true);
+            var biz = new MaturityBusiness(_context, _assessmentUtil);
+            var options = new StructureOptions() { IncludeQuestionText = true, IncludeSupplemental = true };
+            var modelXml = biz.GetMaturityStructureAsXml(assessmentId, options);
 
             var deficiencyData = new MaturityBasicReportData()
             {
@@ -100,6 +99,29 @@ namespace CSETWebCore.Api.Controllers
             viewModel.Structure = JsonConvert.DeserializeObject(Helpers.CustomJsonWriter.Serialize(modelXml.Root));
 
             return Ok(viewModel);
+        }
+
+
+        /// <summary>
+        /// Returns HTML content with proper security headers to prevent XSS.
+        /// </summary>
+        private IActionResult SecureHtmlContent(string content)
+        {
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["X-Frame-Options"] = "DENY";
+            Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
+            return Content(content, "text/html; charset=utf-8");
+        }
+
+
+        /// <summary>
+        /// Returns SVG content with proper security headers to prevent XSS.
+        /// </summary>
+        private IActionResult SecureSvgContent(string content)
+        {
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["Content-Security-Policy"] = "default-src 'none'";
+            return Content(content, "image/svg+xml; charset=utf-8");
         }
 
 
@@ -293,6 +315,17 @@ namespace CSETWebCore.Api.Controllers
 
             _scoring.InstantiateScoringHelper(assessmentId);
 
+            // Validate domain parameter to prevent XPath injection and XSS
+            if (string.IsNullOrWhiteSpace(domain) || !System.Text.RegularExpressions.Regex.IsMatch(domain, @"^[a-zA-Z0-9_-]+$"))
+            {
+                return BadRequest("Invalid domain parameter");
+            }
+
+            // Validate mil parameter if provided to prevent XPath injection and XSS
+            if (mil != null && !System.Text.RegularExpressions.Regex.IsMatch(mil, @"^[a-zA-Z0-9_-]+$"))
+            {
+                return BadRequest("Invalid mil parameter");
+            }
 
             var xPath = $"//Domain[@abbreviation='{domain}']";
             if (mil != null)
@@ -306,15 +339,15 @@ namespace CSETWebCore.Api.Controllers
                 return NotFound();
             }
 
-            // the MilHeatMap class works for Domains as well.  
+            // the MilHeatMap class works for Domains as well.
             var heatmap = new MilHeatMap(xDomain, true, false);
             if (scale != null)
             {
                 heatmap.Scale((double)scale);
             }
 
-            // return the svg
-            return Content(heatmap.ToString(), "image/svg+xml");
+            // return the svg with security headers
+            return SecureSvgContent(heatmap.ToString());
         }
 
 
@@ -327,7 +360,7 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/cmu/blocklegend")]
         public IActionResult GetBlockLegend(bool includeGoal = true)
         {
-            return Content(new BlockLegend(includeGoal).ToString(), "text/html");
+            return SecureHtmlContent(new BlockLegend(includeGoal).ToString());
         }
 
 
@@ -340,7 +373,7 @@ namespace CSETWebCore.Api.Controllers
 
         public IActionResult GetFullAnswerDistribHtml()
         {
-            return Content(GetTotalBarChart(), "text/html");
+            return SecureHtmlContent(GetTotalBarChart());
         }
 
         /// <summary>
@@ -352,7 +385,7 @@ namespace CSETWebCore.Api.Controllers
 
         public IActionResult GetMil1FullAnswerDistribHtml()
         {
-            return Content(GetMil1TotalBarChart(), "text/html");
+            return SecureHtmlContent(GetMil1TotalBarChart());
         }
 
 
@@ -400,7 +433,13 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/cmu/mil1PerformanceSummaryLegend")]
         public IActionResult getMil1PerformanceSummaryLegend([FromQuery] string configuration = "")
         {
-            return Content(GetPerformanceSummaryLegend(configuration), "text/html");
+            // Validate configuration parameter to prevent XSS
+            if (configuration != null && !System.Text.RegularExpressions.Regex.IsMatch(configuration, @"^[a-zA-Z0-9_\-,\s]*$"))
+            {
+                return BadRequest("Invalid configuration parameter");
+            }
+
+            return SecureHtmlContent(GetPerformanceSummaryLegend(configuration));
         }
 
         /// <summary>
@@ -411,7 +450,7 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/cmu/mil1PerformanceLegend")]
         public IActionResult GetMil1PerformanceLegend()
         {
-            return Content(new MIL1PerformanceLegend().ToString(), "text/html");
+            return SecureHtmlContent(new MIL1PerformanceLegend().ToString());
         }
 
 
@@ -485,7 +524,7 @@ namespace CSETWebCore.Api.Controllers
             var bciAll = new BarChartInput() { Height = 80, Width = 100 };
             bciAll.IncludePercentFirstBar = true;
             bciAll.AnswerCounts = new List<int> { distAll.Green, distAll.Yellow, distAll.Red };
-            return Content(new ScoreBarChart(bciAll).ToString(), "text/html");
+            return SecureHtmlContent(new ScoreBarChart(bciAll).ToString());
         }
 
 

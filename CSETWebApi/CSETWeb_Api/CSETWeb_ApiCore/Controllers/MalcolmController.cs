@@ -1,33 +1,21 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using CSETWebCore.Business.Malcolm;
 using CSETWebCore.Api.Error;
-using CSETWebCore.Business.Diagram;
-using CSETWebCore.Business.Merit;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Malcolm;
 using CSETWebCore.Model.Malcolm;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing.Constraints;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using DocumentFormat.OpenXml.Bibliography;
-using DocumentFormat.OpenXml.Drawing;
 using CSETWebCore.Interfaces;
 using System.Threading.Tasks;
-using System.Net;
-using NPOI.HPSF;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace CSETWebCore.Api.Controllers
 {
@@ -68,16 +56,16 @@ namespace CSETWebCore.Api.Controllers
                 _diagramManager.CreateMalcolmDiagram(assessmentId, processedData);
                 return Ok();
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
-                if(ex.InnerException == null)
+                if (ex.InnerException == null)
                 {
                     List<MalcolmUploadError> errors = new List<MalcolmUploadError>();
                     MalcolmUploadError error = new MalcolmUploadError(IPAddress, 400, ex.Message);
                     errors.Add(error);
                     return Ok(errors);
                 }
-                else if(ex.InnerException.Message== "A task was canceled.")
+                else if (ex.InnerException.Message == "A task was canceled.")
                 {
                     List<MalcolmUploadError> errors = new List<MalcolmUploadError>();
                     MalcolmUploadError error = new MalcolmUploadError(IPAddress, 400, "Could not contact the Malcolm host.\nCheck to see that Malcolm is available to and can be connected to from this computer.");
@@ -91,7 +79,7 @@ namespace CSETWebCore.Api.Controllers
                     errors.Add(error);
                     return Ok(errors);
                 }
-        
+
 
             }
         }
@@ -159,7 +147,7 @@ namespace CSETWebCore.Api.Controllers
             }
         }
 
-        
+
 
         [HttpGet]
         [Route("api/getMalcolmAnswers")]

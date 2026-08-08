@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -51,23 +51,5 @@ export class ConversionService {
 
       this.initialized = true;
     }
-  }
-
-  /**
-   * 
-   */
-  isEntryCfAssessment() {
-    return this.http.get(this.apiUrl + 'convert/cf/entry');
-  }
-  isEntryCfAssessments(assessmentIds: number[]) {
-    return this.http.post(this.apiUrl + 'convert/cf/entrys', assessmentIds);
-  }
-
-  /**
-    * Converts a Cyber Florida "entry" assessment to a full assessment
-    * with 
-    */
-  convertCfSub() {
-    return this.http.get(this.apiUrl + 'convert/cf');
   }
 }

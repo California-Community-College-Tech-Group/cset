@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,30 +24,35 @@
 import { Component, Inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ConfigService } from '../../services/config.service';
-import { Answer } from '../../models/questions.model';
+import { Answer, AnswerQuestionResponse } from '../../models/questions.model';
 import { QuestionsService } from '../../services/questions.service';
+import { Utilities } from '../../services/utilities.service';
 
 @Component({
   selector: 'component-override',
   templateUrl: './component-override.component.html',
   // eslint-disable-next-line
   host: { class: 'd-flex flex-column flex-11a' },
-  // styleUrls: ['./component-override.component.scss']
+  standalone: false
 })
 export class ComponentOverrideComponent {
 
   questions: any[] = [];
   loading: boolean = true;
   questionChanged: boolean;
-  private _timeoutId: NodeJS.Timeout;
 
   /**
    * Constructor.
    */
-  constructor(private dialog: MatDialogRef<ComponentOverrideComponent>,
-    public configSvc: ConfigService, public questionsSvc: QuestionsService,
+  constructor(
+    private dialog: MatDialogRef<ComponentOverrideComponent>,
+    public configSvc: ConfigService,
+    public questionsSvc: QuestionsService,
+    public utilitiesSvc: Utilities,
     @Inject(MAT_DIALOG_DATA) public data: any) {
-    dialog.beforeClosed().subscribe(() => dialog.close(this.questionChanged));
+    dialog.beforeClosed().subscribe(() => this.broadcastQuestionOverride());
+
+    this.questions = null;
     this.questionsSvc.getOverrideQuestions(data.myQuestion.questionId,
       data.component_Symbol_Id).subscribe((x: any) => {
         this.questions = x;
@@ -61,8 +66,8 @@ export class ComponentOverrideComponent {
   }
 
   /**
- * 
- * @param ans 
+ *
+ * @param ans
  */
   showThisOption(ans: string) {
     if (!this.questionsSvc.questions) {
@@ -77,7 +82,9 @@ export class ComponentOverrideComponent {
       newAnswerValue = "U";
     }
 
-    q.answer_Text = newAnswerValue;
+    if (!!newAnswerValue) {
+      q.answer_Text = newAnswerValue;
+    }
 
     q.question_Number = this.data.myQuestion.displayNumber;
 
@@ -102,10 +109,20 @@ export class ComponentOverrideComponent {
     // update the master question structure
     this.questionsSvc.setAnswerInQuestionList(q.question_Id, q.answer_Id, q.answer_Text);
 
-    this.questionsSvc.storeAnswer(answer).subscribe();
+    this.questionsSvc.storeAnswer(answer)
+      .subscribe((resp: AnswerQuestionResponse) => {
+        q.answer_Id = resp.answerId;
+        if (resp.detailsChanged) {
+          this.questionsSvc.emitRefreshQuestionDetails(answer.questionId);
+        }
+      });
+
     this.questionChanged = true;
   }
 
+  broadcastQuestionOverride() {
+    this.questionsSvc.questionOverrideSubject.next(true);
+  }
 
   close() {
     return this.dialog.close(this.questionChanged);

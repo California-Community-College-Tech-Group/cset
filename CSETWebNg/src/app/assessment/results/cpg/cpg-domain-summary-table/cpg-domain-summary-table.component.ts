@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,13 +24,15 @@
 import { Component, Input, OnInit } from '@angular/core';
 
 @Component({
-  selector: 'app-cpg-domain-summary-table',
-  templateUrl: './cpg-domain-summary-table.component.html'
+    selector: 'app-cpg-domain-summary-table',
+    templateUrl: './cpg-domain-summary-table.component.html',
+    standalone: false,
+    styleUrls: ['../../../../reports/reports.scss']
 })
 export class CpgDomainSummaryTableComponent implements OnInit {
 
   @Input()
-  data: any[];
+  data!: any[];
 
   @Input()
   inReport: boolean = false;

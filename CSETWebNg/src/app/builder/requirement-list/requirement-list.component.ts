@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -31,10 +31,11 @@ import { ConfirmComponent } from '../../dialogs/confirm/confirm.component';
 import { AlertComponent } from '../../dialogs/alert/alert.component';
 
 @Component({
-  selector: 'app-requirement-list',
-  templateUrl: './requirement-list.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a w-100' }
+    selector: 'app-requirement-list',
+    templateUrl: './requirement-list.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a w-100' },
+    standalone: false
 })
 export class RequirementListComponent implements OnInit {
 
@@ -80,7 +81,7 @@ export class RequirementListComponent implements OnInit {
         this.categories = data.categories;
         this.subcategories = data.subcategories;
       },
-      error => console.log('Categories load Error: ' + (<Error>error).message)
+      error => console.error('Categories load Error: ' + (<Error>error).message)
     );
   }
 
@@ -125,7 +126,7 @@ export class RequirementListComponent implements OnInit {
           .open(AlertComponent, { data: { title: "Error removing requirement from set" } })
           .afterClosed()
           .subscribe();
-        console.log(
+        console.error(
           "Error removing requirement: " + JSON.stringify(r)
         );
       }
@@ -207,7 +208,7 @@ export class RequirementListComponent implements OnInit {
 
             this.setBuilderSvc.navRequirementDetail(r.requirementID);
           },
-            error => console.log(error.message)
+            error => console.error(error.message)
           );
 
         } else {

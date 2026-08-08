@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -14,10 +14,13 @@ using Microsoft.AspNetCore.Mvc;
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using Ionic.Zip;
+using CSETWebCore.Business.Authorization;
+using ICSharpCode.SharpZipLib.Zip;
+
 
 namespace CSETWebCore.Api.Controllers
 {
+    [CsetAuthorize]
     public class AssessmentImportController : ControllerBase
     {
         private ITokenManager _tokenManager;
@@ -38,7 +41,6 @@ namespace CSETWebCore.Api.Controllers
         }
 
         [HttpGet]
-        //  [CSETAuthorize]
         [Route("api/assessment/legacy/import/installed")]
         public IActionResult LegacyImportIsInstalled()
         {
@@ -47,7 +49,6 @@ namespace CSETWebCore.Api.Controllers
 
 
         [HttpPost]
-        // [CSETAuthorize]
         [Route("api/assessment/legacy/import")]
         public async Task<IActionResult> ImportLegacyAssessment()
         {
@@ -79,18 +80,17 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/assessment/import")]
         public async Task<IActionResult> ImportAssessment([FromHeader] string pwd)
         {
-            // should be multipart
             if (!MultipartRequestHelper.IsMultipartContentType(Request.ContentType))
             {
-                // unsupported media type
                 return StatusCode(415);
             }
-            var assessmentFile = Request.Form.Files[0];
 
+            var assessmentFile = Request.Form.Files[0];
             var currentUserId = _tokenManager.GetCurrentUserId();
             var accessKey = _tokenManager.GetAccessKey();
 
-            ZipEntry hint = null;
+            string passwordHint = null;
+
             try
             {
                 var formFiles = HttpContext.Request.Form.Files;
@@ -106,42 +106,54 @@ namespace CSETWebCore.Api.Controllers
                     file.CopyTo(target);
                     var bytes = target.ToArray();
 
-                    // Get the password hint, if there is one.
+                    // Get the password hint BEFORE attempting import
                     using (Stream fs = new MemoryStream(bytes))
                     {
-                        MemoryStream ms = new MemoryStream();
-                        ZipFile zip = ZipFile.Read(fs);
+                        var zip = new ZipFile(fs);
 
                         foreach (ZipEntry entry in zip)
                         {
-                            if (entry.FileName.Contains(".hint"))
+                            if (entry.Name.EndsWith(".hint", StringComparison.OrdinalIgnoreCase))
                             {
-                                hint = entry;
+                                // Extract just the hint part (remove .hint extension)
+                                passwordHint = Path.GetFileNameWithoutExtension(entry.Name);
+                                break;
                             }
                         }
                     }
 
-                    await _importManager.ProcessCSETAssessmentImport(bytes, currentUserId, accessKey, _context, pwd);
+                    // overwrite the assessment if instructed in the header
+                    bool.TryParse(Request.Headers["x-cset-overwrite"], out bool overwrite);
+
+                    await _importManager.ProcessCSETAssessmentImport(bytes, currentUserId, accessKey, _context, pwd, overwrite);
                 }
             }
             catch (Exception e)
             {
-                var returnMessage = "";
-
-                if (e.Message == "Exception of type 'Ionic.Zip.BadPasswordException' was thrown.")
+                if (e.Message == "No password available for encrypted stream")
                 {
-                    returnMessage = (hint == null) ? "Bad Password Exception" : "Bad Password Exception - " + hint.FileName;
-                    return StatusCode(423, returnMessage);
+                    // Return JSON instead of plain string
+                    return StatusCode(423, new
+                    {
+                        message = "File requires a password",
+                        hint = passwordHint ?? ""
+                    });
                 }
                 else if (e.Message == "The password did not match.")
                 {
-                    returnMessage = (hint == null) ? "Invalid Password" : "Invalid Password - " + hint.FileName;
-                    return StatusCode(406, returnMessage);
+                    // Return JSON instead of plain string
+                    return StatusCode(406, new
+                    {
+                        message = "Invalid password",
+                        hint = passwordHint ?? ""
+                    });
                 }
                 else if (e.Message == "Custom module not found")
                 {
-                    returnMessage = "Custom module not found";
-                    return StatusCode(404, returnMessage);
+                    return StatusCode(404, new
+                    {
+                        message = "Custom module not found"
+                    });
                 }
                 else
                 {

@@ -25,7 +25,7 @@
         "print": true
       },
       {
-        "linkUrl": "edmDeficiencyReport"
+        "linkUrl": "genDeficiencyReport?m=EDM"
       },
       {
         "linkUrl": "edmCommentsmarked"
@@ -34,21 +34,24 @@
   },
   {
     "title": "CMMC",
+    "reportList": []
+  },
+  {
+    "title": "CMMC2",
     "reportList": [
       {
-        "linkUrl": "executivecmmc"
+        "linkUrl": "executivecmmc2"
       },
       {
-        "linkUrl": "sitesummarycmmc"
+        "linkUrl": "cmmc2ScorecardReport"
       },
       {
-        "linkUrl": "cmmcDeficiencyReport"
+        "linkUrl": "cmmc2CommentsMarked"
       },
       {
-        "linkUrl": "cmmcCommentsMarked"
-      },
-      {
-        "linkUrl": "cmmcAltJustifications"
+        "exportUrl": "poam",
+        "icon": "export excel",
+        "disabledWhen": "cmmc level 1 not achieved"
       }
     ]
   },
@@ -67,6 +70,26 @@
     ]
   },
   {
+    "title": "CRE+",
+    "reportList": [
+      {
+        "linkUrl": "cre-final-report/22"
+      },
+      {
+        "linkUrl": "cre-final-report/23"
+      },
+      {
+        "linkUrl": "cre-final-report/24"
+      },
+      {
+        "linkUrl": "cre-general-report"
+      },
+      {
+        "linkUrl": "cre-detail-report"
+      }
+    ]
+  },
+  {
     "title": "VADR",
     "reportList": [
       {
@@ -77,6 +100,17 @@
       },
       {
         "linkUrl": "vadrOpenEndedReport"
+      }
+    ]
+  },
+  {
+    "title": "CISA VADR",
+    "reportList": [
+      {
+        "linkUrl": "cisaVadrReport"
+      },
+      {
+        "linkUrl": "cisaVadrObservations"
       }
     ]
   },
@@ -110,27 +144,6 @@
     "reportList": [
       {
         "linkUrl": "mvraReport"
-      }
-    ]
-  },
-  {
-    "title": "ISE",
-    "reportList": [
-      {
-        "linkUrl": "isemerit",
-        "disabled": false
-      },
-      {
-        "linkUrl": "iseexamination",
-        "disabled": false
-      },
-      {
-        "linkUrl": "iseansweredquestions",
-        "disabled": false
-      },
-      {
-        "linkUrl": "iseexaminer",
-        "disabled": false
       }
     ]
   },
@@ -190,20 +203,6 @@
     ]
   },
   {
-    "title": "CMMC2",
-    "reportList": [
-      {
-        "linkUrl": "executivecmmc2"
-      },
-      {
-        "linkUrl": "cmmc2DeficiencyReport"
-      },
-      {
-        "linkUrl": "cmmc2CommentsMarked"
-      }
-    ]
-  },
-  {
     "title": "CIS",
     "reportList": [
       {
@@ -237,22 +236,22 @@
     ]
   },
   {
-    "title": "ACET",
+    "title": "MOPhysical",
     "reportList": [
       {
-        "linkUrl": "acetexecutive"
+        "linkUrl": "physicalsummary"
       },
       {
-        "linkUrl": "acetgaps"
+        "linkUrl": "executive"
       },
       {
-        "linkUrl": "acetcommentsmarked"
+        "linkUrl": "sitesummary"
       },
       {
-        "linkUrl": "acetansweredquestions"
+        "linkUrl": "securityplan"
       },
       {
-        "linkUrl": "acetcompensatingcontrols"
+        "linkUrl": "detail"
       }
     ]
   },
@@ -270,6 +269,15 @@
       },
       {
         "linkUrl": "detail"
+      },
+      {
+        "linkUrl": "allAnsweredQuestions"
+      },
+      {
+        "linkUrl": "allMfrAndComments"
+      },
+      {
+        "linkUrl": "allReviewedQuestions"
       }
     ]
   }

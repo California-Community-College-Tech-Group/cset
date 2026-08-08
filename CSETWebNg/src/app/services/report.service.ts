@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,15 +24,12 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ConfigService } from './config.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { AuthenticationService } from './authentication.service';
 import { JwtParser } from '../helpers/jwt-parser';
 import { DateTime } from 'luxon';
-import { ConfigurableFocusTrap } from '@angular/cdk/a11y';
-import { AssessmentService } from './assessment.service';
-// import { NCUAService } from './ncua.service';
-import { ACETService } from './acet.service';
-import { ObservationsService } from './observations.service';
+import { FileExportService } from './file-export.service';
+
 
 const headers = {
   headers: new HttpHeaders().set('Content-Type', 'application/json'),
@@ -41,22 +38,25 @@ const headers = {
 @Injectable()
 export class ReportService {
   private initialized = false;
-  private apiUrl: string;
 
   confidentialityLevels: any[];
   confidentiality = '';
 
-  disableIseReportLinks: boolean = false;
+  private get apiUrl(): string {
+    return this.configSvc.apiUrl;
+  }
 
   /**
    *
    */
-  constructor(private http: HttpClient, 
-    private configSvc: ConfigService, private tSvc: TranslocoService,
-    private authSvc: AuthenticationService
+  constructor(
+    private http: HttpClient,
+    private configSvc: ConfigService,
+    private tSvc: TranslocoService,
+    private authSvc: AuthenticationService,
+    private fileExportSvc: FileExportService
   ) {
     if (!this.initialized) {
-      this.apiUrl = this.configSvc.apiUrl;
       this.initialized = true;
     }
 
@@ -93,7 +93,7 @@ export class ReportService {
     return this.http.get(this.apiUrl + 'reports/info');
   }
 
-  public getAggReport(reportId: string, aggId: number) {
+  getAggReport(reportId: string, aggId: number) {
     return this.http.get(this.apiUrl + 'reports/' + reportId + '?aggregationID=' + aggId);
   }
 
@@ -124,15 +124,8 @@ export class ReportService {
    *
    */
   getCRRSummary(): any {
-    this.http.get(this.configSvc.apiUrl + 'diagram/getimage').subscribe((val) => console.log(val));
+    this.http.get(this.configSvc.apiUrl + 'diagram/getimage').subscribe((val) => { });
     return this.http.get(this.configSvc.apiUrl + 'diagram/getimage');
-  }
-
-  /**
-   *
-   */
-  getHydroActionItemsReport() {
-    return this.http.get(this.configSvc.apiUrl + 'reports/getHydroActionItemsReport', headers);
   }
 
   /**
@@ -150,6 +143,13 @@ export class ReportService {
   }
 
   /**
+   * Gets the score structure to build a heatmap for a model
+   */
+  getHeatmap(modelId: number) {
+    return this.http.get<any[]>(this.configSvc.apiUrl + 'heatmap?modelId=' + modelId);
+  }
+
+  /**
    * Opens a new window/tab
    */
   clickReportLink(reportType: string, print: boolean = false) {
@@ -157,6 +157,19 @@ export class ReportService {
     localStorage.setItem('REPORT-' + reportType.toUpperCase(), print.toString());
     localStorage.setItem('report-confidentiality', this.confidentiality);
     window.open(url, '_blank');
+  }
+
+  /**
+   * 
+   */
+  clickExcelLink(reportType: string) {
+    if (reportType.toLowerCase() == 'poam') {
+      this.fileExportSvc.fetchAndSaveFile(this.configSvc.apiUrl + 'reports/poam/excelexport');
+    }
+
+    if (reportType.toLowerCase() == 'observations') {
+      this.fileExportSvc.fetchAndSaveFile(this.configSvc.apiUrl + 'reports/observations/excel');
+    }
   }
 
   /**
@@ -233,7 +246,7 @@ export class ReportService {
   }
 
   validateCisaAssessorFields() {
-    return this.http.get(this.configSvc.apiUrl + 'reports/CisaAssessorWorkflowValidateFields');
+    return this.http.get(this.configSvc.apiUrl + 'reports/cisa-assessor-workflow-validate-fields');
   }
 
   applyJwtOffset(d: DateTime, format: string) {
@@ -250,6 +263,17 @@ export class ReportService {
     }
   }
 
+  getStandardAnsweredQuestions() {
+    return this.http.get(this.configSvc.apiUrl + 'reports/getStandardAnsweredQuestions');
+  }
+
+  getStandardCommentsAndMfr() {
+    return this.http.get(this.configSvc.apiUrl + 'reports/getStandardCommentsAndMfr');
+  }
+
+  getReviewedQuestions() {
+    return this.http.get(this.configSvc.apiUrl + 'reports/getReviewedQuestions');
+  }
   /**
    * Switches that define what to show on Module Content Reports
    */

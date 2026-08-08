@@ -1,7 +1,6 @@
-import { ResourceLibraryService } from './../../../services/resource-library.service';
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,21 +26,24 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { OkayComponent } from '../../../dialogs/okay/okay.component';
 import { ConfirmComponent } from '../../../dialogs/confirm/confirm.component';
 // eslint-disable-next-line max-len
-import { ReferenceDocLink, QuestionDetailsContentViewModel, QuestionInformationTabData } from '../../../models/question-extras.model';
+import { ReferenceDocLink, QuestionDetailsContentViewModel, QuestionInformationTabData, QuestionDocument } from '../../../models/question-extras.model';
 import { Answer, Question } from '../../../models/questions.model';
 import { ConfigService } from '../../../services/config.service';
 import { FileUploadClientService } from '../../../services/file-client.service';
 import { ObservationsService } from '../../../services/observations.service';
 import { QuestionsService } from '../../../services/questions.service';
 import { AuthenticationService } from './../../../services/authentication.service';
-import { ObservationsComponent } from '../observations/observations.component';
-import { Observation } from '../observations/observations.model';
+import { ObservationDetailComponent } from '../observations/observation-detail.component';
+import { Observation, ObservationContact } from '../observations/observations.model';
 import { AssessmentService } from '../../../services/assessment.service';
 import { ComponentOverrideComponent } from '../../../dialogs/component-override/component-override.component';
 import { LayoutService } from '../../../services/layout.service';
-import { TranslocoService } from '@ngneat/transloco';
-import { CieService } from '../../../services/cie.service';
-
+import { TranslocoService } from '@jsverse/transloco';
+import { FileExportService } from '../../../services/file-export.service';
+import { firstValueFrom } from 'rxjs';
+import { ResourceLibraryService } from './../../../services/resource-library.service';
+import { ThemeService } from '../../../services/theme.service';
+import { FeedbackService } from '../../../services/feedback.service';
 
 
 @Component({
@@ -50,29 +52,28 @@ import { CieService } from '../../../services/cie.service';
   styleUrls: ['./question-extras.component.css'],
   encapsulation: ViewEncapsulation.None,
   // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+  host: { class: 'd-flex flex-column flex-11a' },
+  standalone: false
 })
 export class QuestionExtrasComponent implements OnInit {
 
-  @Input() myQuestion: Question;
+  @Input() myQuestion!: Question;
   @Output() changeExtras = new EventEmitter();
   @Output() changeComponents = new EventEmitter();
-  @ViewChild('questionExtras') questionExtrasDiv: ElementRef;
+  @ViewChild('questionExtras') questionExtrasDiv?: ElementRef;
 
   @Input() myOptions: any;
-
-  // ISE options
-  @Input() ncuaDisplay: boolean = false;
   @Input() iconsToDisplay: string[] = [];
 
-  extras: QuestionDetailsContentViewModel;
-  tab: QuestionInformationTabData;
+  extras?: QuestionDetailsContentViewModel;
+  tab?: QuestionInformationTabData;
   expanded = false;
-  mode: string;  // selector for which data is being displayed, 'DETAIL', 'SUPP', 'CMNT', 'DOCS', 'OBSV', 'FDBK'.
-  answer: Answer;
-  dialogRef: MatDialogRef<OkayComponent>;
+  mode?: string;  // selector for which data is being displayed, 'DETAIL', 'SUPP', 'CMNT', 'DOCS', 'OBSV', 'FDBK'.
+  answer?: Answer;
+  modelName?: string;
+  dialogRef?: MatDialogRef<OkayComponent>;
 
-  msgNoSupplemental: string = `(${this.tSvc.translate('extras.no supplemental available')})`;
+  msgNoSupplemental: string;
 
   showMfr = false;
 
@@ -83,31 +84,36 @@ export class QuestionExtrasComponent implements OnInit {
   /**
    * Stores the original document title, in case the user escapes out of an unwanted change
    */
-  origTitle: string;
+  origTitle?: string;
 
   constructor(
     public questionsSvc: QuestionsService,
-    private observationSvc: ObservationsService,
+    private obsSvc: ObservationsService,
+    public fileExportSvc: FileExportService,
     public fileSvc: FileUploadClientService,
+    public feedbackSvc: FeedbackService,
     public dialog: MatDialog,
     public configSvc: ConfigService,
     public authSvc: AuthenticationService,
     public assessSvc: AssessmentService,
     public layoutSvc: LayoutService,
     private tSvc: TranslocoService,
-    private cieSvc: CieService,
-    private resourceLibSvc: ResourceLibraryService
+    private resourceLibSvc: ResourceLibraryService,
+    public themeSvc: ThemeService
   ) {
+    this.msgNoSupplemental = `(${this.tSvc.translate('extras.no supplemental available')})`;
+  }
+
+  getDeleteButtonColor(): string {
+    return this.themeSvc.isDarkMode() ? '#ff6b6b' : '#dc3545';
   }
 
 
+  /**
+   *
+   */
   ngOnInit() {
     this.showQuestionIds = this.configSvc.showQuestionAndRequirementIDs();
-
-    if (this.assessSvc.usesMaturityModel('CIE')) {
-      this.cieSvc.feedbackMap.set(this.myQuestion.questionId, this.myQuestion.feedback);
-      this.cieSvc.commentMap.set(this.myQuestion.questionId, this.myQuestion.comment);
-    }
 
     if (!!this.myOptions) {
       if (this.myOptions.eagerSupplemental) {
@@ -116,6 +122,16 @@ export class QuestionExtrasComponent implements OnInit {
 
       this.showMfr = this.myOptions.showMfr;
     }
+
+    this.modelName = this.assessSvc.assessment.maturityModel?.modelName ?? '';
+
+
+    // listen for somebody to tell me that I need to refresh the details
+    this.questionsSvc.detailsChanged$.subscribe((changedQuestionId: any) => {
+      if (changedQuestionId == this.myQuestion.questionId) {
+        this.refreshDetails();
+      }
+    });
   }
 
   /**
@@ -139,7 +155,6 @@ export class QuestionExtrasComponent implements OnInit {
    */
   toggleExtras(clickedMode: string) {
     if (this.expanded && clickedMode === this.mode) {
-
       // hide
       this.expanded = false;
       this.mode = '';
@@ -152,60 +167,67 @@ export class QuestionExtrasComponent implements OnInit {
     this.show();
   }
 
+  /**
+   *
+   */
   scrollToExtras() {
     setTimeout(() => {
-      if (this.questionExtrasDiv.nativeElement.getBoundingClientRect().bottom > window.innerHeight) {
-        this.questionExtrasDiv.nativeElement.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      if (this.questionExtrasDiv?.nativeElement.getBoundingClientRect().bottom > window.innerHeight) {
+        this.questionExtrasDiv?.nativeElement.scrollIntoView({ block: 'end', behavior: 'smooth' });
       }
     })
   }
 
   /**
-   *
+   * Simply pull the details from the back end.
    */
-  show() {
+  async refreshDetails() {
+    this.extras = await this.fetchDetails();
+  }
+
+  /**
+   *  
+   */
+  async fetchDetails(): Promise<QuestionDetailsContentViewModel> {
+    const details = this.questionsSvc.getDetails(this.myQuestion.questionId, this.myQuestion.questionType).toPromise();
+    return details;
+  }
+
+  /**
+   * Gets all of the extra content for the question from the API.
+   */
+  async show() {
     // we already have content - don't make another server call
     if (this.tab != null) {
-      //this.scrollToExtras();
       return;
     }
 
-
     // Call the API for content
-    this.questionsSvc.getDetails(this.myQuestion.questionId, this.myQuestion.questionType).subscribe(
-      (details) => {
-        this.extras = details;
-        if (details.is_Component === true) {
-          this.myQuestion.is_Component = true;
-          this.toggleComponent = true;
-        }
+    await this.refreshDetails();
+    this.extras.questionId = this.myQuestion.questionId;
 
-        this.extras.questionId = this.myQuestion.questionId;
+    // populate my details with the first "non-null" tab
+    this.tab = this.extras?.listTabs?.find(t => t.requirementFrameworkTitle != null) ?? this.extras?.listTabs[0];
 
-        // populate my details with the first "non-null" tab
-        this.tab = this.extras.listTabs?.find(t => t.requirementFrameworkTitle != null) ?? this.extras.listTabs[0];
-
-
-        // Component detail toggle
-        if (this.toggleComponent == true) {
-          this.toggleExtras('COMPONENT')
-          this.toggleComponent = false;
-        }
-
-        // add questionIDs to related questions for debug if configured to do so
-        if (this.showQuestionIds) {
-          if (this.tab) {
-            if (this.tab.isComponent) {
-            } else {
-              if (!!this.tab.questionsList) {
-                this.tab.questionsList.forEach((q: any) => {
-                  q.questionText += '<span class="debug-highlight">' + q.questionID + '</span>';
-                });
-              }
-            }
+    // add questionIDs to related questions for debug if configured to do so
+    if (this.showQuestionIds) {
+      if (this.tab) {
+        if (!this.tab.isComponent) {
+          if (!!this.tab.questionsList) {
+            this.tab.questionsList.forEach((q: any) => {
+              q.questionText += '<span class="debug-highlight">' + q.questionID + '</span>';
+            });
           }
         }
-      });
+      }
+    }
+    if (this.extras?.is_Component) {
+      this.myQuestion.is_Component = true;
+      this.toggleComponent = true;
+      if (this.mode == 'DETAIL') {
+        this.mode = 'COMPONENT';
+      }
+    }
   }
 
   /**
@@ -225,13 +247,8 @@ export class QuestionExtrasComponent implements OnInit {
    */
   saveComment(e) {
     this.defaultEmptyAnswer();
-    if (this.assessSvc.usesMaturityModel('CIE')) {
-      this.myQuestion.comment = this.cieSvc.applyContactAndEndTag(e.target.value, '\n- - End of Comment - -\n');
-      this.cieSvc.commentMap.set(this.myQuestion.questionId, this.myQuestion.comment);
-    }
-    else {
-      this.answer.comment = e.target.value;
-    }
+    this.answer.comment = e.target.value;
+
     this.saveAnswer();
   }
 
@@ -249,14 +266,7 @@ export class QuestionExtrasComponent implements OnInit {
   */
   saveFeedback(e) {
     this.defaultEmptyAnswer();
-    if (this.assessSvc.usesMaturityModel('CIE')) {
-      this.myQuestion.feedback = this.cieSvc.applyContactAndEndTag(e.target.value, '\n- - End of Feedback - -\n');
-      this.cieSvc.feedbackMap.set(this.myQuestion.questionId, this.myQuestion.feedback);
-    }
-    else {
-      this.myQuestion.feedback = e.target.value;
-    }
-
+    this.myQuestion.feedback = e.target.value;
     this.saveAnswer();
   }
 
@@ -304,6 +314,10 @@ export class QuestionExtrasComponent implements OnInit {
   saveAnswer() {
     this.defaultEmptyAnswer();
 
+    if (!this.answer) {
+      return;
+    }
+
     this.answer.questionId = this.myQuestion.questionId;
     this.answer.answerText = this.myQuestion.answer;
     this.answer.altAnswerText = this.myQuestion.altAnswerText;
@@ -324,7 +338,7 @@ export class QuestionExtrasComponent implements OnInit {
       (response: number) => {
         this.myQuestion.answer_Id = response;
       },
-      error => console.log('Error saving response: ' + (<Error>error).message)
+      error => console.error('Error saving response: ' + (<Error>error).message)
     );
   }
 
@@ -334,7 +348,7 @@ export class QuestionExtrasComponent implements OnInit {
    * on the answer.
    * @param mode
    */
-  has(mode) {
+  has(mode: string) {
     switch (mode) {
       case 'CMNT':
         return (this.myQuestion.comment && this.myQuestion.comment.length > 0) ? 'inline' : 'none';
@@ -360,75 +374,12 @@ export class QuestionExtrasComponent implements OnInit {
   }
 
   /**
-   *
-   * @param observationId
-   */
-  addEditObservation(observationId) {
-
-    // TODO Always send an empty one for now.
-    // At some juncture we need to change this to
-    // either send the observation to be edited or
-    // send an empty one.
-    const obs: Observation = {
-      question_Id: this.myQuestion.questionId,
-      questionType: this.myQuestion.questionType,
-      answer_Id: this.myQuestion.answer_Id,
-      observation_Id: observationId,
-      summary: '',
-      observation_Contacts: null,
-      impact: '',
-      importance: null,
-      importance_Id: 1,
-      issue: '',
-      recommendations: '',
-      resolution_Date: null,
-      vulnerabilities: '',
-      title: null,
-      type: null,
-      risk_Area: null,
-      sub_Risk: null,
-      description: null,
-      actionItems: null,
-      citations: null,
-      auto_Generated: null,
-      supp_Guidance: null
-    };
-
-    this.dialog.open(ObservationsComponent, {
-      data: obs,
-      disableClose: true,
-      width: this.layoutSvc.hp ? '90%' : '750px',
-      maxWidth: this.layoutSvc.hp ? '90%' : '750px',
-    }
-
-    )
-      .afterClosed().subscribe(result => {
-        const answerID = obs.answer_Id;
-        this.observationSvc.getAllObservations(answerID).subscribe(
-          (response: Observation[]) => {
-            this.extras.observations = response;
-            for (let i of response) {
-              if ((!i.summary) && (!i.resolution_Date) && (!i.issue) && (!i.impact) && (!i.recommendations) && (!i.vulnerabilities)) {
-                this.deleteEmptyObservation(i)
-              }
-            }
-            this.myQuestion.hasObservation = (this.extras.observations.length > 0);
-            this.myQuestion.answer_Id = obs.answer_Id;
-          },
-          error => console.log('Error updating observations | ' + (<Error>error).message)
-        );
-
-      });
-
-  }
-
-  /**
    * Deletes an empty observation.
    * @param observationToDelete
    */
-  deleteEmptyObservation(observationToDelete) {
-    this.observationSvc.deleteObservation(observationToDelete.observation_Id).subscribe();
-    let deleteIndex = null;
+  deleteEmptyObservation(observationToDelete: Observation) {
+    this.obsSvc.deleteObservation(observationToDelete.observation_Id).subscribe();
+    let deleteIndex = -1;
 
     for (let i = 0; i < this.extras.observations.length; i++) {
       if (this.extras.observations[i].observation_Id === observationToDelete.observation_Id) {
@@ -439,28 +390,73 @@ export class QuestionExtrasComponent implements OnInit {
     this.myQuestion.hasObservation = (this.extras.observations.length > 0);
   };
 
+  /**
+     * 
+     */
+  async editObservation(observationId: number) {
+    let obs = await firstValueFrom(this.obsSvc.getObservation(-1, observationId, -1, ''));
+
+    if (!obs) {
+      obs = await this.buildEmptyObservation();
+    }
+    if (!obs.question_Id || obs.question_Id == 0){
+      obs.question_Id = this.myQuestion.questionId;
+    }
+
+    obs.answerLevel = true;
+    if (obs.answer_Id == null || obs.answer_Id == 0) {
+      obs.answer_Id = this.myQuestion.answer_Id;
+    }
+
+    this.dialog.open(ObservationDetailComponent, {
+      data: obs,
+      disableClose: true,
+      width: this.layoutSvc.hp ? '90%' : '750px',
+      maxWidth: this.layoutSvc.hp ? '90%' : '750px',
+    })
+      .afterClosed().subscribe(result => {
+        this.populateList(result.answerId);
+      });
+  }
+
+  /**
+   * 
+   */
+  populateList(answerId: number | null): void {
+    if (!answerId) {
+      return;
+    }
+
+    this.obsSvc.getObservationsForAnswer(answerId).subscribe(
+      (response: Observation[]) => {
+        this.extras.observations = response;
+        this.myQuestion.hasObservation = (this.extras.observations.length > 0);
+      },
+      error => {
+        console.error('Error updating observations | ' + (<Error>error).message);
+      });
+  }
 
   /**
    * Deletes an Observation.
    * @param obsToDelete
    */
-  deleteObservation(obsToDelete) {
+  deleteObservation(obsToDelete: Observation) {
     // Build a message whether the observation has a title or not
-    let msg = this.tSvc.translate('observation.delete ' + this.observationOrIssue().toLowerCase() + ' confirm');
+    let msg = this.tSvc.translate('observation.delete observation confirm');
     msg = msg.replace('{title}', obsToDelete.summary);
 
     if (obsToDelete.summary === null) {
-      msg = this.tSvc.translate('observation.delete this ' + this.observationOrIssue().toLowerCase() + ' confirm');
+      msg = this.tSvc.translate('observation.delete this observation confirm');
     }
-
 
     const dialogRef = this.dialog.open(ConfirmComponent);
     dialogRef.componentInstance.confirmMessage = msg;
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        this.observationSvc.deleteObservation(obsToDelete.observation_Id).subscribe();
-        let deleteIndex = null;
+        this.obsSvc.deleteObservation(obsToDelete.observation_Id).subscribe();
+        let deleteIndex = -1;
 
         for (let i = 0; i < this.extras.observations.length; i++) {
           if (this.extras.observations[i].observation_Id === obsToDelete.observation_Id) {
@@ -472,6 +468,59 @@ export class QuestionExtrasComponent implements OnInit {
       }
     });
   }
+
+  /**
+   * 
+   */
+  async buildEmptyObservation() {
+    const obs: Observation = {
+      question_Id: this.myQuestion.questionId,
+      question_Type: this.myQuestion.questionType,
+      answer_Id: this.myQuestion.answer_Id,
+      assessmentId: null,
+      observation_Id: 0,
+      summary: '',
+      observation_Contacts: await this.getContactsForEmptyObservation(),
+      impact: '',
+      importance: null,
+      importance_Id: 1,
+      issue: '',
+      recommendations: '',
+      resolution_Date: null,
+      vulnerabilities: '',
+      title: "",
+      type: "",
+      risk_Area: "",
+      sub_Risk: "",
+      description: "",
+      actionItems: "",
+      citations: "",
+      auto_Generated: 0,
+      supp_Guidance: "",
+      answerLevel: false
+    };
+
+    return obs;
+  }
+
+  /**
+     * Fills the empty observation_Contacts field with front-facing array
+     * of contacts assigned to the assessment
+     */
+    async getContactsForEmptyObservation(): Promise<ObservationContact[]> {
+      let observationContacts: ObservationContact[] = [];
+      let userContacts = (await this.assessSvc.getAssessmentContacts()).contactList;
+      userContacts.forEach(user => {
+        observationContacts.push({
+          assessment_Contact_Id: user.assessmentContactId,
+          name: user.primaryEmail + ' -- ' + user.firstName + ' ' + user.lastName,
+          observation_Id: 0,
+          selected: false
+        });
+      });
+  
+      return observationContacts;
+    }
 
   /**
    * Programatically clicks the corresponding file upload element.
@@ -510,7 +559,7 @@ export class QuestionExtrasComponent implements OnInit {
    * and flips into edit mode.
    * @param document
    */
-  startEdit(document) {
+  startEdit(document: QuestionDocument) {
     document.isEdit = true;
     this.origTitle = document.title;
   }
@@ -518,7 +567,7 @@ export class QuestionExtrasComponent implements OnInit {
   /**
    * Changes the title of a stored document.
    */
-  renameDocument(document) {
+  renameDocument(document: QuestionDocument) {
     document.isEdit = false;
     if (this.isNullOrWhiteSpace(document.title)) {
       document.title = "click to edit";
@@ -527,7 +576,12 @@ export class QuestionExtrasComponent implements OnInit {
       .subscribe();
   }
 
-  isNullOrWhiteSpace(str) {
+  toggleShared(document: QuestionDocument) {
+    document.isShared = !document.isShared;
+    this.questionsSvc.toggleShared(document.document_Id, document.isShared).subscribe();
+  }
+
+  isNullOrWhiteSpace(str: string) {
     return str === null || str.match(/^[\t ]*$/) !== null;
   }
 
@@ -535,8 +589,11 @@ export class QuestionExtrasComponent implements OnInit {
    * Reverts any changes to the title and gets out of edit mode.
    * @param document
    */
-  abandonEdit(document) {
-    document.title = this.origTitle;
+  abandonEdit(document: QuestionDocument) {
+    if (!document) {
+      return;
+    }
+    document.title = this.origTitle ?? '';
     document.isEdit = false;
   }
 
@@ -544,7 +601,7 @@ export class QuestionExtrasComponent implements OnInit {
    * Deletes a document.
    * @param document
    */
-  deleteDocument(document) {
+  deleteDocument(document: QuestionDocument) {
     const dialogRef = this.dialog.open(ConfirmComponent);
     dialogRef.componentInstance.confirmMessage =
       "Are you sure you want to delete file '"
@@ -556,6 +613,7 @@ export class QuestionExtrasComponent implements OnInit {
         this.extras.documents = this.extras.documents.filter(d => d.document_Id !== document.document_Id);
         this.extras.documents.forEach((item, index) => {
           if (item.document_Id == document.document_Id) this.extras.documents.splice(index, 1);
+
         })
         // push the change to the API
         this.questionsSvc.deleteDocument(document.document_Id, this.myQuestion.questionId)
@@ -570,11 +628,11 @@ export class QuestionExtrasComponent implements OnInit {
    * Displays a dialog with questions that have this document attached.
    * @param document
    */
-  showRelatedQuestions(document) {
+  showRelatedQuestions(document: QuestionDocument) {
     // call the API to get the list of questions
     this.questionsSvc.getQuestionsForDocument(document.document_Id)
       .subscribe((qlist: number[]) => {
-        const array = [];
+        const array: string[] = [];
 
         // Traverse the local model to get the "display" question numbers
         if (this.questionsSvc.questions) {
@@ -591,7 +649,7 @@ export class QuestionExtrasComponent implements OnInit {
             });
           });
         } else {
-          console.log('there were no domains for questions!!!');
+          console.error('there were no domains for questions!!!');
         }
 
 
@@ -613,30 +671,14 @@ export class QuestionExtrasComponent implements OnInit {
   /**
    *
    */
-  downloadFile(document) {
-    this.fileSvc.downloadFile(document.document_Id).subscribe((data: Response) => {
-      // this.downloadFileData(data),
-    },
-      error => console.log(error)
-    );
-  }
-
-  /**
-   *
-   */
   download(doc: any) {
     // get short-term JWT from API
     this.authSvc.getShortLivedToken().subscribe((response: any) => {
-      const url = this.fileSvc.downloadUrl + doc.document_Id + "?token=" + response.token;
-      window.location.href = url;
+      this.fileExportSvc.fetchAndSaveFile(this.fileSvc.downloadUrl + doc.document_Id, response.token);
     });
   }
 
-  // downloadFileData(data: Response) {
-  //   const blob = new Blob([data], { type: 'text/csv' });
-  //   const url = window.URL.createObjectURL(blob);
-  //   window.open(url);
-  // }
+
 
   autoLoadSupplemental() {
     return this.questionsSvc.autoLoadSupplemental(this.assessSvc.assessment.maturityModel);
@@ -650,7 +692,8 @@ export class QuestionExtrasComponent implements OnInit {
       !!this.tab?.requirementsData?.supplementalInfo
       || !!this.myQuestion.scope
       || !!this.myQuestion.recommendedAction
-      || !!this.myQuestion.services);
+      || !!this.myQuestion.services
+      || !!this.myQuestion.implementationGuides);
   }
 
   /**
@@ -672,29 +715,11 @@ export class QuestionExtrasComponent implements OnInit {
   }
 
   /**
-   * check if approach exists for acet questions
-   * @param approach
-   */
-  checkForApproach(approach: string) {
-    if (!!approach) {
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
    * Encapsulates logic that determines whether an icon should be displayed.
    * Use "moduleBehaviors" configuration for the current module/model.
    */
-  displayIcon(mode) {
-    //NCUA asked for specific behavior. See comment on displayIconISE function.
-    if (this.ncuaDisplay) {
-      let result = this.displayIconISE(mode);
-      return result;
-    }
-
-    const behavior = this.configSvc.config.moduleBehaviors.find(m => m.moduleName == this.assessSvc.assessment.maturityModel?.modelName)
+  displayIcon(mode: string) {
+    const behavior = this.configSvc.getModuleBehavior(this.assessSvc.assessment.maturityModel?.modelName);
 
     if (mode == 'DETAIL') {
       return behavior?.questionIcons?.showDetails ?? true;
@@ -728,62 +753,23 @@ export class QuestionExtrasComponent implements OnInit {
     }
 
     if (mode == 'FDBK') {
-      return this.configSvc.behaviors.showFeedback;
+      return this.feedbackSvc.showFeedback;
     }
 
     return true;
   }
 
   /**
-   * Custom show/hide functionality for ISE icons. Requires "this.ncuaDisplay" to be true.
-   * This function takes an array of strings ("this.iconsToDisplay") and if it finds the mode (icon)
-   * you want to show (['REFS', 'SUPP'], etc)
-   */
-  displayIconISE(mode) {
-    if (this.iconsToDisplay.includes(mode)) {
-      return true;
-    } else {
-      return false;
-    }
-  }
-
-  /**
-   * Returns an "I" or "G", depending on which version of the suppemental icon
-   * should be shown based on context.
-   * @returns
-   */
-  whichSupplementalIcon() {
-    const behavior = this.configSvc.config.moduleBehaviors.find(m => m.moduleName == this.assessSvc.assessment.maturityModel?.modelName);
-    if (!!behavior && behavior.questionIcons?.guidanceIcon?.toLowerCase() == 'g') {
-      return "G";
-    } else {
-      return "I";
-    }
-  }
-
-  /**
-   * Returns 'Observation' if the assessment is not ISE, 'Issue' if it is ISE
+   * Returns 'Observation' 
    */
   observationOrIssue() {
-    if (this.assessSvc.isISE()) {
-      return 'Issue';
-    }
-    else {
-      return 'Observation';
-    }
+    return 'Observation';
   }
 
   /**
-   * Returns the custom label if the model has one (currently only ISE), or the default if not
+   * Returns the custom label if the model has one or the default if not
    */
   documentLabel(defaultLabel: string) {
-    if (this.assessSvc.isISE()) {
-      if (defaultLabel === 'Source Documents') {
-        return 'Resources';
-      } else if (defaultLabel === 'Additional Documents') {
-        return 'References';
-      }
-    }
     return defaultLabel;
   }
 
@@ -799,7 +785,7 @@ export class QuestionExtrasComponent implements OnInit {
    * @param document
    * @returns
    */
-formatDocumentUrl(document: ReferenceDocLink, bookmark: any) {
+  formatDocumentUrl(document: ReferenceDocLink, bookmark: any) {
     return this.resourceLibSvc.formatDocumentUrl(document, bookmark);
   }
 
@@ -817,25 +803,8 @@ formatDocumentUrl(document: ReferenceDocLink, bookmark: any) {
    * independent from Examination Approach or not
    * @returns
    */
-  seperateGuidanceFromApproach() {
-    const behavior = this.configSvc.config.moduleBehaviors.find(m => m.moduleName == this.assessSvc.assessment.maturityModel?.modelName);
+  separateGuidanceFromApproach() {
+    const behavior = this.configSvc.getModuleBehavior(this.assessSvc.assessment.maturityModel?.modelName);
     return behavior?.independentSuppGuidance;
   }
-
-  /**
-   * For CIE, where feedback can be merged with other assessments
-   * @param q
-   * @returns
-   */
-  getFeedback(q: Question) {
-    if (this.cieSvc.feedbackMap.get(q.questionId) == null && q.feedback == null) {
-      return '';
-    }
-    else if (this.cieSvc.feedbackMap.get(q.questionId) == null && q.feedback != null) {
-      this.cieSvc.feedbackMap.set(q.questionId, this.cieSvc.applyContactAndEndTag(q.feedback, '\n- - End of Feedback - -\n'));
-    }
-
-    return this.cieSvc.feedbackMap.get(q.questionId);
-  }
-
 }

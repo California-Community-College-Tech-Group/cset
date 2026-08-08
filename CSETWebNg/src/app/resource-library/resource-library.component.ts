@@ -1,5 +1,5 @@
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,7 +21,7 @@
 //
 ////////////////////////////////
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
-import { AfterViewInit, Component, ElementRef, OnInit, ViewChild, isDevMode } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { Subject } from 'rxjs';
 import { Title } from "@angular/platform-browser";
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -31,7 +31,7 @@ import { OkayComponent } from '../dialogs/okay/okay.component';
 import { MatDialog, MatDialogRef } from "@angular/material/dialog";
 import { NavigationService } from '../services/navigation/navigation.service';
 import { NavTreeService } from '../services/navigation/nav-tree.service';
-import { AuthenticationService } from '../services/authentication.service';
+
 const headers = {
   headers: new HttpHeaders().set('Content-Type', 'application/json'),
   params: new HttpParams()
@@ -55,13 +55,14 @@ interface LibrarySearchResponse {
 }
 
 @Component({
-  selector: 'app-resource-library',
-  templateUrl: './resource-library.component.html',
-  styleUrls: ['./resource-library.component.scss'],
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a w-100' }
+    selector: 'app-resource-library',
+    templateUrl: './resource-library.component.html',
+    styleUrls: ['./resource-library.component.scss'],
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a w-100' },
+    standalone: false
 })
-export class ResourceLibraryComponent implements OnInit, AfterViewInit {
+export class ResourceLibraryComponent implements OnInit {
   results: LibrarySearchResponse[];
   searchTerm: string;
   searchString: string;
@@ -77,15 +78,12 @@ export class ResourceLibraryComponent implements OnInit, AfterViewInit {
   children?: LibrarySearchResponse[];
   filter: string = '';
   setFilterDebounced = new Subject<string>();
-  @ViewChild('tabs') tabsElementRef: ElementRef;
-  devMode: boolean = isDevMode();
 
   constructor(private configSvc: ConfigService,
     private http: HttpClient,
     public navSvc: NavigationService,
     public navTreeSvc: NavTreeService,
     public dialog: MatDialog,
-    private authSvc: AuthenticationService,
     public titleSvc: Title) {
   }
 
@@ -114,18 +112,6 @@ export class ResourceLibraryComponent implements OnInit, AfterViewInit {
         this.isLoading = false;
       }
     );
-  }
-
-  ngAfterViewInit(): void {
-    if (!!this.tabsElementRef) {
-      const tabsEl = this.tabsElementRef.nativeElement;
-      tabsEl.classList.add('sticky-tabs');
-      if (this.authSvc.isLocal && this.devMode) {
-        tabsEl.style.top = '81px';
-      } else {
-        tabsEl.style.top = '62px';
-      }
-    }
   }
 
   setFilter(filter: string) {
@@ -193,9 +179,13 @@ export class ResourceLibraryComponent implements OnInit, AfterViewInit {
 
           // Cull out any entries whose HeadingTitle is null
 
-          while (this.results.findIndex(r => r.headingText === null) >= 0) {
-            this.results.splice(this.results.findIndex(r => r.headingText === null), 1);
-          }
+          // NOTE: I am commenting this out because I do not see any reason to filter out docs
+          // that don't have summaries. Searching for them in the browse tab works, so it should
+          // also work in the search tab.
+
+          // while (this.results.findIndex(r => r.headingText === null) >= 0) {
+          //   this.results.splice(this.results.findIndex(r => r.headingText === null), 1);
+          // }
         });
   }
 

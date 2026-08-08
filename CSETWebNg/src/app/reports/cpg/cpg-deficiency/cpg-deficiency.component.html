@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,59 +20,60 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
-<div class="report-body mb-5" *transloco="let t">
+<div class="light-mode-wrapper" data-theme="light" data-bs-theme="light">
+    <div class="report-body mb-5" *transloco="let t">
 
-    <app-cover-sheet-a title="{{ 'reports.core.cpg.deficiency.report title' | transloco }}"
-        [assessmentName]="assessmentName" [assessmentDate]="assessmentDate" [assessorName]="assessorName"
-        [facilityName]="facilityName"></app-cover-sheet-a>
+        <app-cover-page [assessDetail]="info" [title]="'reports.core.cpg.deficiency.report title' | transloco" />
 
-    <div class="disclaimer-blurb mt-4">
-        <p> {{t('reports.core.cpg.deficiency.p.1')}} </p>
-        <p> {{t('reports.core.cpg.deficiency.p.2')}} </p>
-    </div>
 
-    <div class="d-flex flex-row justify-content-between align-items-end">
-        <h1 class="page-title">{{t('reports.core.cpg.deficiency.deficiencies')}}</h1>
-        <p style="color: #de761c;text-align: right;">{{t('reports.core.cpg.deficiency.p.3')}} - <img class="MarkedFlag"
-                src="assets/images/icons/MarkedFlag.png" alt="marked for review"> </p>
-    </div>
-
-    <hr class="page-break m-0">
-
-    <div *ngIf="!loading">
-        <table role="presentation" class="w-100">
-            <ng-template ngFor let-s [ngForOf]="def">
-                <tr>
-                    <td class="deficiencies-list-item" style="font-weight: bold; width: 50px;">{{s.mat.question_Title}}
-                    </td>
-                    <td class="deficiencies-list-comment">{{s.mat.security_Practice}}</td>
-                    <td style="padding-top: 1rem; padding-left: 1rem; vertical-align: top; color: #555555">
-                        <div style="width: 9rem; font-weight: bold;">
-                            {{questionsSvc.answerDisplayLabel(11, s.answer.answer_Text)}}
-                        </div>
-                    </td>
-                    <td class="deficiencies-list-flag"><img class="MarkedFlag ml-2" *ngIf="s.answer.mark_For_Review"
-                            src="assets/images/icons/MarkedFlag.png"></td>
-                </tr>
-
-                <tr *ngIf="s.answer.comment">
-                    <td></td>
-                    <td>
-                        <app-mat-comments [comment]="s.answer.comment"></app-mat-comments>
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="4">
-                        <hr class="my-2">
-                    </td>
-                </tr>
-
-            </ng-template>
-        </table>
-
-        <div *ngIf="def.length == 0">
-            {{t('reports.core.cpg.deficiency.p.4')}}
+        <div class="page-break">
+            <app-disclaimer-blurb-a></app-disclaimer-blurb-a>
         </div>
 
+        <div class="page-break m-0">
+
+            <div class="d-flex flex-row justify-content-between align-items-end">
+                <h1 class="page-title">{{t('reports.core.cpg.deficiency.cpg deficiencies')}}</h1>
+                <p style="color: #de761c" class="d-flex justify-content-end">
+                    {{t('reports.core.rra.cmfr.marked for review',
+                    {alias: aliasTranslated})}} <img class="marked-flag ms-2 align-self-center"
+                        src="assets/images/icons/MarkedFlag.png" alt="marked for review"> </p>
+            </div>
+
+            <p> {{t('reports.core.cpg.deficiency.p.1')}} </p>
+            <p> {{t('reports.core.cpg.deficiency.p.2')}} </p>
+
+            <hr>
+
+            <app-cpg-deficiency-block [deficiencyList]="cpgDeficiencyList"></app-cpg-deficiency-block>
+            
+            <div *ngIf="loadingCpg">
+                <div class="spinner-container m-0 d-flex justify-content-center align-items-center flex-11a">C
+                    <div class="spinner-size-50"></div>
+                </div>
+            </div>
+
+            <div *ngIf="cpgDeficiencyList?.length == 0">
+                {{t('reports.core.cpg.deficiency.p.4')}}
+            </div>
+
+
+
+            <div *ngIf="loadingSsg">
+                <div class="spinner-container m-0 d-flex justify-content-center align-items-center flex-11a">S
+                    <div class="spinner-size-50"></div>
+                </div>
+            </div>
+
+            <div *ngFor="let s of ssgModels">
+                <h1>{{t('reports.core.cpg.deficiency.ssg deficiencies')}} - {{t(`reports.core.ssg.${s.modelId}`)}}</h1>
+
+                <app-cpg-deficiency-block [deficiencyList]="s.deficienciesList"></app-cpg-deficiency-block>
+
+                <div *ngIf="s.deficienciesList.length == 0">
+                    {{t('reports.core.cpg.deficiency.p.5')}}
+                </div>
+            </div>
+        </div>
     </div>
 </div>

@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,39 +20,15 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
+<div class="light-mode-wrapper" data-theme="light" data-bs-theme="light">
 <div class="report-body mb-5" *transloco="let t">
 
-    <div class="flex-container">
-        <div class="column mt-3">
-            <p class="report-title">
-                {{t('reports.core.site detail report.report title') | uppercase}}
-            </p>
-        </div>
-        <div class="column">
-            <p style="text-align:center;">
-                <img width="471" height="529" alt="cset" src="assets/images/DetailFiles/image002.jpg">
-            </p>
-        </div>
-
-        <div class="cover-page-bottom">
-            <app-logo-for-reports></app-logo-for-reports>
-            <app-info-block [response]="response" />
-        </div>
-    </div>
-
-
-    <div class="page-break" *ngIf="configSvc.behaviors.showDisclaimer">
-        <app-report-disclaimer></app-report-disclaimer>
-    </div>
-
-    <div class="page-break">
-        <app-report-advisory></app-report-advisory>
-    </div>
+    <app-cover-page [assessDetail]="info" [title]="t('reports.core.site detail report.report title') | uppercase" />
 
 
     <div class="page-break">
         <h1>{{t('reports.site information')}}</h1>
-        <app-site-information [response]="response"></app-site-information>
+        <app-site-information [assessDetail]="response"></app-site-information>
     </div>
 
 
@@ -85,7 +61,7 @@
         <div style="display: table; height: 8in">
             <div style="padding: 50% 0; height: 0">
                 <div style="width: 8in; display: block; transform-origin: top left; transform: rotate(90deg) translate(0, -100%); margin-top: -50%"
-                    [innerHTML]="networkDiagramImage">
+                    [innerHTML]="networkDiagramImage | safe">
                 </div>
             </div>
         </div>
@@ -130,211 +106,12 @@
             {{t('reports.core.site detail report.security assurance level')}}
         </h1>
 
-        <app-sal-section *ngIf="response" [response]="response"></app-sal-section>
+        <app-sal-section *ngIf="response" [reportGeneralInfo]="response"></app-sal-section>
     </div>
-
-
-    <div class="page-break" *ngIf="reportSvc.isInstallation('ACET')">
-        <h1>{{t('reports.core.site detail report.maturity detail')}}</h1>
-
-        <div *ngFor="let domain of matDetails" class="pl-3 pr-3 mb-5 w-100 domain-section card">
-            <h2>{{domain.DomainName}}</h2>
-
-            <div *ngFor="let factor of domain.assessments" class="factor-section">
-                <div class="row justify-content-between m-0">
-                    <b>{{factor.assessmentFactor}}</b>
-
-                    <div class="alert" [ngClass]="acetSvc.maturityClasses(factor.assessmentFactorMaturity)">
-                        {{ acetSvc.translateMaturity(factor.assessmentFactorMaturity) }}
-                    </div>
-                </div>
-
-                <div *ngFor="let comp of factor.components" class="component-section">
-                    <div class="row justify-content-between m-0">
-                        <div>
-                            <h6>{{ comp.componentName }}</h6>
-                        </div>
-                        <div>
-                            <div class="alert" [ngClass]="acetSvc.maturityClasses(comp.assessedMaturityLevel)">
-                                {{ acetSvc.translateMaturity(comp.assessedMaturityLevel) }}</div>
-                        </div>
-                    </div>
-
-                    <div class="row m-0 ml-5">
-                        <div class="w-20pct text-center">
-                            Baseline
-                            <br />
-                            <div class="alert component-pill" [ngClass]="acetSvc.levelClasses(comp.baseline)">
-                                {{ comp.baseline }}%
-                            </div>
-                        </div>
-                        <div class="w-20pct text-center">
-                            Evolving
-                            <br />
-                            <div class="alert component-pill" [ngClass]="acetSvc.levelClasses(comp.evolving)">
-                                {{ comp.evolving }}%
-                            </div>
-                        </div>
-                        <div class="w-20pct text-center">
-                            Intermediate
-                            <br />
-                            <div class="alert component-pill" [ngClass]="acetSvc.levelClasses(comp.intermediate)">
-                                {{ comp.intermediate }}%
-                            </div>
-                        </div>
-                        <div class="w-20pct text-center">
-                            Advanced
-                            <br />
-                            <div class="alert component-pill" [ngClass]="acetSvc.levelClasses(comp.advanced)">
-                                {{ comp.advanced }}%
-                            </div>
-                        </div>
-                        <div class="w-20pct text-center">
-                            Innovative
-                            <br />
-                            <div class="alert component-pill" [ngClass]="acetSvc.levelClasses(comp.innovative)">
-                                {{ comp.innovative }}%
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
-    <div class="page-break" *ngIf="reportSvc.isInstallation('ACET')">
-        <h1>{{t('reports.core.site detail report.administration')}}</h1>
-        <table class="cset-table td-align-top">
-            <tr>
-                <th class="col-4">Component</th>
-                <th class="text-right">Documentation Hours</th>
-                <th class="text-right">Interview Process Hours</th>
-                <th class="text-right">Statements Reviewed</th>
-            </tr>
-            <tr *ngFor="let comp of Components">
-                <td>{{comp.component}}
-                    <div>
-                        <span *ngIf="comp.HasSpecifyField" class="font-italic">{{comp.otherSpecifyValue}}</span>
-                    </div>
-                </td>
-                <td class="text-right">{{comp.DocumentationHours}}</td>
-                <td class="text-right">{{comp.interviewHours}}</td>
-                <td class="text-right">{{comp.StatementsReviewed}}</td>
-            </tr>
-            <tr class="total-row">
-                <td>{{t('reports.core.site detail report.total review hours')}}</td>
-                <td class="text-right">{{ documentationTotal }}</td>
-                <td class="text-right">{{ interviewTotal }}</td>
-                <td class="text-right"></td>
-            </tr>
-            <tr class="total-row">
-                <td>{{t('reports.core.site detail report.grand totals')}}</td>
-                <td class="text-right" colspan="2">{{ grandTotal }}</td>
-                <td class="text-right">{{ reviewedStatementTotal }}</td>
-            </tr>
-        </table>
-
-        <div class="row" *ngFor="let attr of adminPageData?.attributes">
-            <div class="col-sm-9 admin-label">
-                <label>{{ attr.attributeName }}</label>
-            </div>
-            <div class="col-sm-3">
-                {{attr.attributeValue}}
-            </div>
-        </div>
-    </div>
-
-    <div class="page-break" *ngIf="reportSvc.isInstallation('ACET')">
-        <h1>
-            ACET Dashboard
-        </h1>
-
-        <table class="table-site-info">
-            <tr>
-                <td>Credit Union Name:</td>
-                <td>{{acetDashboard?.creditUnionName}}</td>
-            </tr>
-            <tr>
-                <td>Charter Number:</td>
-                <td>{{acetDashboard?.charter}}</td>
-            </tr>
-            <tr>
-                <td>Assets:</td>
-                <td>{{acetDashboard?.assets | currency:'USD':'symbol':'1.0'}}</td>
-            </tr>
-            <tr>
-                <td>Hours:</td>
-                <td>{{ acetDashboard?.Hours }}</td>
-            </tr>
-        </table>
-
-        <div class="mt-3 mb-4">
-            <app-inherent-risk-profile [acetDashboard]="acetDashboard"></app-inherent-risk-profile>
-
-            <div class="ml-3">
-                <div>Overall Risk Level is <span class="blue-text font-weight-bold">
-                        {{ acetSvc.interpretRiskLevel(acetDashboard?.SumRiskLevel) }}
-                    </span>
-                </div>
-                <div *ngIf="!acetDashboard?.override || acetDashboard?.override == '' || acetDashboard?.override == 0">
-                    Overall Risk Level has not been overridden
-                </div>
-                <div
-                    *ngIf="!!acetDashboard?.override && acetDashboard?.override != '' && acetDashboard?.override !== 0">
-                    Overall Risk Level has been overriden to <span class="blue-text font-weight-bold">{{
-                        acetSvc.interpretRiskLevel(acetDashboard?.override) }}</span>
-                    <div>Override Reason:
-                        <em>
-                            {{ acetDashboard?.overrideReason }}
-                        </em>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="mt-3 mb-3">
-            <p>
-                <b>{{t('reports.core.site detail report.cybersecurity maturity')}}</b>
-            </p>
-            <table class="cset-table">
-                <tr>
-                    <th width="50%" class="table-head">Domain</th>
-                    <th width="50%" class="table-head">Maturity Level</th>
-                </tr>
-                <tr *ngFor="let domain of acetDashboard?.domains; let i = index">
-                    <td>Domain {{ i + 1 }}: {{ domain.name }}</td>
-                    <td class="text-center">
-                        <div class="alert mb-0" [ngClass]="acetSvc.maturityClasses(domain.Maturity)">
-                            {{ domain.maturity }}</div>
-                    </td>
-                </tr>
-            </table>
-        </div>
-    </div>
-
-
 
 
     <div class="page-break">
-        <h1>
-            Document Library
-        </h1>
-
-        <table class="cset-table-3">
-            <tr>
-                <th>{{t('extras.title')}}</th>
-                <th>{{t('extras.file name')}}</th>
-            </tr>
-            <tr *ngFor="let doc of response?.documentLibraryTable">
-                <td>{{doc.documentTitle}}</td>
-                <td>{{doc.fileName}}</td>
-            </tr>
-            <tr *ngIf="response?.documentLibraryTable.length === 0">
-                <td></td>
-                <td>{{t('extras.no documents to display')}}</td>
-            </tr>
-        </table>
+        <app-document-library [docs]="response?.documentLibraryEntries"></app-document-library>
     </div>
 
 
@@ -351,7 +128,7 @@
         <p>
             {{t('reports.core.site detail report.summary of ranked questions desc')}}
         </p>
-        
+
 
         <table *ngFor="let rq of response?.rankedQuestionsTable" class="cset-table-3">
             <tr>
@@ -430,4 +207,5 @@
             </tr>
         </table>
     </div>
+</div>
 </div>

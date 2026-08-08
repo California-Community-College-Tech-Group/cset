@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -24,7 +24,7 @@
 import { Injectable } from '@angular/core';
 import { AssessmentService } from '../assessment.service';
 import { ConfigService } from '../config.service';
-import { DemographicExtendedService } from '../demographic-extended.service';
+import { FeedbackService } from '../feedback.service';
 
 /**
  * Analyzes assessment
@@ -38,7 +38,7 @@ export class PageVisibilityService {
   constructor(
     private assessSvc: AssessmentService,
     private configSvc: ConfigService,
-    private demographics: DemographicExtendedService
+    private feedbackSvc: FeedbackService
   ) { }
 
   /**
@@ -97,8 +97,6 @@ export class PageVisibilityService {
         show = show && !this.sourceAny(c);
       }
 
-
-
       // Installation Mode / current skin
       if (c.startsWith('INSTALL-MODE:') || c.startsWith('INSTALL-MODE-ANY(')) {
         show = show && this.skinAny(c);
@@ -150,21 +148,40 @@ export class PageVisibilityService {
 
 
       // Determine if a 'Sector-Specific Goal' question set is applicable
-      if (c.startsWith('SECTOR-ANY(')) {
-        show = show && this.sectorAny(c);
+      if (c.startsWith('SSG-CHOSEN-SECTOR-ANY(')) {
+        show = show && this.ssgChosenSectorAny(c);
       }
 
+      if (c == ('ASSESSOR')) {
+        if (this.configSvc.userIsCisaAssessor) {
+          show = show && (this.configSvc.userIsCisaAssessor && (this.assessSvc.assessment?.assessorMode ?? false));
+        } else {
+          show = show && (this.configSvc.userIsCisaAssessor !== this.assessSvc.assessment?.assessorMode);
+        }
+      }
 
+      if (c == ('ASSESSOR-NONE')) {
+        if (this.configSvc.userIsCisaAssessor) {
+          show = show && !(this.configSvc.userIsCisaAssessor && this.assessSvc.assessment?.assessorMode);
+        } else {
+          show = show && !(this.configSvc.userIsCisaAssessor !== this.assessSvc.assessment?.assessorMode);
+        }
+      }
 
       if (c == ('SHOW-FEEDBACK')) {
-        show = show && this.configSvc.behaviors.showFeedback;
+        show = show && this.feedbackSvc.showFeedback;
+      }
+
+      if (c == 'IS-CSA') {
+        show = show && this.isUserCisaAssessor();
+      }
+
+      if (c == 'HAS-URL-ANALYTICS') {
+        show = show && !!this.configSvc.analyticsUrl;
       }
 
       if (c == 'SHOW-EXEC-SUMMARY') {
         show = show && this.showExecSummaryPage();
-      }
-      if (c == 'CF-DEMOGRAPHICS-COMPLETE') {
-        show = show && this.cfDemographicsComplete();
       }
     });
 
@@ -192,10 +209,6 @@ export class PageVisibilityService {
         enabled = false;
       }
 
-      if (c == 'CF-ASSESSMENT-COMPLETE') {
-        enabled = enabled && this.assessSvc.isCyberFloridaComplete();
-      }
-
     });
 
     return enabled;
@@ -214,7 +227,6 @@ export class PageVisibilityService {
     if (targets.find(x => x == 'CSET')) {
       targets.push('');
     }
-
     let has = false;
     targets.forEach((t: string) => {
       has = has || (this.configSvc.installationMode == t);
@@ -247,13 +259,13 @@ export class PageVisibilityService {
     targets.forEach((t: string) => {
       switch (t.toUpperCase()) {
         case 'MATURITY':
-          has = has || this.assessSvc.assessment?.useMaturity;
+          has = has || (this.assessSvc.assessment?.useMaturity ?? false);
           break;
         case 'STANDARD':
-          has = has || this.assessSvc.assessment?.useStandard;
+          has = has || (this.assessSvc.assessment?.useStandard ?? false);
           break;
         case 'DIAGRAM':
-          has = has || this.assessSvc.assessment?.useDiagram;
+          has = has || (this.assessSvc.assessment?.useDiagram ?? false);
           break;
       }
     });
@@ -280,8 +292,10 @@ export class PageVisibilityService {
     let targets = this.getTargets(rule);
     let has = false;
     targets.forEach((t: string) => {
-      has = has ||
-        (this.assessSvc.assessment?.useMaturity && this.assessSvc.usesMaturityModelId(Number.parseInt(t.trim())))
+      has = has || (
+        (this.assessSvc.assessment?.useMaturity ?? false)
+        && (this.assessSvc.usesMaturityModelId(Number.parseInt(t.trim())) ?? false)
+      )
     });
     return has;
   }
@@ -294,7 +308,7 @@ export class PageVisibilityService {
     let has = false;
     targets.forEach((t: string) => {
       has = has ||
-        (this.assessSvc.assessment?.useStandard && this.assessSvc.usesStandard(t.trim()));
+        ((this.assessSvc.assessment?.useStandard ?? false) && this.assessSvc.usesStandard(t.trim()));
     });
     return has;
   }
@@ -306,7 +320,19 @@ export class PageVisibilityService {
     let targets = this.getTargets(rule);
     let has = false;
     targets.forEach((t: string) => {
-      has = has || this.assessSvc.assessment?.sectorId == +t;
+      has = has || this.assessSvc.assessment?.sectorSubsectors.some(x => x.sectorId == +t);
+    });
+    return has;
+  }
+
+  /**
+   * Returns true if the assessment's sectorId in in the specified list
+   */
+  ssgChosenSectorAny(rule: string): boolean {
+    let targets = this.getTargets(rule);
+    let has = false;
+    targets.forEach((t: string) => {
+      has = has || (this.assessSvc.assessment?.sectorSubsectors.some(x => x.sectorId == +t) ?? false);
     });
     return has;
   }
@@ -329,34 +355,17 @@ export class PageVisibilityService {
   }
 
   /**
+   * Indicates whether the current user is a CISA CSA / assessor
+   */
+  isUserCisaAssessor(): boolean {
+    return this.configSvc.userIsCisaAssessor;
+  }
+
+  /**
    * Indicates when the Executive Summary page should be included in the navigation.
    */
   showExecSummaryPage(): boolean {
     let assessment = this.assessSvc.assessment;
     return assessment?.useDiagram || assessment?.useStandard;
-  }
-
-  cfDemographicsComplete() {
-    //if this is CF installation and the demographics are not complete return false
-    //else return true; 
-    if (this.assessSvc.assessment?.origin == "CF") {
-      if (this.demographics.AreDemographicsCompleteNav()) {
-        return true;
-      }
-      return false;
-    }
-    return true;
-  }
-
-  cfEntryAssessmentComplete() {
-    //if this is CF installation and the demographics are not complete return false
-    //else return true; 
-    if (this.assessSvc.assessment?.origin == "CF") {
-      if (this.demographics.AreDemographicsCompleteNav()) {
-        return true;
-      }
-      return false;
-    }
-    return true;
   }
 }

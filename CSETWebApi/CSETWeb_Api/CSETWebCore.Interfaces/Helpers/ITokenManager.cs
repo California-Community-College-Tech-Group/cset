@@ -1,15 +1,10 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 
 namespace CSETWebCore.Interfaces.Helpers
@@ -17,6 +12,8 @@ namespace CSETWebCore.Interfaces.Helpers
     public interface ITokenManager
     {
         void SetToken(String tokenString);
+        void SetEnterpriseToken(string tokenString);
+        string GetEnterpriseToken();
         void Init(string tokenString);
         string Payload(string claim);
         int? PayloadInt(string claim);
@@ -33,6 +30,7 @@ namespace CSETWebCore.Interfaces.Helpers
         int? GetUserId();
         string GetAccessKey();
         int AssessmentForUser();
+        bool DoesTokenContainAssessment();
         int AssessmentForUser(string tokenString);
         int AssessmentForUser(int? userId, string accessKey, int? assessmentId);
         void AuthorizeAdminRole();

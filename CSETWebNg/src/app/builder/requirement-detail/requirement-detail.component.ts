@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -31,10 +31,11 @@ import { ConfirmComponent } from '../../dialogs/confirm/confirm.component';
 
 
 @Component({
-  selector: 'app-requirement-detail',
-  templateUrl: './requirement-detail.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a w-100' }
+    selector: 'app-requirement-detail',
+    templateUrl: './requirement-detail.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a w-100' },
+    standalone: false
 })
 export class RequirementDetailComponent implements OnInit {
 
@@ -145,7 +146,7 @@ export class RequirementDetailComponent implements OnInit {
         this.subcategories = data.subcategories;
         this.groupHeadings = data.groupHeadings;
       },
-      error => console.log('Categories load Error: ' + (<Error>error).message)
+      error => console.error('Categories load Error: ' + (<Error>error).message)
     );
   }
 

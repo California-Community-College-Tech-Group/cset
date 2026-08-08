@@ -3,19 +3,43 @@
 *.log
 *.zip
 dist
+AGENTS.md
+CLAUDE.md
+WARP.md
+.claude/
+.serena/
+*.md
+.idea/
+.codanna/
+.codannaignore
+.fastembed_cache
+
+/CSETWebApi/CSETWeb_Api/.idea/.idea.CSETWeb_Api/.idea/copilot.data.migration.agent.xml
+/CSETWebApi/CSETWeb_Api/.idea/.idea.CSETWeb_Api/.idea/copilot.data.migration.ask.xml
+/CSETWebApi/CSETWeb_Api/.idea/.idea.CSETWeb_Api/.idea/copilot.data.migration.ask2agent.xml
+/CSETWebApi/CSETWeb_Api/.idea/.idea.CSETWeb_Api/.idea/copilot.data.migration.edit.xml
+
+## Local CA certs (corporate VPN/proxy — never commit) ##
+CSETWebNg/certs/
+CSETWebApi/certs/
 
 ## Mac OS ##
 .DS_Store
 
+## PostgreSQL ##
+backup/*.sql
+*.dump
+
 ## VS Code ##
 .vscode
+
+## .NET ##
+CSETWeb_Api.sln.DotSettings.user
+
 
 ## Web ##
 /CSETWebApi/CSETWeb_Api/.DS_Store
 /CSETWebApi/.DS_Store
-
-
-## Web ##
 /CSETWebApi/CSETWeb_Api/DataLayerCore/bin/Release
 /CSETWebApi/CSETWeb_Api/DataLayerCore/bin/Debug
 /CSETWebApi/CSETWeb_Api/AddCSETUser/publish
@@ -27,6 +51,7 @@ dist
 bin
 /CSETWebApi/CSETWeb_Api/CSETWeb_Api/Properties/PublishProfiles/runlocal.pubxml.user
 /diagram/obj
+build
 
 
 /CSETWebApi/CSETWeb_Api/CSETWeb_Api/Diagram/src/main/webapp/js/extensions.min.js
@@ -74,3 +99,6 @@ CSETWebApi/NCUA-EXAMINER-TOOL
 /CSETWebApi/CSETWeb_Api/CSETWebCore.DatabaseManagerTests1/Data/CSETWeb.mdf
 /CSETWebApi/CSETWeb_Api/CSETWebCore.DatabaseManagerTests1/Data/CSETWeb_log.ldf
 /CSETWebApi/CSETWeb_Api/CSETWeb_ApiCore/Diagram-orig
+/gallery-editor
+
+CSETWebApi/CSETWeb_Api/CSETWeb_ApiCore/appsettings.Development.json

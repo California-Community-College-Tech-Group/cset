@@ -1,10 +1,12 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using CSETWebCore.Model.Authentication;
+using System.Security.Claims;
+using System.Threading.Tasks;
 
 namespace CSETWebCore.Interfaces.Helpers
 {
@@ -12,9 +14,12 @@ namespace CSETWebCore.Interfaces.Helpers
     {
         LoginResponse Authenticate(Login login);
 
-        LoginResponse AuthenticateStandalone(Login login, ITokenManager tokenManager);
+        Task<LoginResponse> AuthenticateStandalone(Login login, ITokenManager tokenManager);
 
         LoginResponse AuthenticateAccessKey(AnonymousLogin login);
+
         string GenerateAccessKey();
+
+        Task<LoginResponse> ExchangeToken(ClaimsPrincipal user, string tzOffset, string scope);
     }
 }

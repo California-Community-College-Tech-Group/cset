@@ -1,20 +1,15 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using CSETWebCore.DataLayer.Model;
-using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Model.Nested;
 using CSETWebCore.Helpers;
 using Microsoft.EntityFrameworkCore;
-using CSETWebCore.Model.Assessment;
 
 namespace CSETWebCore.Business.Maturity
 {
@@ -172,7 +167,7 @@ namespace CSETWebCore.Business.Maturity
                 var nodeName = System.Text.RegularExpressions
                     .Regex.Replace(sg.Type.Grouping_Type_Name, " ", "_");
 
-                var grouping = new Grouping()
+                var grouping = new Model.Nested.Grouping()
                 {
                     GroupType = nodeName,
                     Abbreviation = sg.Abbreviation,
@@ -188,9 +183,9 @@ namespace CSETWebCore.Business.Maturity
                     ((NestedQuestions)oParent).Groupings.Add(grouping);
                 }
 
-                if (oParent is Grouping)
+                if (oParent is Model.Nested.Grouping)
                 {
-                    ((Grouping)oParent).Groupings.Add(grouping);
+                    ((Model.Nested.Grouping)oParent).Groupings.Add(grouping);
                 }
 
 
@@ -214,6 +209,7 @@ namespace CSETWebCore.Business.Maturity
                         DisplayNumber = myQ.Question_Title,
                         ParentQuestionId = myQ.Parent_Question_Id,
                         QuestionType = myQ.Mat_Question_Type,
+                        IsAnswerable = myQ.Is_Answerable,
                         AnswerText = answer?.Answer_Text,
                         AnswerMemo = answer?.Free_Response_Answer,
                         AltAnswerText = answer?.Alternate_Justification,
@@ -282,6 +278,7 @@ namespace CSETWebCore.Business.Maturity
                     DisplayNumber = myQ.Question_Title,
                     ParentQuestionId = myQ.Parent_Question_Id,
                     QuestionType = myQ.Mat_Question_Type,
+                    IsAnswerable = myQ.Is_Answerable,
                     AnswerText = answer?.Answer_Text,
                     AnswerMemo = answer?.Free_Response_Answer,
                     AltAnswerText = answer?.Alternate_Justification,
@@ -389,6 +386,7 @@ namespace CSETWebCore.Business.Maturity
                         ParentQuestionId = myQ.Parent_Question_Id,
                         ParentOptionId = myQ.Parent_Option_Id,
                         QuestionType = myQ.Mat_Question_Type,
+                        IsAnswerable = myQ.Is_Answerable,
                         AnswerText = answer?.Answer_Text,
                         AnswerMemo = answer?.Free_Response_Answer,
                         AltAnswerText = answer?.Alternate_Justification,

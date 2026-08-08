@@ -68,26 +68,25 @@ public partial class MATURITY_QUESTIONS
 
     public string Outcome { get; set; }
 
-    public string Implementation_Guides { get; set; }
-
     [StringLength(300)]
     public string Security_Practice { get; set; }
+
+    public string Implementation_Guides { get; set; }
+
+    public bool Is_Answerable { get; set; }
 
     [ForeignKey("Grouping_Id")]
     [InverseProperty("MATURITY_QUESTIONS")]
     public virtual MATURITY_GROUPINGS Grouping { get; set; }
-
-    [InverseProperty("Mat_Question")]
-    public virtual ICollection<HYDRO_DATA> HYDRO_DATA { get; set; } = new List<HYDRO_DATA>();
-
-    [InverseProperty("Mat_Question")]
-    public virtual ICollection<ISE_ACTIONS> ISE_ACTIONS { get; set; } = new List<ISE_ACTIONS>();
 
     [InverseProperty("Parent_Question")]
     public virtual ICollection<MATURITY_QUESTIONS> InverseParent_Question { get; set; } = new List<MATURITY_QUESTIONS>();
 
     [InverseProperty("Mat_Question")]
     public virtual ICollection<MATURITY_ANSWER_OPTIONS> MATURITY_ANSWER_OPTIONS { get; set; } = new List<MATURITY_ANSWER_OPTIONS>();
+
+    [InverseProperty("Maturity_Question")]
+    public virtual MATURITY_EXTRA MATURITY_EXTRA { get; set; }
 
     [InverseProperty("Mat_Question")]
     public virtual ICollection<MATURITY_QUESTION_PROPS> MATURITY_QUESTION_PROPS { get; set; } = new List<MATURITY_QUESTION_PROPS>();

@@ -1,6 +1,6 @@
 <!---------------------- 
 
-   Copyright 2024 Battelle Energy Alliance, LLC  
+   Copyright 2026 Battelle Energy Alliance, LLC  
 
   Permission is hereby granted, free of charge, to any person obtaining a copy 
   of this software and associated documentation files (the "Software"), to deal 
@@ -24,18 +24,18 @@
 
 <div *ngFor="let cat of set?.categories">
     <div *ngFor="let subcat of cat.subcategories">
-        <div *ngFor="let req of subcat.requirements" class="ml-4 mb-5">
+        <div *ngFor="let req of subcat.requirements" class="ms-4 mb-5">
             <h4>{{cat.categoryName}}</h4>
 
             <h5>{{subcat.subcategoryName}}</h5>
 
             <div>CSET ID: {{req.requirementID}}</div>
 
-            <div class="color1 font-weight-bold mt-2">{{req.title}}</div>
+            <div class="color1 fw-bold mt-2">{{req.title}}</div>
 
-            <div [innerHTML]="req.requirementText" class="mb-4"></div>
+            <div [innerHTML]="questionsSvc.formatParameters(req.requirementText)" class="mb-4"></div>
 
-            <app-guidance-block [supplementalInfo]="req.supplementalInfo"
+            <app-guidance-block [question]="req"
                 *ngIf="reportSvc.showGuidance"></app-guidance-block>
 
             <app-references-block [sourceDocs]="req.sourceDocs" [additionalDocs]="req.additionalDocs"

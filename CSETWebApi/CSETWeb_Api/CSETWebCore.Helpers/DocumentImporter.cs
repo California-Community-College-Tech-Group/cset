@@ -1,13 +1,10 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using System.Linq;
-using System.Net.Http;
-using System.Threading.Tasks;
-using CSETWebCore.Interfaces;
 using CSETWebCore.DataLayer.Model;
 
 namespace CSETWebCore.Helpers

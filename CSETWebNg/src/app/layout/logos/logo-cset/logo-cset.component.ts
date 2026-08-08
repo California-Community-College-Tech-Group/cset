@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,17 +21,18 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, SimpleChanges } from '@angular/core';
 
 @Component({
   selector: 'app-logo-cset',
   templateUrl: './logo-cset.component.html',
-  styleUrls: ['./logo-cset.component.scss']
+  styleUrls: ['./logo-cset.component.scss'],
+  standalone: false
 })
 export class LogoCsetComponent implements OnInit {
 
   /**
-   * If "white" is provided, 
+   * If "white" is provided,
    */
   @Input()
   mode: string;
@@ -39,23 +40,38 @@ export class LogoCsetComponent implements OnInit {
   @Input()
   logoHeight = 28;
 
+  @Input()
+  includeLock: boolean = true;
+
+
   logoWidth: number;
 
-  color1: string;
-  color2: string;
+  outlineColor: string;
+  fillColor: string;
+  cColor: string;
 
   constructor() { }
 
   ngOnInit(): void {
     this.logoWidth = this.logoHeight * 4.28;
+    this.updateColors();
 
-    if (this.mode == 'white') {
-      this.color1 = 'fill-primary';
-      this.color2 = 'fill-white';
-    } else {
-      this.color1 = 'fill-white';
-      this.color2 = 'fill-primary';
+  }
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['mode']) {
+      this.updateColors()
     }
   }
 
+  private updateColors(): void {
+    if (this.mode == 'white') {
+      this.outlineColor = 'fill-white';
+      this.fillColor = 'fill-white';
+      this.cColor = 'cset-logo-fill-color'
+    } else {
+      this.outlineColor = 'cset-logo-fill-color';
+      this.fillColor = 'cset-logo-fill-color';
+      this.cColor = 'fill-white';
+    }
+  }
 }

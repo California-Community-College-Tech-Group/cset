@@ -1,9 +1,12 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
+
+using System.Collections.Generic;
+
 namespace CSETWebCore.Model.Authentication
 {
     public class LoginResponse
@@ -21,5 +24,6 @@ namespace CSETWebCore.Model.Authentication
         public string ImportExtensions { get; set; }
         public string LinkerTime { get; set; }
         public bool IsFirstLogin { get; set; }
+        public List<string> Roles { get; set; }
     }
 }

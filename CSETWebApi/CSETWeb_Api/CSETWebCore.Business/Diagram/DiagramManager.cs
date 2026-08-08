@@ -1,18 +1,18 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 ////////////////////////////////
 using CSETWebCore.Business.Diagram.layers;
 using CSETWebCore.Business.Malcolm;
+using CSETWebCore.Business.Question;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Helpers;
 using CSETWebCore.Interfaces;
 using CSETWebCore.Model.Diagram;
 using CSETWebCore.Model.Malcolm;
 using Newtonsoft.Json;
-using NPOI.SS.Formula.Functions;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,20 +28,60 @@ namespace CSETWebCore.Business.Diagram
     public class DiagramManager : IDiagramManager
     {
         private CSETContext _context;
+        private Hooks _hooks;
         static readonly NLog.Logger _logger = NLog.LogManager.GetCurrentClassLogger();
 
-        
-        public DiagramManager(CSETContext context)
+
+        public DiagramManager(CSETContext context, Hooks hooks)
         {
             _context = context;
+            _hooks = hooks;
+        }
+
+        /// <summary>
+        /// Sanitizes input for use in XPath queries to prevent XPath injection attacks.
+        /// Escapes single quotes by using XPath's concat() function.
+        /// </summary>
+        /// <param name="input">The input string to sanitize</param>
+        /// <returns>A safe XPath expression</returns>
+        private string SanitizeXPathInput(string input)
+        {
+            if (string.IsNullOrEmpty(input))
+            {
+                return "''";
+            }
+
+            // If the input contains no single quotes, we can use it directly
+            if (!input.Contains("'"))
+            {
+                return "'" + input + "'";
+            }
+
+            // Split on single quotes and build a concat() expression
+            var parts = input.Split('\'');
+            var concatParts = new List<string>();
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i].Length > 0)
+                {
+                    concatParts.Add("'" + parts[i] + "'");
+                }
+                if (i < parts.Length - 1)
+                {
+                    concatParts.Add("\"'\"");
+                }
+            }
+
+            return "concat(" + string.Join(", ", concatParts) + ")";
         }
 
         /// <summary>
         /// Persists the diagram XML in the database.
         /// </summary>
-        /// <param name="assessmentID"></param>
+        /// <param name="assessmentId"></param>
         /// <param name="diagramXML"></param>
-        public void SaveDiagram(int assessmentID, XmlDocument xDoc, DiagramRequest req, bool refreshQuestions = true)
+        public void SaveDiagram(int assessmentId, XmlDocument xDoc, DiagramRequest req, bool refreshQuestions = true)
         {
             int lastUsedComponentNumber = req.LastUsedComponentNumber;
             string diagramImage = req.DiagramSvg;
@@ -61,7 +101,7 @@ namespace CSETWebCore.Business.Diagram
             }
 
 
-            var assessmentRecord = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentID).FirstOrDefault();
+            var assessmentRecord = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
             if (assessmentRecord != null)
             {
                 try
@@ -74,7 +114,7 @@ namespace CSETWebCore.Business.Diagram
                         validGuid.Add(c.Attributes["ComponentGuid"].InnerText);
                     }
 
-                    var list = _context.ASSESSMENT_DIAGRAM_COMPONENTS.Where(x => x.Assessment_Id == assessmentID).ToList();
+                    var list = _context.ASSESSMENT_DIAGRAM_COMPONENTS.Where(x => x.Assessment_Id == assessmentId).ToList();
                     foreach (var i in list)
                     {
                         if (!validGuid.Contains(i.Component_Guid.ToString()))
@@ -82,6 +122,7 @@ namespace CSETWebCore.Business.Diagram
                             _context.ASSESSMENT_DIAGRAM_COMPONENTS.Remove(i);
                         }
                     }
+
                     _context.SaveChanges();
 
                     DiagramDifferenceManager differenceManager = new DiagramDifferenceManager(_context);
@@ -90,9 +131,9 @@ namespace CSETWebCore.Business.Diagram
                     {
                         oldDoc.LoadXml(assessmentRecord.Diagram_Markup);
                     }
-                    differenceManager.BuildDiagramDictionaries(xDoc, oldDoc);
-                    differenceManager.SaveDifferences(assessmentID, refreshQuestions);
 
+                    differenceManager.BuildDiagramDictionaries(xDoc, oldDoc);
+                    differenceManager.SaveDifferences(assessmentId, refreshQuestions);
                 }
                 catch (Exception exc)
                 {
@@ -110,15 +151,18 @@ namespace CSETWebCore.Business.Diagram
                     _context.SaveChanges();
 
                     var mb = new MalcolmBusiness(_context);
-                    mb.VerificationAndValidation(assessmentID);
+                    mb.VerificationAndValidation(assessmentId);
+
+                    _hooks.HookDiagramChanged((int)assessmentId);
                 }
             }
             else
             {
                 //what the?? where is our assessment
-                throw new ApplicationException("Assessment record is missing for id" + assessmentID);
+                throw new ApplicationException("Assessment record is missing for id" + assessmentId);
             }
         }
+
 
         /// <summary>
         /// Returns the diagram XML for the assessment ID.  
@@ -127,7 +171,6 @@ namespace CSETWebCore.Business.Diagram
         /// <returns></returns>
         public DiagramResponse GetDiagram(int assessmentID)
         {
-
             var assessmentRecord = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentID).FirstOrDefault();
 
             DiagramResponse resp = new DiagramResponse();
@@ -151,7 +194,6 @@ namespace CSETWebCore.Business.Diagram
         /// <returns></returns>
         public bool HasDiagram(int assessmentID)
         {
-
             var assessmentRecord = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentID).FirstOrDefault();
 
             DiagramResponse resp = new DiagramResponse();
@@ -360,7 +402,6 @@ namespace CSETWebCore.Business.Diagram
         /// <returns></returns>
         public List<mxGraphModelRootObject> ProcessDiagramVertices(StringReader stream, int assessment_id)
         {
-
             List<mxGraphModelRootObject> vertices = new List<mxGraphModelRootObject>();
             if (stream != null)
             {
@@ -430,7 +471,6 @@ namespace CSETWebCore.Business.Diagram
         /// <returns></returns>
         public List<mxGraphModelRootMxCell> ProcessDiagramShapes(StringReader stream, int assessment_id)
         {
-
             List<mxGraphModelRootMxCell> vertices = new List<mxGraphModelRootMxCell>();
             if (stream != null)
             {
@@ -847,9 +887,9 @@ namespace CSETWebCore.Business.Diagram
 
             var xDiagram = new XmlDocument();
             xDiagram.LoadXml(assessment.Diagram_Markup);
-            var mxCell = (XmlElement)xDiagram.SelectSingleNode($"//UserObject[@ComponentGuid='{componentGuid}']/mxCell");
+            var mxCell = (XmlElement)xDiagram.SelectSingleNode($"//UserObject[@ComponentGuid=" + SanitizeXPathInput(componentGuid.ToString()) + "]/mxCell");
 
-            //var mxCell = (XmlElement)xDiagram.SelectSingleNode($"//object[@ComponentGuid='{componentGuid}']/mxCell");
+            //var mxCell = (XmlElement)xDiagram.SelectSingleNode($"//object[@ComponentGuid=" + SanitizeXPathInput(componentGuid.ToString()) + "]/mxCell");
             if (mxCell == null)
             {
                 return;
@@ -877,6 +917,8 @@ namespace CSETWebCore.Business.Diagram
         /// <param name="type"></param>
         public void ChangeShapeToComponent(int assessmentId, string type, string id, string label)
         {
+            id = Utilities.SanitizeAlphanumbericUnderscore(id);
+
             var componentGuid = Guid.NewGuid();
             var assessment = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
 
@@ -941,7 +983,7 @@ namespace CSETWebCore.Business.Diagram
             _context.SaveChanges();
 
             // puts the UserObject right after its parent (to keep them together for readability)
-            var parentNode = (XmlElement)xDiagram.SelectSingleNode($"//UserObject[@id='{parent}']");
+            var parentNode = (XmlElement)xDiagram.SelectSingleNode($"//UserObject[@id=" + SanitizeXPathInput(parent) + "]");
 
             var root = (XmlElement)xDiagram.SelectSingleNode($"//root");
             root.InsertAfter(userObject, parentNode);
@@ -976,7 +1018,7 @@ namespace CSETWebCore.Business.Diagram
 
             var xDiagram = new XmlDocument();
             xDiagram.LoadXml(assessment.Diagram_Markup);
-            var userObject = (XmlElement)xDiagram.SelectSingleNode($"//UserObject[@ComponentGuid='{componentGuid}']");
+            var userObject = (XmlElement)xDiagram.SelectSingleNode($"//UserObject[@ComponentGuid=" + SanitizeXPathInput(componentGuid.ToString()) + "]");
             userObject.Attributes["label"].Value = label;
 
             if (userObject == null)
@@ -1291,7 +1333,7 @@ namespace CSETWebCore.Business.Diagram
             if (symbol == null)
             {
                 symbol = _context.COMPONENT_SYMBOLS.Where(x => x.Abbreviation == node.Role).FirstOrDefault();
-                if (symbol != null) 
+                if (symbol != null)
                 {
                     label = symbol.Abbreviation;
                 }
@@ -1539,7 +1581,7 @@ namespace CSETWebCore.Business.Diagram
                     return parent;
             }
         }
-        
+
         public class YCoords
         {
             public int upperY = 0, lowerY = 0;

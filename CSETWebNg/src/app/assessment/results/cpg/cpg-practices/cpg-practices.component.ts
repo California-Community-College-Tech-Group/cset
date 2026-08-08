@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,30 +23,44 @@
 ////////////////////////////////
 import { Component, OnInit } from '@angular/core';
 import { SsgService } from '../../../../services/ssg.service';
+import { AssessmentService } from '../../../../services/assessment.service';
 
 @Component({
   selector: 'app-cpg-practices',
   templateUrl: './cpg-practices.component.html',
-  styleUrls: ['./cpg-practices.component.scss']
+  styleUrls: ['./cpg-practices.component.scss'],
+  standalone: false
 })
 export class CpgPracticesComponent implements OnInit {
 
-  isSsgApplicable = false;
-  ssgBonusModel: number = null;
+  ssgBonusModels: number[];
 
   /**
    * 
    */
   constructor(
+    public assessSvc: AssessmentService,
     public ssgSvc: SsgService
-  ) {  }
-  
+  ) { }
+
 
   /**
    * 
    */
   ngOnInit(): void {
-    this.ssgBonusModel = this.ssgSvc.ssgBonusModel();
-    this.isSsgApplicable = !!this.ssgBonusModel;
+    this.ssgBonusModels = this.assessSvc.assessment.ssgModelIds;
+  }
+
+  /**
+   * 
+   */
+  scrollTo(elementId: string): void {
+    const element = document.getElementById(elementId);
+    if (element) {
+      element.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    }
   }
 }

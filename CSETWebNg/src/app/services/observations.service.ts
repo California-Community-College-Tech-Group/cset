@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,10 +21,12 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { ActionItemText, ActionItemTextUpdate, Observation } from '../assessment/questions/observations/observations.model';
+import { ActionItemText, ActionItemTextUpdate, Observation, ObservationContact } from '../assessment/questions/observations/observations.model';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { ConfigService } from './config.service';
+import { Observable } from 'rxjs';
+import { AssessmentService } from './assessment.service';
 
 const headers = {
   headers: new HttpHeaders()
@@ -36,47 +38,54 @@ const headers = {
   providedIn: 'root'
 })
 export class ObservationsService {
+  impliedSave: boolean = false;
 
-  constructor(private http: HttpClient, private configSvc: ConfigService) {
-  }
+  constructor(
+    private http: HttpClient, 
+    private configSvc: ConfigService,
+    private assessSvc: AssessmentService
+  ) {}
 
   getSubRisks(): any {
     const qstring = this.configSvc.apiUrl + 'GetSubRisks';
     return this.http.get(qstring, headers);
   }
 
-  getImportance(): any {
-    const qstring = this.configSvc.apiUrl + 'GetImportance';
+  getImportances(): Observable<any> {
+    const qstring = this.configSvc.apiUrl + 'importancevalues';
     return this.http.get(qstring, headers);
   }
 
   getObservation(answerId: number, observationId: number, questionId: number, questionType: string) {
     if (answerId == null) { answerId = 0; }
-    const qstring = this.configSvc.apiUrl + 'GetObservation?answerId=' + answerId
+
+    const qstring = this.configSvc.apiUrl + 'observation?answerId=' + answerId
       + '&observationId=' + observationId + '&questionId=' + questionId + '&questionType=' + questionType;
-    return this.http.post(qstring, headers);
+    return this.http.get<Observation>(qstring, headers);
   }
 
   /**
-   * retrieves all the Observations
+   * Retrieves all assessment-level Observations for an assessment
    */
-  getAllObservations(answer_id: number) {
-    const qstring = 'AnswerAllObservations?Answer_Id=' + answer_id;
-    return this.http.post(this.configSvc.apiUrl + qstring, headers);
+  getAssessmentLevelObservations() {
+    return this.http.get<Observation[]>(this.configSvc.apiUrl + 'observations/assessment-level');
   }
 
   /**
-   * retrieves all the observations for an assessment
+   * Retrieves all answer-level Observations for an assessment
    */
-  getAssessmentObservations() {
-    const qstring = 'GetAssessmentObservations';
-    return this.http.post(this.configSvc.apiUrl + qstring, headers);
+  getAnswerLevelObservations() {
+    return this.http.get<Observation[]>(this.configSvc.apiUrl + 'observations/answer-level');
   }
 
-  saveIssueText(actionItem: ActionItemText[], observation_Id: number) {
-    const tmp: ActionItemTextUpdate = { actionTextItems: actionItem, observation_Id: observation_Id };
-    return this.http.post(this.configSvc.apiUrl + 'SaveIssueOverrideText', tmp, headers);
+  /**
+   * retrieves all the Observations for an Answer
+   */
+  getObservationsForAnswer(answer_id: number) {
+    const qstring = 'answer/observations?answerId=' + answer_id;
+    return this.http.get<Observation[]>(this.configSvc.apiUrl + qstring, headers);
   }
+
 
   /**
    * saves the given observation
@@ -88,10 +97,51 @@ export class ObservationsService {
     if (merge == null) {
       merge = false;
     }
-    return this.http.post(this.configSvc.apiUrl + 'AnswerSaveObservation?cancel=' + cancel + '&merge=' + merge, observation, headers);
+    return this.http.post(this.configSvc.apiUrl + 'observation/save?cancel=' + cancel + '&merge=' + merge, observation, headers);
   }
 
+  /**
+   * deletes the specified observation
+   */
   deleteObservation(observationId: number): any {
-    return this.http.post(this.configSvc.apiUrl + 'DeleteObservation', observationId, headers);
+    return this.http.post(this.configSvc.apiUrl + 'observation/delete', observationId, headers);
   }
+
+  /**
+   * Fills the empty observation_Contacts field with front-facing array
+   * of contacts assigned to the assessment
+   */
+  async getContactsForEmptyObservation(): Promise<ObservationContact[]> {
+    let observationContacts = [];
+    let userContacts = (await this.assessSvc.getAssessmentContacts()).contactList;
+    userContacts.forEach(user => {
+      observationContacts.push({
+        assessment_Contact_Id: user.assessmentContactId,
+        name: user.primaryEmail + ' -- ' + user.firstName + ' ' + user.lastName,
+        observation_Id: 0,
+        selected: false
+      });
+    });
+
+    return observationContacts;
+  }
+
+  /**
+   * Fills the empty observation_Contacts field with front-facing array
+   * of contacts assigned to the assessment
+   */
+  // async getContactsForObservation(): Promise<ObservationContact[]> {
+  //   let observationContacts = [];
+  //   let userContacts = (await this.assessSvc.getAssessmentContacts()).contactList;
+  //   userContacts.forEach(user => {
+  //     observationContacts.push({
+  //       assessment_Contact_Id: user.assessmentContactId,
+  //       name: user.primaryEmail + ' -- ' + user.firstName + ' ' + user.lastName,
+  //       observation_Id: 0,
+  //       selected: true
+  //     });
+  //   });
+
+  //   return observationContacts;
+  // }
 }

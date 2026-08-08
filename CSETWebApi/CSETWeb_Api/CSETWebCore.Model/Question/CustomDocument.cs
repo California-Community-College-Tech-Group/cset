@@ -1,11 +1,9 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using Org.BouncyCastle.Bcpg.OpenPgp;
-
 namespace CSETWebCore.Model.Question
 {
     /// <summary>
@@ -23,12 +21,12 @@ namespace CSETWebCore.Model.Question
         public string Destination_String { get; set; }
         public bool Is_Uploaded { get; set; }
         public int? Sequence { get; set; }
-
+        public string Language { get; set; }
         public GenFileView()
         {
         }
 
-        public GenFileView(int id, string title, string fileName, string url, int fileTypeId, string sectionRef, bool isUploaded)
+        public GenFileView(int id, string title, string fileName, string url, int fileTypeId, string sectionRef, bool isUploaded, string Language)
         {
             this.File_Id = id;
             this.Title = title;
@@ -37,6 +35,7 @@ namespace CSETWebCore.Model.Question
             this.File_Type_Id = fileTypeId;
             this.Section_Ref = sectionRef;
             this.Is_Uploaded = isUploaded;
+            this.Language = Language;
         }
     }
 
@@ -51,6 +50,7 @@ namespace CSETWebCore.Model.Question
         public string Title { get; set; }
         public string Url { get; set; }
         public string SectionRef { get; set; }
-        public string DestinationString { get; set;}
+        public string DestinationString { get; set; }
+        public string Language { get; set; }
     }
 }

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -35,9 +35,10 @@ import Chart from 'chart.js/auto';
  * to work in the future.
  */
 @Component({
-  selector: 'app-eval-against-standards',
-  templateUrl: './eval-against-standards.component.html',
-  styleUrls: ['../reports.scss']
+    selector: 'app-eval-against-standards',
+    templateUrl: './eval-against-standards.component.html',
+    styleUrls: ['../reports.scss'],
+    standalone: false
 })
 export class EvalAgainstStandardsComponent implements OnInit {
 
@@ -63,14 +64,22 @@ export class EvalAgainstStandardsComponent implements OnInit {
     this.analysisSvc.getStandardsSummary().subscribe(x => {
       this.loading1 = false;
 
+      // tell the chart service that this is for a report
+      x.forceLightMode = true;
+
       setTimeout(() => {
         this.chartStandardsSummary = <Chart>this.analysisSvc.buildStandardsSummary('canvasStandardSummary', x);
       }, 0);
     });
-
+    
     // Standards By Category
     this.analysisSvc.getStandardsResultsByCategory().subscribe(x => {
       this.loading2 = false;
+
+      x.dataSets.forEach(ds => {
+        ds.borderColor = 'transparent';
+        ds.borderWidth = 0;
+      });
 
       setTimeout(() => {
         this.canvasStandardResultsByCategory = <Chart>this.analysisSvc.buildStandardResultsByCategoryChart('canvasStandardResultsByCategory', x);

@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -27,8 +27,10 @@
     <ng-container *ngIf="this.aggregationSvc?.mode === 'TREND'">
       <p>
         The Trend feature allows you to visualize data collected over multiple assessments. This is particularly helpful
-        for uncovering performance trends of an organization or asset <strong>over time</strong>. By looking at trends, areas of
-        improvement or concern can be identified. For best results the assessments should be of the same type, to allow proper comparison.
+        for uncovering performance trends of an organization or asset <strong>over time</strong>. By looking at trends,
+        areas of
+        improvement or concern can be identified. For best results the assessments should be of the same type, to allow
+        proper comparison.
       </p>
       <p>
         To compare differences across different assessments, use the Compare feature.
@@ -37,8 +39,10 @@
 
     <ng-container *ngIf="this.aggregationSvc?.mode === 'COMPARE'">
       <p>
-        The Compare feature lets you analyze data from different assessments side-by-side. This is particularly useful for
-        pinpointing strengths and weaknesses across various areas of your organization or asset. By comparing assessments,
+        The Compare feature lets you analyze data from different assessments side-by-side. This is particularly useful
+        for
+        pinpointing strengths and weaknesses across various areas of your organization or asset. By comparing
+        assessments,
         you can identify where performance excels and where it needs improvement, allowing you to prioritize your focus
         areas.
       </p>
@@ -51,14 +55,14 @@
       <button *ngIf="this.aggregationSvc?.mode === 'TREND'"
         class="m-0 btn btn-primary d-flex align-items-center flex-00a" (click)="newAggregation()"
         matTooltip="Create a new trend">
-        <span class="mr-2 fs-base cset2-icons-trend"></span>
+        <span class="me-2 fs-base cset2-icons-trend"></span>
         <span>New Trend</span>
       </button>
 
       <button *ngIf="this.aggregationSvc?.mode === 'COMPARE'"
         class="m-0 btn btn-primary d-flex align-items-center flex-00a" (click)="newAggregation()"
         matTooltip="Create a new comparison">
-        <span class="mr-2 fs-base cset2-icons-compare"></span>
+        <span class="me-2 fs-base cset2-icons-compare"></span>
         <span>New Comparison</span>
       </button>
 
@@ -67,7 +71,7 @@
           <div class="spinner-size-50"></div>
         </div>
       </div>
-      <div class="mt-3 mb-5 alert-warning p-3 font-weight-bold text-center" *ngIf="aggregations?.length === 0">No {{
+      <div class="mt-3 mb-5 alert-warning p-3 fw-bold text-center" *ngIf="aggregations?.length === 0">No {{
         this.aggregationSvc?.modeDisplay(true) }} have been saved.
         Click 'New {{ this.aggregationSvc?.modeDisplay(false) }}' to start a new
         {{ this.aggregationSvc?.modeDisplay(false) }}.
@@ -84,7 +88,7 @@
         <tr *ngFor="let agg of aggregations; let i = index">
           <td>
             <button
-              class="btn btn-link btn-link-dark d-flex justify-content-start align-items-start flex-00a wrap-text text-left"
+              class="btn btn-link btn-link-dark d-flex justify-content-start align-items-start flex-00a wrap-text text-start"
               (click)="this.aggregationSvc.loadAggregation(agg.aggregationId)">
               {{agg.aggregationName}}
             </button>
@@ -94,7 +98,7 @@
             <button
               class="icon-link-button-dark btn bgc-trans d-flex justify-content-center align-items-center flex-00a"
               (click)="removeAggregation(agg, i)" matTooltip="Permanently remove this trend.">
-              <span class="cset-icons-trash-x fs-base-2 mr-2"></span>
+              <span class="cset-icons-trash-x fs-base-2 me-2"></span>
               <span class="icon-link-button-text-dark">Remove</span>
             </button>
           </td>

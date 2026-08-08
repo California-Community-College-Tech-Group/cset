@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,13 +28,15 @@ import { ChartService } from '../../../../services/chart.service';
 import { ConfigService } from '../../../../services/config.service';
 import { LayoutService } from '../../../../services/layout.service';
 import { NavigationService } from '../../../../services/navigation/navigation.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from '../../../../services/theme.service';
 
 @Component({
-  selector: 'app-standards-summary',
-  templateUrl: './standards-summary.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-standards-summary',
+    templateUrl: './standards-summary.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class StandardsSummaryComponent implements OnInit, AfterViewInit {
   chart: any;
@@ -50,6 +52,7 @@ export class StandardsSummaryComponent implements OnInit, AfterViewInit {
     public navSvc: NavigationService,
     public configSvc: ConfigService,
     public layoutSvc: LayoutService,
+    public themeSvc: ThemeService,
     public tSvc: TranslocoService
   ) { }
 
@@ -73,6 +76,14 @@ export class StandardsSummaryComponent implements OnInit, AfterViewInit {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get the current theme colors for dark mode support
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#ffffffdd' : '#000000dd';
+
+    Chart.defaults.color = textColor;
+    Chart.defaults.borderColor = this.themeSvc.updateAlpha(textColor, .2);
+
     if (this.dataSets.length > 1) {
       this.chart = new Chart('canvasStandardSummary', {
         type: 'bar',

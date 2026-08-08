@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -31,7 +31,8 @@ import { NavigationService } from '../../services/navigation/navigation.service'
 
 @Component({
     selector: 'app-diagram',
-    templateUrl: './diagram.component.html'
+    templateUrl: './diagram.component.html',
+    standalone: false
 })
 export class DiagramComponent implements OnInit {
 
@@ -47,7 +48,7 @@ export class DiagramComponent implements OnInit {
         public navSvc: NavigationService,
         public configSvc: ConfigService,
         public authSvc: AuthenticationService
-    ) { this.assessSvc.currentTab = 'prepare'; }
+    ) { this.assessSvc.setCurrentTab('prepare'); }
 
     /**
      *
@@ -60,7 +61,7 @@ export class DiagramComponent implements OnInit {
             this.assessSvc.getAssessmentDetail().subscribe(
                 (data: AssessmentDetail) => {
                     this.assessSvc.assessment = data;
-                    this.assessSvc.currentTab = 'prepare';
+                    this.assessSvc.setCurrentTab('prepare');
                     this.navSvc.setCurrentPage('diagram');
                     this.navSvc.buildTree();
                 });

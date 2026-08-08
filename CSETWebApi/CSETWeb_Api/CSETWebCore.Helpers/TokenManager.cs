@@ -1,6 +1,6 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -14,7 +14,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -25,6 +24,7 @@ namespace CSETWebCore.Helpers
         private const string _bearerToken = "Bearer ";
         private JwtSecurityToken _token = null;
         private string _tokenString = null;
+        private string _enterpriseTokenString = null;
 
         private IHttpContextAccessor _httpContext;
         private readonly IConfiguration _configuration;
@@ -33,6 +33,7 @@ namespace CSETWebCore.Helpers
         private CSETContext _context;
         private static string _secret = null;
         private static object _myLockObject = new object();
+
 
 
         /// <summary>
@@ -55,7 +56,8 @@ namespace CSETWebCore.Helpers
                 if (!string.IsNullOrEmpty(req.Headers["Authorization"]))
                 {
                     _tokenString = req.Headers["Authorization"];
-                    Init(_tokenString);
+                    // Do not call Init() here - defer validation until token is actually needed
+                    // This prevents exceptions during dependency injection
                 }
             }
         }
@@ -69,6 +71,24 @@ namespace CSETWebCore.Helpers
         {
             _tokenString = tokenString;
             Init(tokenString);
+        }
+
+        /// <summary>
+        /// set enterprise token for export
+        /// </summary>
+        /// <param name="tokenString"></param>
+        public void SetEnterpriseToken(string tokenString)
+        {
+            _enterpriseTokenString = tokenString;
+        }
+
+        /// <summary>
+        /// retrieve enterprise token for export
+        /// </summary>
+        /// <returns></returns>
+        public string GetEnterpriseToken()
+        {
+            return _enterpriseTokenString;
         }
 
 
@@ -121,6 +141,7 @@ namespace CSETWebCore.Helpers
         /// <returns></returns>
         public string Payload(string claim)
         {
+            Init(); // Ensure token is initialized before accessing
             return ReadTokenPayload(_token, claim);
         }
 
@@ -133,32 +154,13 @@ namespace CSETWebCore.Helpers
         /// <returns></returns>
         public int? PayloadInt(string claim)
         {
+            Init(); // Ensure token is initialized before accessing
             var val = ReadTokenPayload(_token, claim);
             int result;
             bool b = int.TryParse(val, out result);
             if (b) return result;
             return null;
         }
-
-
-        ///// <summary>
-        ///// Creates a JWT with payload claims for the specified userid.
-        ///// </summary>
-        ///// <returns></returns>
-        //public string GenerateToken(int userId, string accessKey, string tzOffset, int expSeconds, int? assessmentId, int? aggregationId, string scope)
-        //{
-        //    return Blah(userId, null, tzOffset, expSeconds, assessmentId, aggregationId, scope);
-        //}
-
-
-        ///// <summary>
-        ///// Creates a JWT with payload claims for the specified access key.
-        ///// </summary>
-        ///// <returns></returns>
-        //public string GenerateToken(string accessKey, string tzOffset, int expSeconds, int? assessmentId, int? aggregationId, string scope)
-        //{
-        //    return Blah(null, accessKey, tzOffset, expSeconds, assessmentId, aggregationId, scope);
-        //}
 
 
         /// <summary>
@@ -237,9 +239,6 @@ namespace CSETWebCore.Helpers
 
             return handler.WriteToken(secToken);
         }
-
-
-
 
 
         /// <summary>
@@ -514,12 +513,23 @@ namespace CSETWebCore.Helpers
 
         public int AssessmentForUser(String tokenString)
         {
-            SetToken(tokenString);
-            int? userId = PayloadInt(Constants.Constants.Token_UserId);
-            string accessKey = Payload(Constants.Constants.Token_AccessKey);
-            int? assessmentId = PayloadInt(Constants.Constants.Token_AssessmentId);
+            SetEnterpriseToken(tokenString);
+            return AssessmentForUser();
+        }
 
-            return AssessmentForUser(userId, accessKey, assessmentId);
+        public bool DoesTokenContainAssessment()
+        {
+            try
+            {
+                var assessment = AssessmentForUser();
+                if (assessment > 0)
+                    return true;
+                return false;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
 
@@ -576,7 +586,7 @@ namespace CSETWebCore.Helpers
             var myAdminConnections = _context.ASSESSMENT_CONTACTS.Where(
                     ac => ac.UserId == userId
                     && ac.Assessment_Id == assessmentId
-                    && ac.AssessmentRoleId == 2)
+                    && ac.AssessmentRoleId == Constants.Constants.UserRoleAdmin)
                     .ToList();
 
             if (myAdminConnections.Count() == 0)
@@ -598,13 +608,13 @@ namespace CSETWebCore.Helpers
 
             var adminConnections = _context.ASSESSMENT_CONTACTS.Where(
                     ac => ac.Assessment_Id == assessmentId
-                    && ac.AssessmentRoleId == 2)
+                    && ac.AssessmentRoleId == Constants.Constants.UserRoleAdmin)
                     .ToList();
 
 
             var userConnections = _context.ASSESSMENT_CONTACTS.Where(
                     ac => ac.Assessment_Id == assessmentId
-                    && ac.AssessmentRoleId == 1)
+                    && ac.AssessmentRoleId == Constants.Constants.UserRoleUser)
                     .ToList();
 
             // Return a boolean indicating whether I am the last Admin and there is more than one User

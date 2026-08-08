@@ -1,6 +1,6 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -66,6 +66,8 @@ namespace CSETWebCore.Business.Reports
         public int Maturity_Model_Id { get; set; }
         public int Grouping_Id { get; set; }
         public int? Parent_Question_Id { get; set; }
+
+        public bool IsAnswerable { get; set; }
         public ANSWER Answer { get; set; }
 
         /// <summary>

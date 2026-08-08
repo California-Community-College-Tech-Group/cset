@@ -1,13 +1,10 @@
-﻿using System;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using CSETWebCore.Model.Malcolm;
-
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using Newtonsoft.Json.Serialization;
 
 namespace CSETWebCore.Model.Malcolm
 {
@@ -21,6 +18,6 @@ namespace CSETWebCore.Model.Malcolm
         public Values Values { get; set; }
         public Dictionary<string, TempNode> Graphs { get; set; }
         public List<TempNode> Trees { get; set; }
-        
+
     }
 }

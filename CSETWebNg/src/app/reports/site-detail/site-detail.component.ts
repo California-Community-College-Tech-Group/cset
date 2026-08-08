@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,21 +27,28 @@ import { ReportService } from '../../services/report.service';
 import { QuestionsService } from '../../services/questions.service';
 import { ConfigService } from '../../services/config.service';
 import { Title, DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { AcetDashboard } from '../../models/acet-dashboard.model';
 import { AdminTableData, AdminPageData, HoursOverride } from '../../models/admin-save.model';
-import { ACETService } from '../../services/acet.service';
 import Chart from 'chart.js/auto';
 import { AssessmentService } from '../../services/assessment.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentDetail } from '../../models/assessment-info.model';
+import DOMPurify from 'dompurify';
 
 @Component({
   selector: 'site-detail',
   templateUrl: './site-detail.component.html',
-  styleUrls: ['../reports.scss']
+  styleUrls: ['../reports.scss'],
+  standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class SiteDetailComponent implements OnInit {
-  translationSub: any;
   response: any = null;
+  info: AssessmentDetail;
   chartStandardsSummary: Chart;
   responseResultsByCategory: any;
 
@@ -58,8 +65,6 @@ export class SiteDetailComponent implements OnInit {
   warnings: any;
 
   // ACET data
-  matDetails: any;
-  acetDashboard: AcetDashboard;
   components: AdminTableData[];
   adminPageData: AdminPageData;
   grandTotal: number;
@@ -74,22 +79,21 @@ export class SiteDetailComponent implements OnInit {
     public questionsSvc: QuestionsService,
     public configSvc: ConfigService,
     private titleService: Title,
-    public acetSvc: ACETService,
-    private assessmentSvc: AssessmentService,
+    private assessSvc: AssessmentService,
     private sanitizer: DomSanitizer,
     public tSvc: TranslocoService
   ) { }
 
   ngOnInit() {
-    this.translationSub = this.tSvc.selectTranslate('reports.core.site detail report.report title')
-      .subscribe(value =>
-        this.titleService.setTitle(this.tSvc.translate('reports.core.site detail report.report title') + ' - ' + this.configSvc.behaviors.defaultTitle));
+    this.tSvc.selectTranslate('core.site detail report.report title', {}, { scope: 'reports' })
+      .subscribe(title =>
+        this.titleService.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle));
 
     this.reportSvc.getReport('detail').subscribe(
       (r: any) => {
         this.response = r;
       },
-      error => console.log('Detail report load Error: ' + (<Error>error).message)
+      error => console.error('Detail report load Error: ' + (<Error>error).message)
     );
 
     // Populate charts
@@ -110,47 +114,13 @@ export class SiteDetailComponent implements OnInit {
     });
 
     this.reportSvc.getNetworkDiagramImage().subscribe(x => {
-      this.networkDiagramImage = this.sanitizer.bypassSecurityTrustHtml(x.diagram);
+      this.networkDiagramImage = DOMPurify.sanitize(x.diagram);
     });
-
-    this.assessmentSvc.getAssessmentDetail().subscribe(x => {
-      if (x['useMaturity'] === true){
-          this.acetSvc.getMatDetailList().subscribe(
-        (data) => {
-          this.matDetails = data;
-        },
-        error => {
-          console.log('Error getting all documents: ' + (<Error>error).name + (<Error>error).message);
-          console.log('Error getting all documents: ' + (<Error>error).stack);
-        });
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
       }
-    })
-    
-
-    if (['ACET', 'ISE'].includes(this.assessmentSvc.assessment?.maturityModel?.modelName)) {
-      this.acetSvc.getAcetDashboard().subscribe(
-        (data: AcetDashboard) => {
-          this.acetDashboard = data;
-
-          for (let i = 0; i < this.acetDashboard.irps.length; i++) {
-            this.acetDashboard.irps[i].comment = this.acetSvc.interpretRiskLevel(this.acetDashboard.irps[i].riskLevel);
-          }
-        },
-        error => {
-          console.log('Error getting all documents: ' + (<Error>error).name + (<Error>error).message);
-          console.log('Error getting all documents: ' + (<Error>error).stack);
-        });
-
-      this.acetSvc.getAdminData().subscribe(
-        (data: AdminPageData) => {
-          this.adminPageData = data;
-          this.processAcetAdminData();
-        },
-        error => {
-          console.log('Error getting all documents: ' + (<Error>error).name + (<Error>error).message);
-          console.log('Error getting all documents: ' + (<Error>error).stack);
-        });
-    }
+    );
   }
 
   processAcetAdminData() {
@@ -222,9 +192,5 @@ export class SiteDetailComponent implements OnInit {
 
   usesRAC() {
     return !!this.responseResultsByCategory?.dataSets.find(e => e.label === 'RAC');
-  }
-
-  ngOnDestroy() {
-    this.translationSub.unsubscribe()
   }
 }

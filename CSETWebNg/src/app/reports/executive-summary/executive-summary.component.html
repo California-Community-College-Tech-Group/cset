@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,27 +20,9 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
+<div class="light-mode-wrapper" data-theme="light" data-bs-theme="light">
 <div class="report-body mb-5" *transloco="let t">
-
-  <div class="flex-container">
-    <div class="column mt-3">
-
-      <p class="report-title">
-        {{t('reports.core.executive summary.report title') | uppercase}}
-      </p>
-    </div>
-    <div class="column">
-      <p style="text-align: center">
-        <img width="471" height="529" alt="cset" src="assets/images/ExecutiveFiles/image002.jpg">
-      </p>
-    </div>
-
-    <div class="cover-page-bottom">
-      <app-logo-for-reports></app-logo-for-reports>
-      <app-info-block [response]="response" />
-    </div>
-  </div>
-
+  <app-cover-page [assessDetail]="info" [title]="t('reports.core.executive summary.report title') | uppercase" />
 
   <div class="page-break">
 
@@ -73,7 +55,7 @@
     </h1>
 
     <!-- SAL -->
-    <app-sal-section *ngIf="response" [response]="response"></app-sal-section>
+    <app-sal-section *ngIf="response" [reportGeneralInfo]="response"></app-sal-section>
   </div>
 
 
@@ -81,56 +63,6 @@
   <div class="page-break" *ngIf="response?.information.useDiagram">
     <app-analysis-network-components></app-analysis-network-components>
   </div>
-
-
-
-  <div class="page-break" *ngIf="reportSvc.isInstallation('ACET')">
-    <div class="mt-3 mb-3">
-      <h1>Inherent Risk Profile</h1>
-      <div class="ml-3 mr-3 form">
-        <table class="label-value">
-          <tr>
-            <td>Calculated Overall Risk Level:</td>
-            <td>{{ acetSvc.interpretRiskLevel(acetDashboard?.SumRiskLevel) }}</td>
-          </tr>
-          <tr *ngIf="!!acetDashboard?.Override && acetDashboard?.Override != '' && acetDashboard?.Override !== 0">
-            <td>
-              The overall IRP score is overridden to:
-            </td>
-            <td>
-              {{ acetSvc.interpretRiskLevel(acetDashboard?.Override) }}
-            </td>
-          </tr>
-          <tr *ngIf="!!acetDashboard?.Override && acetDashboard?.Override != '' && acetDashboard?.Override !== 0">
-            <td>
-              Override Reason:
-            </td>
-            <td>
-              {{ acetDashboard?.OverrideReason }}
-            </td>
-          </tr>
-        </table>
-      </div>
-    </div>
-
-    <div class="mt-3 mb-3" *ngIf="reportSvc.isInstallation('ACET')">
-      <h1>Cybersecurity Maturity</h1>
-      <table class="cset-table">
-        <tr>
-          <th width="50%" class="table-head">Domain</th>
-          <th width="50%" class="table-head">Maturity Level</th>
-        </tr>
-        <tr *ngFor="let domain of acetDashboard?.domains; let i = index">
-          <td>Domain {{ i + 1 }}: {{ domain.name }}</td>
-          <td class="text-center">
-            <div class="alert mb-0" [ngClass]="acetSvc.maturityClasses(domain.Maturity)">
-              {{ domain.maturity }}</div>
-          </td>
-        </tr>
-      </table>
-    </div>
-  </div>
-
 
 
   <div class="page-break" *ngIf="response?.information.useStandard">
@@ -165,4 +97,5 @@
       </table>
     </div>
   </div>
+</div>
 </div>

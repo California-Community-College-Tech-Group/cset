@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -32,10 +32,11 @@ import { AuthenticationService } from '../../services/authentication.service';
 import { ConfigService } from '../../services/config.service';
 
 @Component({
-  selector: 'app-custom-set-list',
-  templateUrl: './custom-set-list.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a w-100' }
+    selector: 'app-custom-set-list',
+    templateUrl: './custom-set-list.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a w-100' },
+    standalone: false
 })
 export class SetListComponent implements OnInit {
 
@@ -65,7 +66,7 @@ export class SetListComponent implements OnInit {
         this.setDetailList = response;
       },
       error =>
-        console.log(
+        console.error(
           "Unable to get Custom Standards: " +
           (<Error>error).message
         )
@@ -78,7 +79,7 @@ export class SetListComponent implements OnInit {
         this.setsInUseList = response;
       },
       error =>
-        console.log(
+        console.error(
           "Unable to get standards in use: " +
           (<Error>error).message
         )
@@ -130,7 +131,7 @@ export class SetListComponent implements OnInit {
 
     if (this.setsInUseList.find(x => x.setName === s.setName)) {
       dialogRef.componentInstance.confirmMessage +=
-        "<div class=\"d-flex justify-content-center mt-2\"><span class=\"mr-3 fs-base-6 cset-icons-exclamation-triangle\" style=\"color: #856404\"></span>This module is currently in use in one or more assessments.<br/> All assessment data pertaining to the module will be lost.</div>";
+        "<div class=\"d-flex justify-content-center mt-2\"><span class=\"me-3 fs-base-6 cset-icons-exclamation-triangle\" style=\"color: #856404\"></span>This module is currently in use in one or more assessments.<br/> All assessment data pertaining to the module will be lost.</div>";
     }
 
     dialogRef.afterClosed().subscribe(result => {
@@ -167,7 +168,7 @@ export class SetListComponent implements OnInit {
           .open(AlertComponent, { data: "Error deleting set" })
           .afterClosed()
           .subscribe();
-        console.log(
+        console.error(
           "Error deleting set: " + setName
         );
       }

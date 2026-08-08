@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,7 +26,9 @@ import { Injectable } from '@angular/core';
 import { NistSpecialFactor } from '../assessment/prepare/sals/sal-nist/nist-sal.models';
 import { Sal } from '../models/sal.model';
 import { ConfigService } from './config.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentService } from './assessment.service';
+import { tap } from 'rxjs/operators';
 
 const headers = {
   headers: new HttpHeaders()
@@ -57,7 +59,8 @@ export class SalService {
   constructor(
     private http: HttpClient,
     private configSvc: ConfigService,
-    public tSvc: TranslocoService
+    public tSvc: TranslocoService,
+    private assessSvc:AssessmentService
   ) {
     this.apiUrl = this.configSvc.apiUrl + 'SAL';
     this.apiUrlGenSal = this.configSvc.apiUrl + 'GeneralSal';
@@ -73,9 +76,25 @@ export class SalService {
   }
 
   updateStandardSelection(sal: Sal): any {
-    return this.http.post(this.apiUrl, sal, headers);
-  }
+    return this.http.post(this.apiUrl, sal, headers)
+      .pipe(
+        tap((response: any) => {
+          if (response?.completedCount !== undefined) {
+            const totalCount =
+              (response.totalMaturityQuestionsCount || 0) +
+              (response.totalDiagramQuestionsCount || 0) +
+              (response.totalStandardQuestionsCount || 0);
+            this.assessSvc.completionRefreshRequested$.next({
+              completedCount: response.completedCount,
+              totalCount: totalCount
+            });
 
+          } else {
+            console.error('No completedCount in response');
+          }
+        })
+      );
+  }
   updateNistSpecialFactors(nistSal: NistSpecialFactor): any {
     return this.http.post(this.apiUrl + '/NistDataSpecialFactor', nistSal, headers);
   }
@@ -138,10 +157,49 @@ export class SalService {
     return level;
   }
 
+
+  /**
+   *
+   */
+  saveSalLevels(level: string, ltype: string) {
+    switch (ltype) {
+      case 'C': {
+        this.selectedSAL.selectedSALOverride = false;
+        this.selectedSAL.cLevel = level;
+        break;
+      }
+      case 'I': {
+        this.selectedSAL.selectedSALOverride = false;
+        this.selectedSAL.iLevel = level;
+        break;
+      }
+      case 'A': {
+        this.selectedSAL.selectedSALOverride = false;
+        this.selectedSAL.aLevel = level;
+        break;
+      }
+      default: {
+        this.selectedSAL.selectedSALOverride = true;
+        this.selectedSAL.selected_Sal_Level = level;
+        break;
+      }
+    }
+
+    this.updateStandardSelection(this.selectedSAL).subscribe(
+      (data: any) => {
+        this.selectedSAL = data;
+      },
+      error => {
+        console.error('Error setting sal level: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error setting sal level: ' + (<Error>error).stack);
+      });
+  }
+
+
   /**
  * Primarily used to shorten the word MODERATE on NIST SAL grid
  * because it is too wide to display well on a phone.
- * 
+ *
  * Also translates to non-English if needed
  * @param level
  */

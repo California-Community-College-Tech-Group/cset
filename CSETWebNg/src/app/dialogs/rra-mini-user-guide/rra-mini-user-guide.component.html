@@ -1,6 +1,6 @@
 <!---------------------- 
 
-   Copyright 2024 Battelle Energy Alliance, LLC  
+   Copyright 2026 Battelle Energy Alliance, LLC  
 
   Permission is hereby granted, free of charge, to any person obtaining a copy 
   of this software and associated documentation files (the "Software"), to deal 
@@ -20,14 +20,14 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE 
   SOFTWARE. 
 -------------------------->
-<div class="about d-flex flex-column justify-content-center flex-11a">
+<div class="about d-flex flex-column justify-content-center flex-11a" *transloco="let t">
 
     <div class="mat-dialog-header p-3 d-flex justify-content-start align-items-center flex-00a w-100">
-        <span class="cset-icons-book-open mr-3 fs-base-6"></span>
+        <span class="cset-icons-book-open me-3 fs-base-6"></span>
         <span>Ransomware Readiness Tutorial</span>
     </div>
 
-    <mat-dialog-content class="oy-auto p-3 pr-0 d-flex flex-column flex-11a w-100">
+    <mat-dialog-content class="oy-auto p-3 pe-0 d-flex flex-column flex-11a w-100">
 
         <div style="max-width: 50rem">
             <h3 class="wrap-text mb-3">Ransomware Readiness Tutorial</h3>
@@ -261,6 +261,6 @@
 
 
     <mat-dialog-actions class="p-4 mb-0">
-        <button class="btn btn-secondary" (click)="close()">OK</button>
+        <button class="btn btn-secondary" (click)="close()">{{t('buttons.ok')}}</button>
     </mat-dialog-actions>
 </div>

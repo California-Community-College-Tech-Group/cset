@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,18 +23,19 @@
 ////////////////////////////////
 import { Component, Input, OnInit } from '@angular/core';
 import { ReportAnalysisService } from '../../services/report-analysis.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 
 @Component({
-  selector: 'app-sal-section',
-  templateUrl: './sal-section.component.html',
-  styleUrls: ['../reports.scss']
+    selector: 'app-sal-section',
+    templateUrl: './sal-section.component.html',
+    styleUrls: ['../reports.scss'],
+    standalone: false
 })
 export class SalSectionComponent implements OnInit {
 
   @Input()
-  response: any;
+  reportGeneralInfo?: any;
 
   // FIPS SAL answers
   nistSalC = '';
@@ -46,7 +47,7 @@ export class SalSectionComponent implements OnInit {
    * @param analysisSvc 
    */
   constructor(
-    public analysisSvc: ReportAnalysisService, 
+    public analysisSvc: ReportAnalysisService,
     public tSvc: TranslocoService
   ) { }
 
@@ -55,29 +56,29 @@ export class SalSectionComponent implements OnInit {
    */
   ngOnInit(): void {
     // Break out any CIA special factors now - can't do a find in the template
-    let v: any = this.response.nistTypes.find(x => x.ciA_Type === 'Confidentiality');
+    let v: any = this.reportGeneralInfo.nistTypes.find(x => x.ciA_Type === 'Confidentiality');
     if (!!v) {
       this.nistSalC = v.justification;
     }
-    v = this.response.nistTypes.find(x => x.ciA_Type === 'Integrity');
+    v = this.reportGeneralInfo.nistTypes.find(x => x.ciA_Type === 'Integrity');
     if (!!v) {
       this.nistSalI = v.justification;
     }
-    v = this.response.nistTypes.find(x => x.ciA_Type === 'Availability');
+    v = this.reportGeneralInfo.nistTypes.find(x => x.ciA_Type === 'Availability');
     if (!!v) {
       this.nistSalA = v.justification;
     }
-    if (this.response.genSalTable){
+    if (this.reportGeneralInfo.genSalTable) {
       this.translateSALValues()
     }
   }
 
   // Translate Gen Sal values 
-  translateSALValues(){
-    for (let salValue in this.response.genSalTable){
-      if (this.response.genSalTable[salValue] === 'None'){
-        this.response.genSalTable[salValue] = this.tSvc.translate('titles.sal.gen sal.none')
-      } 
+  translateSALValues() {
+    for (let salValue in this.reportGeneralInfo.genSalTable) {
+      if (this.reportGeneralInfo.genSalTable[salValue] === 'None') {
+        this.reportGeneralInfo.genSalTable[salValue] = this.tSvc.translate('titles.sal.gen sal.none')
+      }
     }
   }
 }

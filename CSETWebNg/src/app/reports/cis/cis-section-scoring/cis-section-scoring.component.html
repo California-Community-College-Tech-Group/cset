@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -21,15 +21,9 @@
   SOFTWARE.
 -------------------------->
 
-<div class="report-body mb-5">
+<div class="report-body mb-5" *transloco="let t">
 
-    <app-cover-sheet-a [title]="'CIS SECTION SCORING REPORT'" [assessmentName]="assessmentName"
-        [assessmentDate]="assessmentDate" [assessorName]="assessorName"
-        [facilityName]="facilityName"></app-cover-sheet-a>
-
-    <div class="page-break">
-        <app-disclaimer-blurb-a></app-disclaimer-blurb-a>
-    </div>
+    <app-cover-page [assessDetail]="response" [title]="'CIS SECTION SCORING REPORT'" />
 
     <div class="page-break">
     </div>

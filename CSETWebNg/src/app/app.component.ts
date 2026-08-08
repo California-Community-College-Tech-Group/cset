@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -36,16 +36,17 @@ import { GlobalParametersComponent } from './dialogs/global-parameters/global-pa
 import { KeyboardShortcutsComponent } from './dialogs/keyboard-shortcuts/keyboard-shortcuts.component';
 import { TermsOfUseComponent } from './dialogs/terms-of-use/terms-of-use.component';
 import { CreateUser } from './models/user.model';
+import { parseReturnPath } from './helpers/url-routing.helper';
 import { AssessmentService } from './services/assessment.service';
 import { AuthenticationService } from './services/authentication.service';
 import { ConfigService } from './services/config.service';
-import { NgbAccordion } from '@ng-bootstrap/ng-bootstrap';
 import { ExcelExportComponent } from './dialogs/excel-export/excel-export.component';
 import { AggregationService } from './services/aggregation.service';
 import { LocalStoreManager } from './services/storage.service';
 import { NavigationService } from './services/navigation/navigation.service';
 import { FooterService } from './services/footer.service';
-import { translate } from '@ngneat/transloco';
+import { translate, TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from './services/theme.service';
 
 
 declare var $: any;
@@ -55,14 +56,17 @@ declare var $: any;
   templateUrl: './app.component.html',
   encapsulation: ViewEncapsulation.None,
   // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a w-100' }
+  host: { class: 'd-flex flex-column flex-11a w-100' },
+  standalone: false
 })
 export class AppComponent implements OnInit, AfterViewInit {
   docUrl: string;
   dialogRef: MatDialogRef<any>;
   isFooterVisible: boolean = false;
+  private dialogSubscriptions: any[] = [];
 
-  @ViewChild('acc') accordion: NgbAccordion;
+
+  @ViewChild('acc') accordion: any;
 
   constructor(
     public auth: AuthenticationService,
@@ -74,13 +78,21 @@ export class AppComponent implements OnInit, AfterViewInit {
     public router: Router,
     private _hotkeysService: HotkeysService,
     private footerSvc: FooterService,
-    storageManager: LocalStoreManager
+    private themeService: ThemeService,
+    storageManager: LocalStoreManager,
+    private tSvc: TranslocoService
   ) {
     storageManager.initialiseStorageSyncListener();
+    // Initialize theme service and watch for system theme changes
+    this.themeService.watchSystemTheme();
   }
 
 
   ngOnInit() {
+    const savedLanguage = localStorage.getItem('cset-language');
+    if (savedLanguage) {
+      this.tSvc.setActiveLang(savedLanguage);
+    }
     this.docUrl = this.configSvc.docUrl;
 
     if (localStorage.getItem("returnPath")) {
@@ -88,6 +100,7 @@ export class AppComponent implements OnInit, AfterViewInit {
         this.hasPath(localStorage.getItem("returnPath"));
       }
     }
+    this.setupElectronPrintToPdf();
     this.setupShortCutKeys();
   }
 
@@ -98,27 +111,22 @@ export class AppComponent implements OnInit, AfterViewInit {
     }, 200);
   }
 
-  hasPath(rpath: string) {
-    if (rpath != null) {
-      localStorage.removeItem("returnPath");
-      const qParams = this.processParams(rpath);
-      rpath = rpath.split('?')[0];
-      this.router.navigate([rpath], { queryParams: qParams, queryParamsHandling: 'merge' });
+  setupElectronPrintToPdf() {
+    if (this.configSvc.isRunningInElectron) {
+      // Intercept the default window.print() method and instead
+      // send a message to the electron process to handle the print request
+      window.print = () => {
+        (window as any).electronApi.printToPdf();
+      };
     }
   }
 
-  processParams(url: string) {
-    if (!url.includes('?'))
-      return null
-
-    let queryParams = url.split('?')[1];
-    let params = queryParams.split('&');
-    let queryParamsObj = {};
-    params.forEach((d) => {
-      let pair = d.split('=');
-      queryParamsObj[`${pair[0]}`] = pair[1];
-    });
-    return queryParamsObj;
+  hasPath(rpath: string) {
+    if (rpath != null) {
+      localStorage.removeItem("returnPath");
+      const { path, queryParams } = parseReturnPath(rpath);
+      this.router.navigate([path], { queryParams, queryParamsHandling: 'merge' });
+    }
   }
 
   goHome() {
@@ -131,9 +139,8 @@ export class AppComponent implements OnInit, AfterViewInit {
       return;
     }
     this.dialogRef = this.dialog.open(AboutComponent);
-    this.dialogRef
-      .afterClosed()
-      .subscribe();
+    const subscription = this.dialogRef.afterClosed().subscribe();
+    this.dialogSubscriptions.push(subscription); // Store the subscription
   }
 
   termsOfUse() {
@@ -141,9 +148,8 @@ export class AppComponent implements OnInit, AfterViewInit {
       return;
     }
     this.dialogRef = this.dialog.open(TermsOfUseComponent);
-    this.dialogRef
-      .afterClosed()
-      .subscribe();
+    const subscription = this.dialogRef.afterClosed().subscribe();
+    this.dialogSubscriptions.push(subscription); // Store the subscription
   }
 
   advisory() {
@@ -151,9 +157,8 @@ export class AppComponent implements OnInit, AfterViewInit {
       return;
     }
     this.dialogRef = this.dialog.open(AdvisoryComponent);
-    this.dialogRef
-      .afterClosed()
-      .subscribe();
+    const subscription = this.dialogRef.afterClosed().subscribe();
+    this.dialogSubscriptions.push(subscription); // Store the subscription
   }
 
   editUser() {
@@ -161,18 +166,16 @@ export class AppComponent implements OnInit, AfterViewInit {
       return;
     }
     this.dialogRef = this.dialog.open(EditUserComponent);
-    this.dialogRef
-      .afterClosed()
-      .subscribe(
-        (data: CreateUser) => {
-          if (data && data.primaryEmail) {
-            // don't send anything unless there's something sane to send
-            this.auth.updateUser(data).subscribe(() => this.auth.setUserInfo(data));
-          }
-          this.dialogRef = undefined;
-        },
-        error => console.log(error.message)
-      );
+    const subscription = this.dialogRef.afterClosed().subscribe(
+      (data: CreateUser) => {
+        if (data && data.primaryEmail) {
+          this.auth.updateUser(data).subscribe(() => this.auth.setUserInfo(data));
+        }
+        this.dialogRef = undefined;
+      },
+      error => console.error(error.message)
+    );
+    this.dialogSubscriptions.push(subscription); // Store the subscription
   }
 
   resetPassword() {
@@ -183,8 +186,10 @@ export class AppComponent implements OnInit, AfterViewInit {
       width: '300px',
       data: { primaryEmail: this.auth.email() }
     });
-    this.dialogRef.afterClosed().subscribe();
+    const subscription = this.dialogRef.afterClosed().subscribe();
+    this.dialogSubscriptions.push(subscription); // Store the subscription
   }
+
 
   isAssessment() {
     return localStorage.getItem('assessmentId');
@@ -194,22 +199,18 @@ export class AppComponent implements OnInit, AfterViewInit {
     if (this.dialog.openDialogs[0]) {
       return;
     }
-    // , {width: '800px', height: "500px"}
     this.dialogRef = this.dialog.open(AssessmentDocumentsComponent);
-    this.dialogRef
-      .afterClosed()
-      .subscribe();
+    const subscription = this.dialogRef.afterClosed().subscribe();
+    this.dialogSubscriptions.push(subscription); // Store the subscription
   }
 
   editParameters() {
     if (this.dialog.openDialogs[0]) {
-
       return;
     }
     this.dialogRef = this.dialog.open(GlobalParametersComponent);
-    this.dialogRef
-      .afterClosed()
-      .subscribe();
+    const subscription = this.dialogRef.afterClosed().subscribe();
+    this.dialogSubscriptions.push(subscription); // Store the subscription
   }
 
   enableProtectedFeature() {
@@ -227,24 +228,6 @@ export class AppComponent implements OnInit, AfterViewInit {
     }
     this.dialogRef = this.dialog.open(KeyboardShortcutsComponent);
   }
-
-  showExcelExportDialog() {
-    const doNotShowLocal = localStorage.getItem('doNotShowExcelExport');
-    const doNotShow = doNotShowLocal && doNotShowLocal == 'true' ? true : false;
-    if (this.dialog.openDialogs[0] || doNotShow) {
-      this.exportToExcel();
-      return;
-    }
-    this.dialogRef = this.dialog.open(ExcelExportComponent);
-    this.dialogRef
-      .afterClosed()
-      .subscribe();
-  }
-
-  exportToExcel() {
-    window.location.href = this.configSvc.apiUrl + 'ExcelExport?token=' + localStorage.getItem('userToken');
-  }
-
 
   navigateTrend() {
     this.aggregationSvc.mode = 'TREND';
@@ -267,9 +250,6 @@ export class AppComponent implements OnInit, AfterViewInit {
     // Accessibility Features
     this._hotkeysService.add(new Hotkey('alt+c', (event: KeyboardEvent): boolean => {
       switch (this.configSvc.installationMode || '') {
-        case "ACET":
-          window.open(this.docUrl + "AccessibilityFeatures/index_acet.htm", "_blank");
-          break;
         default:
           window.open(this.docUrl + "ApplicationDocuments/AccessibilityStatement.pdf", "_blank");
       }
@@ -278,9 +258,6 @@ export class AppComponent implements OnInit, AfterViewInit {
     // User Guide
     this._hotkeysService.add(new Hotkey('alt+g', (event: KeyboardEvent): boolean => {
       switch (this.configSvc.installationMode || '') {
-        case "ACET":
-          window.open(this.docUrl + "htmlhelp_acet/index.htm", "_blank");
-          break;
         default:
           window.open(this.docUrl + "htmlhelp/index.htm", "_blank");
       }
@@ -352,5 +329,15 @@ export class AppComponent implements OnInit, AfterViewInit {
 
   isFooterOpen() {
     this.footerSvc.isFooterOpen(this.accordion);
+  }
+
+  ngOnDestroy() {
+    // Unsubscribe from all stored subscriptions
+    this.dialogSubscriptions.forEach(subscription => {
+      if (subscription) {
+        subscription.unsubscribe();
+      }
+    });
+    this.dialogSubscriptions = []; // Clear the array
   }
 }

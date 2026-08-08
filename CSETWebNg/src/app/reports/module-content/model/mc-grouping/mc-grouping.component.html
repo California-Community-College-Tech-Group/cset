@@ -1,6 +1,6 @@
 <!---------------------- 
 
-   Copyright 2024 Battelle Energy Alliance, LLC  
+   Copyright 2026 Battelle Energy Alliance, LLC  
 
   Permission is hereby granted, free of charge, to any person obtaining a copy 
   of this software and associated documentation files (the "Software"), to deal 
@@ -21,18 +21,18 @@
   SOFTWARE. 
 -------------------------->
 <div class="mb-4">
-    <h5 class="font-weight-bold">{{g.title}}</h5>
+    <h5 class="fw-bold">{{g.title}}</h5>
 
     <div *ngIf="g.description?.length > 0" class="alert alert-dark" [innerHTML]="g.description">
     </div>
 
-    <div class="ml-3">
+    <div class="ms-3">
 
         <app-mc-grouping *ngFor="let sg of g.groupings" [g]="sg"></app-mc-grouping>
     </div>
 
 
-    <div class="ml-3">
+    <div class="ms-3">
         <app-mc-question *ngFor="let q of g.questions" [q]="q"></app-mc-question>
     </div>
 </div>

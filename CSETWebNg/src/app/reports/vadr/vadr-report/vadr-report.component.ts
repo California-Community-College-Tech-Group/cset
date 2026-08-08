@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -31,16 +31,27 @@ import Chart from 'chart.js/auto';
 import { ConfigService } from '../../../services/config.service';
 import { VadrDataService } from '../../../services/vadr-data.service';
 import { MaturityService } from '../../../services/maturity.service';
+import { AssessmentService } from '../../../services/assessment.service';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-vadr-report',
   templateUrl: './vadr-report.component.html',
   styleUrls: ['../../reports.scss']
   // styleUrls: ['./vadr-report.component.scss']
+  ,
+  standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class VadrReportComponent implements OnInit {
   mainResponse: any;
   response: any;
+  info: AssessmentDetail;
 
   overallScoreDisplay: string;
   standardBasedScore: number;
@@ -73,6 +84,7 @@ export class VadrReportComponent implements OnInit {
   warningCount = 0;
   chart1: Chart;
 
+
   numberOfStandards = -1;
 
   pageInitialized = false;
@@ -92,7 +104,8 @@ export class VadrReportComponent implements OnInit {
     public cmmcStyleSvc: CmmcStyleService,
     public vadrDataSvc: VadrDataService,
     public configSvc: ConfigService,
-    public maturitySvc: MaturityService
+    public maturitySvc: MaturityService,
+    public assessSvc: AssessmentService
   ) {
     this.columnWidthEmitter = new BehaviorSubject<number>(25)
   }
@@ -107,7 +120,7 @@ export class VadrReportComponent implements OnInit {
         // remove any child questions - they are not Y/N
         this.response.deficienciesList = this.response.deficienciesList.filter(x => x.mat.parent_Question_Id == null);
       },
-      error => console.log('Deficiency Report Error: ' + (<Error>error).message)
+      error => console.error('Deficiency Report Error: ' + (<Error>error).message)
     );
 
     // Standards Summary (pie or stacked bar)
@@ -120,7 +133,7 @@ export class VadrReportComponent implements OnInit {
 
       this.createTopRankedGoals(r);
     },
-      error => console.log('Main RRA report load Error: ' + (<Error>error).message)
+      error => console.error('Main RRA report load Error: ' + (<Error>error).message)
     );
 
 
@@ -136,7 +149,13 @@ export class VadrReportComponent implements OnInit {
       (r: any) => {
         this.mainResponse = r;
       },
-      error => console.log('Main RRA report load Error: ' + (<Error>error).message)
+      error => console.error('Main RRA report load Error: ' + (<Error>error).message)
+    );
+
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
     );
   }
 

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,37 +25,35 @@ import { Component, OnInit } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AssessmentService } from '../../../services/assessment.service';
 import { CisService } from '../../../services/cis.service';
+import { ReportService } from '../../../services/report.service';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-cis-ranked-deficiency',
   templateUrl: './cis-ranked-deficiency.component.html',
-  styleUrls: ['./cis-ranked-deficiency.component.scss', '../../../reports/reports.scss']
+  styleUrls: ['./cis-ranked-deficiency.component.scss', '../../../reports/reports.scss'],
+  standalone: false
 })
 export class CisRankedDeficiencyComponent implements OnInit {
 
-  assessmentName: string;
-  assessmentDate: string;
-  assessorName: string;
-  facilityName: string;
-
-  baselineAssessmentName: string;
+  response: AssessmentDetail;
 
   constructor(
     public cisSvc: CisService,
     public assessSvc: AssessmentService,
-    public titleService: Title
+    public titleService: Title,
+    public reportSvc: ReportService,
+    public tSvc: TranslocoService,
   ) { }
 
 
   ngOnInit(): void {
-    this.titleService.setTitle("Deficiency Report - CISA CIS");
-
-    this.assessSvc.getAssessmentDetail().subscribe((assessmentDetail: any) => {
-      this.assessmentName = assessmentDetail.assessmentName;
-      this.assessmentDate = assessmentDetail.assessmentDate;
-      this.assessorName = assessmentDetail.creatorName;
-      this.facilityName = assessmentDetail.facilityName;
-    });
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.response = r;
+      }
+    );
   }
 
 }

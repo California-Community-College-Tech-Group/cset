@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,7 +26,9 @@ import { ConfigService } from './config.service';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { AssessmentService } from './assessment.service';
 import { MaturityModel } from "../models/assessment-info.model";
-import { MaturityDomainRemarks } from '../models/questions.model';
+import { MaturityDomainRemarks, QuestionGrouping } from '../models/questions.model';
+import { filter, Observable, take, timeout } from 'rxjs';
+import { tap } from 'rxjs/operators';
 const headers = {
   headers: new HttpHeaders().set("Content-Type", "application/json"),
   params: new HttpParams()
@@ -65,10 +67,16 @@ export class MaturityService {
   ofc: any[];
 
 
-  cmmcData = null;
+  cmmcData;
 
-  mvraGroupings = [];
-  cisGroupings = [];
+  mvraGroupings: any[] = [];
+  cisGroupings: any[] = [];
+
+  /**
+   * In CRE+, the user can select which groupings they want
+   * to see and answer.  Other groupings' questions are not shown.
+   */
+  selectableGroupings: QuestionGrouping[] | null;
 
   /**
    *
@@ -80,7 +88,38 @@ export class MaturityService {
     private configSvc: ConfigService,
     private assessSvc: AssessmentService
   ) {
+    this.cmmcData = null;
 
+    // Defer API calls until config is loaded
+    this.initializeGroupings();
+  }
+
+  /**
+   * Initialize groupings by loading MVRA and CIS titles.
+   * Waits for config to be loaded before making API calls.
+   */
+  private initializeGroupings() {
+    // Check if config is already loaded
+    if (this.configSvc.apiUrl) {
+      this.loadGroupings();
+    } else {
+      // Wait for config to load via observable with timeout
+      this.configSvc.configReady$
+        .pipe(
+          filter(ready => ready === true),
+          take(1),
+          timeout(10000) // 10 second timeout
+        )
+        .subscribe({
+          next: () => this.loadGroupings(),
+          error: (err) => {
+            console.error('Timeout waiting for config to load in MaturityService', err);
+          }
+        });
+    }
+  }
+
+  private loadGroupings() {
     // get MVRA grouping titles
     this.getGroupingTitles(9).subscribe((l: any[]) => {
       this.mvraGroupings = l;
@@ -149,8 +188,8 @@ export class MaturityService {
    */
   targetLevelName() {
     const model = this.assessSvc.assessment.maturityModel;
-    if (!!this.assessSvc.assessment && !!model.maturityTargetLevel) {
-      const l = model.levels.find(x => x.level == this.assessSvc.assessment.maturityModel.maturityTargetLevel);
+    if (!!this.assessSvc.assessment && !!model?.maturityTargetLevel) {
+      const l = model.levels.find(x => x.level == this.assessSvc.assessment.maturityModel?.maturityTargetLevel);
       if (!!l) {
         return l.label;
       }
@@ -208,12 +247,22 @@ export class MaturityService {
       this.configSvc.apiUrl + "MaturityLevel",
       level,
       headers
-    )
+    ).pipe(
+      tap((response: any) => {
+        // Emit completion stats when response arrives
+        if (response?.completedCount !== undefined) {
+          this.assessSvc.completionRefreshRequested$.next({
+            completedCount: response.completedCount,
+            totalCount: response.totalMaturityQuestionsCount || 0
+          });
+        }
+      })
+    );
   }
 
 
   /**
-   * Asks the API for all maturity questions/answers for the current assessment. 
+   * Asks the API for all maturity questions/answers for the current assessment.
    */
   getQuestionsList(fillEmpty: boolean, groupingId?: number) {
     let url = this.configSvc.apiUrl + 'maturity/questions?fill=' + fillEmpty;
@@ -236,7 +285,7 @@ export class MaturityService {
   /**
    * Asks the API for 'bonus' (SSG) questions.
    */
-  getBonusQuestionList(bonusModelId: number) {
+  getBonusQuestionList(bonusModelId: number | null) {
     return this.http.get(this.configSvc.apiUrl
       + 'maturity/questions/bonus?m=' + bonusModelId);
   }
@@ -258,7 +307,7 @@ export class MaturityService {
    *
    * @param modelName
    */
-  getModel(modelName: string): MaturityModel {
+  getModel(modelName: string): MaturityModel | undefined {
     for (let m of AssessmentService.allMaturityModels) {
       if (m.modelName == modelName)
         return m;
@@ -272,7 +321,7 @@ export class MaturityService {
    * for each model that uses the nested questions structure.
    */
   showChartOnNestedQPage(): boolean {
-    if (this.assessSvc.assessment.maturityModel.modelName == "CIS") {
+    if (this.assessSvc.assessment.maturityModel?.modelName == "CIS") {
       return true;
     }
     return false;
@@ -298,8 +347,12 @@ export class MaturityService {
    *
    * @param maturity
    */
-  getCommentsMarked() {
-    return this.http.get(this.configSvc.apiUrl + 'getCommentsMarked', headers);
+  getReportComments() {
+    return this.http.get(this.configSvc.apiUrl + 'reports/comments', headers);
+  }
+
+  getMarkedForReview() {
+    return this.http.get(this.configSvc.apiUrl + 'reports/marked-for-review', headers);
   }
 
   /**
@@ -321,9 +374,18 @@ export class MaturityService {
     return this.http.get(this.configSvc.apiUrl + 'getEdmPercentScores')
   }
 
-  getSPRSScore() {
+  getCmmcScores() {
+    return this.http.get(this.configSvc.apiUrl + 'cmmc/scores');
+  }
+
+  getCmmcScorecards() {
+    return this.http.get(this.configSvc.apiUrl + 'cmmc/scorecards');
+  }
+
+  getSprsScore() {
     return this.http.get(this.configSvc.apiUrl + 'SPRSScore');
   }
+
   /**
    *
    * @param modelName
@@ -355,16 +417,12 @@ export class MaturityService {
   /**
    *
    */
-  getGroupingTitles(modelId: number) {
-    return this.http.get(this.configSvc.apiUrl + 'maturity/groupingtitles?modelId=' + modelId);
+  getGroupingTitles(modelId: number): Observable<any[]> {
+    return this.http.get<any[]>(this.configSvc.apiUrl + 'maturity/groupingtitles?modelId=' + modelId);
   }
 
   getMvraScoring() {
     return this.http.get(this.configSvc.apiUrl + 'maturity/mvra/scoring');
-  }
-
-  getHydroResults() {
-    return this.http.get(this.configSvc.apiUrl + 'maturity/hydro/getResultsData');
   }
 
   getMyCieAssessments() {

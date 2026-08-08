@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,10 +27,11 @@ import { Requirement, CategoryEntry } from '../../../models/set-builder.model';
 import { SetBuilderService } from '../../../services/set-builder.service';
 
 @Component({
-  selector: 'app-add-requirement',
-  templateUrl: './add-requirement.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-add-requirement',
+    templateUrl: './add-requirement.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class AddRequirementComponent implements OnInit {
 
@@ -55,7 +56,7 @@ export class AddRequirementComponent implements OnInit {
         this.subcategories = data.subcategories;
         this.groupHeadings = data.groupHeadings;
       },
-      error => console.log('Categories load Error: ' + (<Error>error).message)
+      error => console.error('Categories load Error: ' + (<Error>error).message)
     );
   }
 

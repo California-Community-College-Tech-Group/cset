@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,10 +26,11 @@ import { SetBuilderService } from '../../services/set-builder.service';
 import { CategoryEntry, Question } from '../../models/set-builder.model';
 
 @Component({
-  selector: 'app-add-question',
-  templateUrl: './add-question.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a w-100' }
+    selector: 'app-add-question',
+    templateUrl: './add-question.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a w-100' },
+    standalone: false
 })
 export class AddQuestionComponent implements OnInit {
 
@@ -67,7 +68,7 @@ export class AddQuestionComponent implements OnInit {
         this.groupheadings = data.groupHeadings;
         this.subcategories = data.subcategories;
       },
-      error => console.log('Categories load Error: ' + (<Error>error).message)
+      error => console.error('Categories load Error: ' + (<Error>error).message)
     );
   }
 

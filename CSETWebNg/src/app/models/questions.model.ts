@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -45,6 +45,7 @@ export interface MaturityQuestionResponse {
     modelId: number;
     modelName: string;
     questionsAlias: string;
+    groupingId: number;
     title: string;
     levels: [];
     maturityTargetLevel: number;
@@ -67,7 +68,8 @@ export interface QuestionGrouping {
     title: string;
     description: string;
     description_Extended: string;
-    groupingID: number;
+    groupingId: number;
+    groupingLevel: number;
     groupingType: string;
     questions: Question[];
     subGroupings: QuestionGrouping[];
@@ -80,6 +82,12 @@ export interface QuestionGrouping {
 
     // indicates if filtering has hidden the grouping
     visible: boolean;
+
+    // in CRE+, groups can be 'selected' in order to be displayed in list
+    selected: boolean;
+
+    // a flag to allow titles to be hidden in some cases for a cleaner layout
+    showTitleAsHeading: boolean;
 }
 
 export interface ACETDomain {
@@ -143,10 +151,24 @@ export interface Question {
     questionType: string;
     questionText: string;
     parmSubs: SubToken[];
+    supplementalInfo: string;
     stdRefId: string;
+    answerOptions: string[];
     answer_Id: number;
     answer: string;
+
+    /**
+     * Stores a justification for the answer choice.
+     * In Standards, it is asked for Alt answer choices.
+     * In maturity models it may vary.
+    */
     altAnswerText: string;
+
+    /**
+     * Used to control the ngIf of the justification field (altAmswerText)
+     */
+    showJustificationField: boolean;
+
     freeResponseAnswer?: string;
     answerMemo?: string;
     comment: string;
@@ -164,14 +186,22 @@ export interface Question {
     is_Maturity: boolean;
     extrasExpanded: boolean;
 
+
+
     // CPG fields
+    securityPractice: string;
     scope: string;
     recommendedAction: string;
     services: string;
+    implementationGuides: string;
+    outcome?:string;
 
     // parent questions aren't answered directly and have subparts that are answered.
     isParentQuestion: boolean;
     parentQuestionId: number;
+    isAnswerable: boolean;
+
+    followups: [];
 
     visible: boolean;
     options: any[];
@@ -285,9 +315,22 @@ export interface MaturityFilter {
     isSet: boolean;
 }
 
-/**
- *
- */
-export class DomainMaturityFilterSet {
+export interface AnswerQuestionResponse {
+    answerId: number;
+    detailsChanged: boolean;
+    
+    completedCount?: number;
+    totalMaturityQuestionsCount?: number;
+    totalDiagramQuestionsCount ?: number;
+    totalStandardQuestionsCount ?: number;
+}
 
+
+export interface SectorChangeResponse {
+    subsectors?: [];
+    
+    completedCount?: number;
+    totalMaturityQuestionsCount?: number;
+    totalDiagramQuestionsCount ?: number;
+    totalStandardQuestionsCount ?: number;
 }

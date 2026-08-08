@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -22,11 +22,8 @@
 -------------------------->
 <div class="report-body mb-5">
 
-    <div class="flex-container">
-        <app-cover-sheet-a [title]="'DEFICIENCY REPORT PIPELINE 2021-02C (SD02 Series)'"
-            [assessmentName]="assessmentName" [assessmentDate]="assessmentDate" [assessorName]="assessorName"
-            [facilityName]="facilityName"></app-cover-sheet-a>
-    </div>
+
+    <app-cover-page [assessDetail]="info" [title]="'DEFICIENCY REPORT PIPELINE 2021-02C (SD02 Series)'" />
     <div class="page-break">
 
         <div class="disclaimer-blurb mt-4">
@@ -51,7 +48,7 @@
             <div class="d-flex flex-row justify-content-between align-items-end" *ngIf="responseU.length>0">
 
                 <h1 class="page-title" style="margin: 2em 0 0.5em 0;">Unanswered - Deficiencies</h1>
-                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="MarkedFlag"
+                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="marked-flag"
                         src="assets/images/icons/MarkedFlag.png" alt="marked for review"> </p>
             </div>
             <hr class="page-line m-0" *ngIf="responseU.length>0">
@@ -74,7 +71,7 @@
                                     {{s.answerText}}
                                 </div>
                             </td>
-                            <td class="deficiencies-list-flag"><img class="MarkedFlag ml-2" *ngIf="s.markForReview"
+                            <td class="deficiencies-list-flag"><img class="marked-flag ms-2" *ngIf="s.markForReview"
                                     src="assets/images/icons/MarkedFlag.png"></td>
                         </tr>
 
@@ -85,7 +82,7 @@
             <div class="d-flex flex-row justify-content-between align-items-end" *ngIf="responseS.length>0">
 
                 <h1 class="page-title" style="margin: 2em 0 0.5em 0;">No - Deficiencies</h1>
-                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="MarkedFlag"
+                <p style="color: #de761c;text-align: right;">Marked for Review - <img class="marked-flag"
                         src="assets/images/icons/MarkedFlag.png" alt="marked for review"> </p>
             </div>
             <hr class="page-line m-0" *ngIf="responseS.length>0">
@@ -107,7 +104,7 @@
                                     {{s.answerText}}
                                 </div>
                             </td>
-                            <td class="deficiencies-list-flag"><img class="MarkedFlag ml-2" *ngIf="s.markForReview"
+                            <td class="deficiencies-list-flag"><img class="marked-flag ms-2" *ngIf="s.markForReview"
                                     src="assets/images/icons/MarkedFlag.png"></td>
                         </tr>
 

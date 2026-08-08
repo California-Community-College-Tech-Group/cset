@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -273,7 +273,8 @@ namespace CSETWebCore.Business.Contact
             {
                 // See if the Contact already exists
                 existingContact = _context.ASSESSMENT_CONTACTS.FirstOrDefault(x => x.UserId == newContact.UserId && x.Assessment_Id == assessmentId);
-            } else
+            }
+            else
             {
                 // If this is a merge, we need to check for existing contacts via different values
                 existingContact = _context.ASSESSMENT_CONTACTS.FirstOrDefault(x => x.Assessment_Id == newContact.AssessmentId && x.PrimaryEmail == newContact.PrimaryEmail && x.FirstName == newContact.FirstName);
@@ -442,9 +443,10 @@ namespace CSETWebCore.Business.Contact
             var ac = (from cc in _context.ASSESSMENT_CONTACTS
                       where cc.Assessment_Contact_Id == assessmentContactId
                       select cc).FirstOrDefault();
-            if (ac == null)
-                throw new Exception("User does not exist");
-            _context.ASSESSMENT_CONTACTS.Remove(ac);
+            if (ac != null)
+            {
+                _context.ASSESSMENT_CONTACTS.Remove(ac);
+            }
 
 
             // Remove any related FINDING_CONTACT records
@@ -458,26 +460,24 @@ namespace CSETWebCore.Business.Contact
 
 
             // Null out any related Facilitator or Point of Contact references
-            var demoList1 = (from x in _context.DEMOGRAPHICS
-                             where x.Facilitator == ac.Assessment_Contact_Id
-                             select x).ToList();
+            var demoList1 = _context.DETAILS_DEMOGRAPHICS
+                    .Where(x => x.DataItemName == "FACILITATOR" && x.IntValue == ac.Assessment_Contact_Id)
+               .ToList();
 
             foreach (var dd in demoList1)
             {
-                dd.Facilitator = null;
+                dd.IntValue = null;
             }
 
 
-            var demoList2 = (from x in _context.DEMOGRAPHICS
-                             where x.PointOfContact == ac.Assessment_Contact_Id
-                             select x).ToList();
+            var demoList2 = _context.DETAILS_DEMOGRAPHICS
+                .Where(x => x.DataItemName == "POC" && x.IntValue == ac.Assessment_Contact_Id)
+                .ToList();
 
             foreach (var dd in demoList2)
             {
-                dd.PointOfContact = null;
+                dd.IntValue = null;
             }
-
-
 
             _context.SaveChanges();
 

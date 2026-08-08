@@ -1,6 +1,6 @@
 /*
 
-  Copyright 2024 Battelle Energy Alliance, LLC
+  Copyright 2025 Battelle Energy Alliance, LLC
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -21,11 +21,29 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+@use "sass:color";
 @use '../../../node_modules/bootstrap/dist/css/bootstrap.min.css';
+@use '../../sass/force-light-mode';
 /* ---- Report styles ---- */
+
+$primary-color: #052637;
+$secondary-color: #094997;
+
+$gray-50: #fafafa;
+$gray-100: #f2f2f2;
+
+$primary-550: $primary-color;
+$primary-900: $secondary-color;
+
 
 * {
   font-family: Arial, sans-serif;
+}
+
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.2) transparent !important;
 }
 
 body {
@@ -95,9 +113,8 @@ body {
 }
 
 
-.MarkedFlag {
-  width: 15px;
-  height: auto;
+.marked-flag {
+  height: 1rem;
 }
 
 .Filter {
@@ -167,7 +184,7 @@ ul {
 
 div.disclaimer-blurb {
   width: 80%;
-  border: 1px solid #000;
+  border: 1px solid #dee2e6;
   border-radius: 1em;
   padding: 1em;
   background-color: #f2f2f2;
@@ -230,6 +247,10 @@ div.disclaimer-blurb {
   width: 20% !important;
 }
 
+.w-fit {
+  width: fit-content !important;
+}
+
 .ws-normal {
   white-space: normal !important;
 }
@@ -240,6 +261,33 @@ div.disclaimer-blurb {
 
 .w-100 {
   width: 100% !important;
+}
+
+.bb-1-ddd {
+  border-bottom: 1px solid #ddd !important;
+}
+
+.fs-small {
+  font-size: 0.9rem !important;
+  line-height: 1rem;
+}
+
+.fs-smaller {
+  font-size: 0.8rem !important;
+  line-height: 0.9rem;
+}
+
+table.td-p-1 td {
+  padding: 0.25rem !important;
+}
+
+table.td-p-2 td {
+  padding: 0.5rem !important;
+}
+
+table.td-text-start th,
+table.td-text-start td {
+  text-align: left !important;
 }
 
 
@@ -336,7 +384,7 @@ table.cset-table td,
 table.cset-table-4 th,
 table.cset-table-4 td {
   padding: 10px;
-  border: 1px solid #999;
+  border: 1px solid #ccc;
   vertical-align: top;
 }
 
@@ -350,9 +398,8 @@ table.cset-table-2 {
 
 table.cset-table-2 th,
 table.cset-table-2 td {
-  border: 1px solid #000;
-  border: 1px solid #999;
-  padding: 5px;
+  border: 1px solid #c1c1c1;
+  padding: .8rem;
   page-break-inside: avoid;
   break-inside: avoid;
 }
@@ -372,9 +419,8 @@ table.cset-table-3 {
 
 table.cset-table-3 th,
 table.cset-table-3 td {
-  border: 1px solid #999;
-  ;
-  padding: 5px;
+  border: 1px solid #c1c1c1;
+  padding: .8rem;
   page-break-inside: avoid;
   break-inside: avoid;
 }
@@ -392,7 +438,6 @@ table.cset-table.alt-shade tr:nth-child(even) {
 table.cset-table.alt-shade tr:nth-child(odd) {
   background: #fafafa;
 }
-
 
 
 table.related-questions {
@@ -444,7 +489,7 @@ table.finding-table {
 table.finding-table td {
   vertical-align: top;
   ;
-  border: 1px solid #222;
+  border: 1px solid #c1c1c1;
   padding: 5px;
 }
 
@@ -477,15 +522,116 @@ table.td-padding-half-rem td {
   padding: .5rem;
 }
 
+table.td-padding-point-4-rem td {
+  padding: .4rem;
+}
+
 .shaded-red td {
   background-color: #ffe7e7;
+
   @media print {
-     background-color: #ffe7e7 !important;
+    background-color: #ffe7e7 !important;
   }
 }
 
 .text-underline {
   text-decoration: underline !important;
+}
+
+
+
+table.assessment-summary {
+  width: 100%;
+  color: $primary-color;
+}
+
+// hide some columns in phone mode
+table.assessment-summary tr:nth-child(even) {
+  background: $gray-100;
+}
+
+table.assessment-summary tr:nth-child(odd) {
+  background: $gray-50;
+}
+
+table.assessment-summary th:nth-child(1) {
+  padding-left: 12px;
+}
+
+table.assessment-summary td {
+  padding: 0.2rem 0.5rem;
+}
+
+table.assessment-summary th {
+  background-color: $secondary-color;
+  color: $gray-50;
+  font-weight: 500;
+  padding: .5rem;
+}
+
+.table.table-td-p1 th,
+.table.table-td-p1 td {
+  padding: .25rem !important;
+}
+
+.table.table-td-p2 th,
+.table.table-td-p2 td {
+  padding: .5rem !important;
+}
+
+table.table-td-small th,
+table.table-td-small td {
+  font-size: .875em !important;
+}
+
+// force transparent
+.table>:not(caption)>*>* {
+  background-color: transparent !important;
+}
+
+/*
+@media only screen and (max-width: 1200px) {
+  table.assessment-summary td > button > span {
+    display: none;
+  }
+}
+@media only screen and (max-width: 992px) {
+  table.assessment-summary td > button > span {
+    display: none;
+  }
+}
+@media only screen and (max-width: 767px) {
+  table.assessment-summary td:nth-child(2),
+  table.assessment-summary th:nth-child(2) {
+    display: none;
+  }
+
+  table.assessment-summary td:nth-child(3),
+  table.assessment-summary th:nth-child(3) {
+    display: none;
+  }
+}
+
+@media only screen and (max-width: 360px) {
+  table.assessment-summary td:nth-child(2),
+  table.assessment-summary th:nth-child(2) {
+    display: none;
+  }
+  table.assessment-summary td:nth-child(3),
+  table.assessment-summary th:nth-child(3) {
+    display: none;
+  }
+  table.assessment-summary td:nth-child(4),
+  table.assessment-summary th:nth-child(4) {
+    display: none;
+  }
+}*/
+
+
+/* ---- Fix for Chart.js charts that shrink infinitely (they must be contained within a parent div) ---- */
+canvas {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 /* ---- signature styles ---- */
@@ -1314,34 +1460,61 @@ h1.pageHeader {
 
 
 ////// EDM Report Styles ////////@at-root
-.red-score {
+.red-score,
+.red-score div {
   background-color: #DC3545;
   border: 1px solid #DC3545;
   color: #fff;
 }
 
-.yellow-score {
+.yellow-score,
+.yellow-score div {
   background-color: #FFC107;
   border: 1px solid #FFC107;
   color: #000;
 }
 
-.green-score {
+.gold-score,
+.gold-score div {
+  background-color: #b17300;
+  border: 1px solid #b17300;
+  color: #fff;
+}
+
+.green-score,
+.green-score div {
   background-color: #28A745;
   border: 1px solid #28A745;
   color: #fff;
 }
 
-.light-gray-score {
+.blue-score,
+.blue-score div {
+  background-color: #367190;
+  border: 1px solid #367190;
+  color: #fff;
+}
+
+.light-gray-score,
+.light-gray-score div,
+.unanswered-score,
+.unanswered-score div {
   background-color: #d3d3d3;
   border: 1px solid #d3d3d3;
   color: #000;
 }
 
-.default-score {
+.default-score,
+.default-score div {
   background-color: #6C757D;
   border: 1px solid #6C757D;
   color: #fff;
+}
+
+.outline-score,
+.outline-score div {
+  border: 1px solid #999;
+  color: #000;
 }
 
 @media print {
@@ -1702,7 +1875,8 @@ div.function-statement {
   padding-bottom: 1em;
 }
 
-.no-border {
+.no-border,
+.b-none {
   border: none !important;
 }
 
@@ -1833,25 +2007,34 @@ div.spinner-size-50 {
 
 
 
-///   CPG Styles ////////////////////////////////////////////////
+///   Supplemental Guidance Styles ////////////////////////////////////////////////
+
 .sub-header-1 {
   font-weight: bold;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
+  color: $primary-550;
+  margin-bottom: .3rem;
 }
 
-
-
-
-
-
-///   CIE Styles ////////////////////////////////////////////////
-.cie-questions-header-collapse-button-radius {
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+.sub-header-2 {
+  font-weight: bold;
+  font-size: 1rem;
+  color: $primary-900;
+  margin-bottom: .2rem;
 }
-.cie-questions-header-expand-button-radius {
-  border-top-left-radius: 0 !important;
-  border-bottom-left-radius: 0 !important;
+
+ol.alpha-bracket {
+  list-style-type: none;
+  counter-reset: list-counter;
+}
+
+ol.alpha-bracket li {
+  counter-increment: list-counter;
+  margin-bottom: 5px;
+}
+
+ol.alpha-bracket li::before {
+  content: "[" counter(list-counter, lower-alpha) "] ";
 }
 
 
@@ -2130,6 +2313,7 @@ div.spinner-size-50 {
   border-radius: 4px;
   padding: .3em;
   margin: 4px 0;
+  text-align: center;
 }
 
 .score-container div:nth-child(1) {
@@ -2155,7 +2339,8 @@ div.spinner-size-50 {
 
 /////////// custom checkbox and radio styles
 
-$secondary-color: #094997;
+
+
 
 .checkbox-custom,
 .radio-custom {
@@ -2218,12 +2403,12 @@ $secondary-color: #094997;
 
 .checkbox-custom:disabled+.checkbox-custom-label:before,
 .radio-custom:disabled+.radio-custom-label:before {
-  border-color: lighten($secondary-color, 35%);
+  border-color: color.adjust($secondary-color, $lightness: 35%);
 }
 
 .checkbox-custom:disabled:checked+.checkbox-custom-label:before,
 .radio-custom:disabled+.radio-custom-label:before {
-  background-color: lighten($secondary-color, 35%);
+  background-color: color.adjust($secondary-color, $lightness: 35%);
 }
 
 //
@@ -2241,11 +2426,11 @@ $secondary-color: #094997;
   fill: white;
 }
 
-.btn-secondary > Label {
+.btn-secondary>Label {
   font-weight: 500;
 }
 
-.btn-secondary:hover > Label {
+.btn-secondary:hover>Label {
   color: white;
   fill: white;
 }
@@ -2253,4 +2438,5 @@ $secondary-color: #094997;
 .btn-secondary:disabled {
   fill: white;
 }
+
 //////////////////////////////////////////////////////////////////

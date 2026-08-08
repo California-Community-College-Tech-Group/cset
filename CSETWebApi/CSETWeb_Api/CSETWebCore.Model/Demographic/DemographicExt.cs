@@ -1,6 +1,6 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -21,10 +21,29 @@ namespace CSETWebCore.Model.Demographic
     {
         public int AssessmentId { get; set; }
         public DateTime AssessmentDate { get; set; }
+
         public int? OrganizationType { get; set; }
         public string OrganizationName { get; set; }
-        public int? Sector { get; set; }
-        public int? Subsector { get; set; }
+
+        public string FacilityName { get; set; }
+
+        /// <summary>
+        /// PPD-21 or NIPP.  As of late 2025, CSET
+        /// </summary>
+        public string SectorDirective { get; set; }
+
+        /// <summary>
+        /// A list of sector/subsector(industry) pairs pertaining to the asset.
+        /// </summary>
+        public List<SectorSubsector> SectorSubsectors { get; set; } = [];
+
+
+        /// <summary>
+        /// Let the user know that something changed
+        /// </summary>
+        public bool? Acknowledgement { get; set; }
+
+
         public int? OrgPointOfContact { get; set; }
 
         [DisplayName("CISA Region")]
@@ -33,6 +52,9 @@ namespace CSETWebCore.Model.Demographic
         public int? NumberEmployeesTotal { get; set; }
         public int? NumberEmployeesUnit { get; set; }
         public int? AnnualRevenue { get; set; }
+
+        public string CriticalServiceName { get; set; }
+        public string CriticalServiceDescription { get; set; }
         public int? CriticalServiceRevenuePercent { get; set; }
         public string CriticalDependencyIncidentResponseSupport { get; set; }
 
@@ -71,7 +93,7 @@ namespace CSETWebCore.Model.Demographic
         /// share cybersecurity-related information.
         /// ISAC, FBI, CONSULT, DHS, STATE, PEERS, NCFTA
         /// </summary>
-        public List<int> ShareOrgs { get; set; } = new List<int>();
+        public List<int> ShareOrgs { get; set; } = [];
         public string ShareOther { get; set; }
 
 
@@ -86,7 +108,7 @@ namespace CSETWebCore.Model.Demographic
         //  Following are the collections to support dropdown lists,
         //  checkbox and radio button lists
         // ================================================================
-        
+
 
         public List<ListItem2> ListOrgTypes { get; set; } = new List<ListItem2>();
 

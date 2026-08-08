@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,21 +26,24 @@ import { HttpClient } from '@angular/common/http';
 import { ConfigService } from './config.service';
 import Chart from 'chart.js/auto';
 import { ChartService } from './chart.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from './theme.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AnalysisService {
-  private apiUrl: string;
+  private get apiUrl(): string {
+    return this.configSvc.apiUrl + "analysis/";
+  }
 
   constructor(
     private http: HttpClient,
     private configSvc: ConfigService,
     private chartSvc: ChartService,
+    public themeSvc: ThemeService,
     private tSvc: TranslocoService
   ) {
-    this.apiUrl = this.configSvc.apiUrl + "analysis/";
   }
 
   getAnswerColors() {
@@ -119,6 +122,13 @@ export class AnalysisService {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get theme-aware colors
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#ffffffdd' : '#000000dd';
+    const gridColor = isDark ? this.themeSvc.updateAlpha('#ffffff', 0.25) : 'rgba(0, 0, 0, 0.1)';
+    const axisBorderColor = isDark ? this.themeSvc.updateAlpha('#ffffff', 0.45) : 'rgba(0, 0, 0, 0.3)';
+
     return new Chart(canvasId, {
       type: 'bar',
       data: {
@@ -134,6 +144,8 @@ export class AnalysisService {
         ],
       },
       options: {
+        responsive: false,
+        maintainAspectRatio: false,
         indexAxis: 'y',
         plugins: {
           title: {
@@ -157,7 +169,27 @@ export class AnalysisService {
         scales: {
           x: {
             beginAtZero: true,
-            max: 100
+            max: 100,
+            ticks: {
+              color: textColor
+            },
+            grid: {
+              color: gridColor
+            },
+            border: {
+              color: axisBorderColor
+            }
+          },
+          y: {
+            ticks: {
+              color: textColor
+            },
+            grid: {
+              color: gridColor
+            },
+            border: {
+              color: axisBorderColor
+            }
           }
         }
       }
@@ -172,6 +204,13 @@ export class AnalysisService {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get theme-aware colors
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#ffffffdd' : '#000000dd';
+    const gridColor = isDark ? this.themeSvc.updateAlpha('#ffffff', 0.25) : 'rgba(0, 0, 0, 0.1)';
+    const axisBorderColor = isDark ? this.themeSvc.updateAlpha('#ffffff', 0.45) : 'rgba(0, 0, 0, 0.3)';
+
     return new Chart(canvasId, {
       type: 'bar',
       data: {
@@ -187,6 +226,8 @@ export class AnalysisService {
         ],
       },
       options: {
+        responsive: false,
+        maintainAspectRatio: false,
         indexAxis: 'y',
         plugins: {
           title: {
@@ -207,7 +248,27 @@ export class AnalysisService {
         },
         scales: {
           x: {
-            beginAtZero: true
+            beginAtZero: true,
+            ticks: {
+              color: textColor
+            },
+            grid: {
+              color: gridColor
+            },
+            border: {
+              color: axisBorderColor
+            }
+          },
+          y: {
+            ticks: {
+              color: textColor
+            },
+            grid: {
+              color: gridColor
+            },
+            border: {
+              color: axisBorderColor
+            }
           }
         }
       }
@@ -234,6 +295,13 @@ export class AnalysisService {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get theme-aware colors
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#ffffffdd' : '#000000dd';
+    const gridColor = isDark ? this.themeSvc.updateAlpha('#ffffff', 0.25) : 'rgba(0, 0, 0, 0.1)';
+    const axisBorderColor = isDark ? this.themeSvc.updateAlpha('#ffffff', 0.45) : 'rgba(0, 0, 0, 0.3)';
+
     return new Chart(canvasId,
       {
         type: 'bar',
@@ -244,7 +312,12 @@ export class AnalysisService {
         options: {
           indexAxis: 'y',
           plugins: {
-            legend: { display: true },
+            legend: {
+              display: true,
+              labels: {
+                color: textColor
+              }
+            },
             tooltip: {
               callbacks: {
                 label: ((context) =>
@@ -255,10 +328,28 @@ export class AnalysisService {
           },
           scales: {
             y: {
-              stacked: true
+              stacked: true,
+              ticks: {
+                color: textColor
+              },
+              grid: {
+                color: gridColor
+              },
+              border: {
+                color: axisBorderColor
+              }
             },
             x: {
-              stacked: true
+              stacked: true,
+              ticks: {
+                color: textColor
+              },
+              grid: {
+                color: gridColor
+              },
+              border: {
+                color: axisBorderColor
+              }
             }
           },
         }
@@ -287,6 +378,11 @@ export class AnalysisService {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get theme-aware colors
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#ffffffdd' : '#000000dd';
+
     return new Chart(canvasId,
       {
         type: 'bar',
@@ -308,9 +404,15 @@ export class AnalysisService {
           },
           scales: {
             y: {
+              ticks: {
+                color: textColor
+              },
               stacked: true
             },
             x: {
+              ticks: {
+                color: textColor
+              },
               stacked: true
             }
           },
@@ -326,6 +428,14 @@ export class AnalysisService {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get the current theme colors for dark mode support
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#ffffffdd' : '#000000dd';
+
+    Chart.defaults.color = textColor;
+    Chart.defaults.borderColor = this.themeSvc.updateAlpha(textColor, .2);
+
     return new Chart(canvasId, {
       type: 'bar',
       data: {
@@ -377,6 +487,14 @@ export class AnalysisService {
     if (tempChart) {
       tempChart.destroy();
     }
+
+    // Get the current theme colors for dark mode support
+    const isDark = this.themeSvc.isDarkMode();
+    const textColor = isDark ? '#ffffffdd' : '#000000dd';
+
+    Chart.defaults.color = textColor;
+    Chart.defaults.borderColor = this.themeSvc.updateAlpha(textColor, .2);
+
     return new Chart(canvasId, {
       type: 'bar',
       data: {

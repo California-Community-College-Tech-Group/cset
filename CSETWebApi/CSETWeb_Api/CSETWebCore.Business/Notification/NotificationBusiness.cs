@@ -1,6 +1,6 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -85,7 +85,7 @@ namespace CSETWebCore.Business.Notification
         {
             SetScope();
 
-            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", @"assessmentInviteTemplate_{{scope}}.html"), this._scope);
+            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", "EmailTemplates", @"assessmentInviteTemplate_{{scope}}.html"), this._scope);
             var emailConfig = _configuration.GetSection("Email").AsEnumerable();
             // Build the name if supplied.  
             string contactName = String.Empty;
@@ -134,7 +134,14 @@ namespace CSETWebCore.Business.Notification
         /// <param name="password"></param>
         public void SendPasswordEmail(string email, string firstName, string lastName, string password, string appName)
         {
-            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", @"passwordCreationTemplate_{{scope}}.html"), appName);
+            // make sure we default to a known app name
+            if (!_appDisplayName.ContainsKey(appName))
+            {
+                appName = "CSET";
+            }
+
+
+            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", "EmailTemplates", @"passwordCreationTemplate_{{scope}}.html"), appName);
             var emailConfig = _configuration.GetSection("Email").AsEnumerable();
             bodyHtml = bodyHtml.Replace("{{name}}", firstName + " " + lastName);
             bodyHtml = bodyHtml.Replace("{{password}}", password);
@@ -148,7 +155,7 @@ namespace CSETWebCore.Business.Notification
 
 
             MailMessage message = new MailMessage();
-            message.Subject = "New " + _appDisplayName[appName] + " account creation";
+            message.Subject = $"New {_appDisplayName[appName]} account creation";
             message.Body = bodyHtml;
             message.To.Add(new MailAddress(email));
             message.From = new MailAddress(
@@ -171,8 +178,14 @@ namespace CSETWebCore.Business.Notification
         /// <param name="password"></param>
         public void SendInviteePassword(string email, string firstName, string lastName, string password, string appName)
         {
+            // make sure we default to a known app name
+            if (!_appDisplayName.ContainsKey(appName))
+            {
+                appName = "CSET";
+            }
+
             var emailConfig = _configuration.GetSection("Email").AsEnumerable();
-            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", @"invitedPasswordCreationTemplate_{{scope}}.html"), appName);
+            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", "EmailTemplates", @"invitedPasswordCreationTemplate_{{scope}}.html"), appName);
             bodyHtml = bodyHtml.Replace("{{name}}", firstName + " " + lastName);
             bodyHtml = bodyHtml.Replace("{{password}}", password);
             bodyHtml = bodyHtml.Replace("{{rootUrl}}", _utilities.GetClientHost());
@@ -185,7 +198,7 @@ namespace CSETWebCore.Business.Notification
 
 
             MailMessage message = new MailMessage();
-            message.Subject = "You are invited to " + _appDisplayName[appName];
+            message.Subject = $"You are invited to {_appDisplayName[appName]}";
             message.Body = bodyHtml;
             message.To.Add(new MailAddress(email));
             message.From = new MailAddress(
@@ -209,8 +222,15 @@ namespace CSETWebCore.Business.Notification
         /// <param name="subject"></param>
         public void SendPasswordResetEmail(string email, string firstName, string lastName, string password, string subject, string appName)
         {
+            // make sure we default to a known app name
+            if (!_appDisplayName.ContainsKey(appName))
+            {
+                appName = "CSET";
+            }
+
             SetScope(appName);
-            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", @"passwordResetTemplate_{{scope}}.html"), appName);
+
+            string bodyHtml = _resourceHelper.GetEmbeddedResource(Path.Combine("App_Data", "EmailTemplates", @"passwordResetTemplate_{{scope}}.html"), appName);
             string name = (firstName + " " + lastName).Trim();
             var emailConfig = _configuration.GetSection("Email").AsEnumerable();
             if (string.IsNullOrEmpty(name)) name = email;
@@ -249,21 +269,22 @@ namespace CSETWebCore.Business.Notification
         {
             var emailConfig = _configuration.GetSection("Email").AsEnumerable();
             // apply stylesheet
-            string inlineStylesheet = _resourceHelper.GetEmbeddedResource(@"App_Data\inlineStylesheet.html");
+            string inlineStylesheet = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailTemplates\inlineStylesheet.html");
             mail.Body = mail.Body.Replace("{{inline-stylesheet}}", inlineStylesheet);
 
             // apply corresponding footer
 
-            string footerACET = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailFooter_ACET.html");
+            string footerACET = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailTemplates\EmailFooter_ACET.html");
             mail.Body = mail.Body.Replace("{{email-footer-ACET}}", footerACET);
 
-            string footerTSA = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailFooter_TSA.html");
+            string footerTSA = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailTemplates\EmailFooter_TSA.html");
             mail.Body = mail.Body.Replace("{{email-footer-TSA}}", footerTSA);
 
-            string footerCF = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailFooter_CF.html");
+            string footerCF = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailTemplates\EmailFooter_CF.html");
             mail.Body = mail.Body.Replace("{{email-footer-CF}}", footerCF);
 
-            string footer = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailFooter.html");
+            string footer = _resourceHelper.GetEmbeddedResource(@"App_Data\EmailTemplates\EmailFooter.html");
+            footer = footer.Replace("{{DHSEmail}}", _configuration.GetValue<string>("Email:DHSEmail"));
             mail.Body = mail.Body.Replace("{{email-footer}}", footer);
 
             SmtpClient client = new SmtpClient
@@ -305,6 +326,13 @@ namespace CSETWebCore.Business.Notification
         {
             SetScope();
 
+            // make sure we default to a known app name
+            var appName = "CSET";
+            if (_appDisplayName.ContainsKey(_scope))
+            {
+                appName = _appDisplayName[_scope];
+            }
+
             // only send the email if configured to do so (unpublished app setting)
             var emailConfig = _configuration.GetSection("Email").AsEnumerable();
             bool allowed = false;
@@ -318,7 +346,7 @@ namespace CSETWebCore.Business.Notification
             }
 
             MailMessage m = new MailMessage();
-            m.Subject = _appDisplayName[_scope] + " Test Message";
+            m.Subject = $"{appName} Test Message";
             m.Body = string.Format("Testing email server {0} on port {1}",
                 emailConfig.FirstOrDefault(x => x.Key == "Email:SmtpHost").Value,
                 emailConfig.FirstOrDefault(x => x.Key == "Email:SmtpPort").Value);

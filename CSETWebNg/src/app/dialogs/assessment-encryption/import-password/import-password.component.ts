@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,23 +21,34 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component } from '@angular/core';
-import { MatDialogRef } from '@angular/material/dialog';
+import { Component, Inject, OnInit } from '@angular/core';
+import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { ImportAssessmentService } from '../../../services/import-assessment.service';
 
 @Component({
   selector: 'app-import-password',
   templateUrl: './import-password.component.html',
-  styleUrls: ['./import-password.component.scss']
+  styleUrls: ['./import-password.component.scss'],
+  standalone: false
 })
-export class ImportPasswordComponent {
+export class ImportPasswordComponent implements OnInit {
 
-  constructor(public dialogRef: MatDialogRef<ImportPasswordComponent>) {
-
-  }
+  constructor(
+    private importSvc: ImportAssessmentService,
+    public dialogRef: MatDialogRef<ImportPasswordComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: any
+  ) { }
 
   dialogTitle: string = "Unlock Assessment";
   password = "";
+  passwordHint = "";
   showPassword = false;
+
+  ngOnInit() {
+    if (this.data && this.data.hint) {
+      this.passwordHint = this.data.hint;
+    }
+  }
 
   confirm(): void {
     this.dialogRef.close(this.password);
@@ -49,5 +60,16 @@ export class ImportPasswordComponent {
 
   togglePasswordVisibility() {
     this.showPassword = !this.showPassword;
+  }
+
+  getAssessmentHint(fileName: string) {
+    let hintMap = this.importSvc.hintMap;
+
+    let hint = hintMap.get(fileName);
+    if (hint != undefined) {
+      return hint;
+    } else {
+      return "";
+    }
   }
 }

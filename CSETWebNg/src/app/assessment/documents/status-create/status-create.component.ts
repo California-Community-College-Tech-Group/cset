@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -29,8 +29,9 @@ import { FileUploadClientService } from '../../../services/file-client.service';
 
 
 @Component({
-  selector: 'app-status-create',
-  templateUrl: './status-create.component.html'
+    selector: 'app-status-create',
+    templateUrl: './status-create.component.html',
+    standalone: false
 })
 export class StatusCreateComponent implements OnInit, OnDestroy {
   statusCreateForm: UntypedFormGroup;
@@ -97,7 +98,7 @@ export class StatusCreateComponent implements OnInit, OnDestroy {
         submittedData).subscribe(
           event2 => this.handleProgress(event2),
           () => {
-            console.log('Server error');
+            console.error('Server error');
           });
 
       statusNgForm.resetForm({});

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,6 +23,7 @@
 ////////////////////////////////
 import { Injectable } from '@angular/core';
 import { HttpResponseBase, HttpResponse, HttpErrorResponse } from '@angular/common/http';
+import sanitizeHtml from 'sanitize-html';
 
 @Injectable()
 export class Utilities {
@@ -662,4 +663,28 @@ export class Utilities {
         }
         return result;
     }
+
+    /**
+     * 
+     */
+    public removeHtmlTags(input: string): string {
+        // // convert <br> tag to space to avoid words smashed together in output
+        input = input.replace(/<br[^>]*>/g, ' ');
+
+        const clean = sanitizeHtml(input, {
+            allowedTags: [],
+            allowedAttributes: {}
+        });
+
+        return clean;
+    }
+
+    public arraysHaveSameElements = (a: any[], b: any[]): boolean => {
+        const sortedA = [...a].sort();
+        const sortedB = [...b].sort();
+        return this.arraysEqual(sortedA, sortedB);
+    };
+
+    public arraysEqual = (a: any[], b: any[]): boolean =>
+        a.length === b.length && a.every((val, index) => val === b[index]);
 }

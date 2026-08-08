@@ -1,10 +1,9 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using CSETWebCore.Business.Aggregation;
 using CSETWebCore.Business.Demographic;
 using CSETWebCore.Business.GalleryParser;
 using CSETWebCore.Business.Maturity;
@@ -12,7 +11,6 @@ using CSETWebCore.Business.Question;
 using CSETWebCore.Business.Reports;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Helpers;
-using CSETWebCore.Interfaces.AdminTab;
 using CSETWebCore.Interfaces.Aggregation;
 using CSETWebCore.Interfaces.Document;
 using CSETWebCore.Interfaces.Helpers;
@@ -20,14 +18,16 @@ using CSETWebCore.Interfaces.Question;
 using CSETWebCore.Interfaces.Reports;
 using CSETWebCore.Model.Aggregation;
 using CSETWebCore.Model.Assessment;
-using CSETWebCore.Model.CisaAssessorWorkflow;
 using CSETWebCore.Model.Demographic;
-using CSETWebCore.Model.Reports;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 
 namespace CSETWebCore.Api.Controllers
@@ -42,7 +42,6 @@ namespace CSETWebCore.Api.Controllers
         private readonly IQuestionBusiness _question;
         private readonly IQuestionRequirementManager _questionRequirement;
         private readonly IAssessmentUtil _assessmentUtil;
-        private readonly IAdminTabBusiness _adminTabBusiness;
         private readonly IGalleryEditor _galleryEditor;
         private TranslationOverlay _overlay;
         private readonly IDocumentBusiness _documentBusiness;
@@ -50,7 +49,7 @@ namespace CSETWebCore.Api.Controllers
 
         public ReportsController(CSETContext context, IReportsDataBusiness report, ITokenManager token,
             IAggregationBusiness aggregation, IQuestionBusiness question, IQuestionRequirementManager questionRequirement,
-            IAssessmentUtil assessmentUtil, IAdminTabBusiness adminTabBusiness, IGalleryEditor galleryEditor,
+            IAssessmentUtil assessmentUtil, IGalleryEditor galleryEditor,
             IDocumentBusiness documentBusiness)
         {
             _context = context;
@@ -60,7 +59,6 @@ namespace CSETWebCore.Api.Controllers
             _question = question;
             _questionRequirement = questionRequirement;
             _assessmentUtil = assessmentUtil;
-            _adminTabBusiness = adminTabBusiness;
             _galleryEditor = galleryEditor;
             _overlay = new TranslationOverlay();
             _documentBusiness = documentBusiness;
@@ -117,7 +115,7 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpGet]
         [Route("api/reports/executive")]
-        public IActionResult GetExecutive()
+        public async Task<IActionResult> GetExecutiveAsync()
         {
             int assessmentId = _token.AssessmentForUser();
 
@@ -131,7 +129,7 @@ namespace CSETWebCore.Api.Controllers
             data.nistSalTable = _report.GetNistSals();
 
             data.top5Categories = _report.GetTop5Categories();
-            data.top5Questions = _report.GetTop5Questions();
+            data.top5Questions = await _report.GetTop5QuestionsAsync();
             return Ok(data);
         }
 
@@ -148,8 +146,7 @@ namespace CSETWebCore.Api.Controllers
             int assessmentId = _token.AssessmentForUser();
             _report.SetReportsAssessmentId(assessmentId);
             MaturityReportData data = new MaturityReportData(_context);
-            data.MaturityModels = new List<MaturityReportData.MaturityModel>();
-            data.MaturityModels.Add(_report.GetBasicMaturityModel());
+            data.MaturityModels = [_report.GetBasicMaturityModel()];
             data.information = _report.GetInformation();
 
             return Ok(data);
@@ -210,8 +207,8 @@ namespace CSETWebCore.Api.Controllers
         {
             int assessmentId = _token.AssessmentForUser();
 
-            var mm = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-            ReportsDataBusiness reportsDataManager = new ReportsDataBusiness(_context, _assessmentUtil, _adminTabBusiness, null, mm, _questionRequirement, _token);
+            var mm = new MaturityBusiness(_context, _assessmentUtil);
+            ReportsDataBusiness reportsDataManager = new ReportsDataBusiness(_context, _assessmentUtil, null, mm, _questionRequirement, _token);
             reportsDataManager.SetReportsAssessmentId(assessmentId);
 
             MaturityReportData data = new MaturityReportData(_context);
@@ -226,7 +223,7 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpGet]
         [Route("api/reports/rradetail")]
-        public IActionResult GetRRADetailReport()
+        public async Task<IActionResult> GetRRADetailReport()
         {
             int assessmentId = _token.AssessmentForUser();
             var lang = _token.GetCurrentLanguage();
@@ -235,12 +232,11 @@ namespace CSETWebCore.Api.Controllers
 
             RRASummary summary = new RRASummary(_context);
             MaturityReportDetailData data = new MaturityReportDetailData();
-            data.RRASummaryOverall = summary.GetSummaryOverall(assessmentId);
+            data.RRASummaryOverall = await summary.GetSummaryOverallAsync(assessmentId);
 
+            data.RRASummary = await summary.GetRRASummaryAsync(assessmentId);
 
-            data.RRASummary = summary.GetRRASummary(assessmentId);
-
-            data.RRASummaryByGoal = summary.GetRRASummaryByGoal(assessmentId);
+            data.RRASummaryByGoal = await summary.GetRRASummaryByGoalAsync(assessmentId);
 
             foreach (DataLayer.Manual.usp_getRRASummaryByGoal q in data.RRASummaryByGoal)
             {
@@ -251,7 +247,7 @@ namespace CSETWebCore.Api.Controllers
                 }
             }
 
-            data.RRASummaryByGoalOverall = summary.GetRRASummaryByGoalOverall(assessmentId);
+            data.RRASummaryByGoalOverall = await summary.GetRRASummaryByGoalOverallAsync(assessmentId);
             return Ok(data);
         }
 
@@ -269,7 +265,7 @@ namespace CSETWebCore.Api.Controllers
             int assessmentId = _token.AssessmentForUser();
             string lang = _token.GetCurrentLanguage();
 
-            var biz = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            var biz = new MaturityBusiness(_context, _assessmentUtil);
 
             var resp = biz.GetMaturityQuestions(assessmentId, true, 0, lang);
 
@@ -316,8 +312,8 @@ namespace CSETWebCore.Api.Controllers
         {
             int assessmentId = _token.AssessmentForUser();
 
-            var mm = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-            ReportsDataBusiness reportsDataManager = new ReportsDataBusiness(_context, _assessmentUtil, _adminTabBusiness, null, mm, _questionRequirement, _token);
+            var mm = new MaturityBusiness(_context, _assessmentUtil);
+            ReportsDataBusiness reportsDataManager = new ReportsDataBusiness(_context, _assessmentUtil, null, mm, _questionRequirement, _token);
             reportsDataManager.SetReportsAssessmentId(assessmentId);
 
             MaturityReportData data = new MaturityReportData(_context);
@@ -332,7 +328,7 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpGet]
         [Route("api/reports/vadrdetail")]
-        public IActionResult GetVADRDetailReport()
+        public async Task<IActionResult> GetVADRDetailReport()
         {
             int assessmentId = _token.AssessmentForUser();
 
@@ -340,10 +336,10 @@ namespace CSETWebCore.Api.Controllers
 
             VADRReports summary = new VADRReports(_context);
             MaturityReportDetailData data = new MaturityReportDetailData();
-            data.VADRSummaryOverall = summary.GetSummaryOverall(assessmentId);
-            data.VADRSummary = summary.GetVADRSummary(assessmentId);
-            data.VADRSummaryByGoal = summary.GetVADRSummaryByGoal(assessmentId);
-            data.VADRSummaryByGoalOverall = summary.GetVADRSummaryByGoalOverall(assessmentId);
+            data.VADRSummaryOverall = await summary.GetSummaryOverallAsync(assessmentId);
+            data.VADRSummary = await summary.GetVADRSummaryAsync(assessmentId);
+            data.VADRSummaryByGoal = await summary.GetVADRSummaryByGoalAsync(assessmentId);
+            data.VADRSummaryByGoalOverall = await summary.GetVADRSummaryByGoalOverallAsync(assessmentId);
             return Ok(data);
         }
 
@@ -361,7 +357,7 @@ namespace CSETWebCore.Api.Controllers
             int assessmentId = _token.AssessmentForUser();
             string lang = _token.GetCurrentLanguage();
 
-            var mm = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            var mm = new MaturityBusiness(_context, _assessmentUtil);
 
             var resp = mm.GetMaturityQuestions(assessmentId, true, 0, lang);
 
@@ -382,6 +378,7 @@ namespace CSETWebCore.Api.Controllers
                     {
                         Question_Title = q.DisplayNumber,
                         Question_Text = q.QuestionText,
+                        IsAnswerable = q.IsAnswerable,
                         Answer = new ANSWER() { Answer_Text = q.Answer },
                         ReferenceText = refText,
                         Parent_Question_Id = q.ParentQuestionId
@@ -395,61 +392,34 @@ namespace CSETWebCore.Api.Controllers
         }
 
 
-
-        //--------------------------------
-        // HYDRO Controllers
-        //--------------------------------
-
         /// <summary>
-        /// 
+        /// Generates and exports an Excel spreadsheet with a POAM template
         /// </summary>
+        /// <param name="token"></param>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/reports/getHydroDonutData")]
-        public IActionResult GetHydroDonutData()
+        [Route("api/reports/poam/excelexport")]
+        public IActionResult GetExcelExport()
         {
             int assessmentId = _token.AssessmentForUser();
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
+            string lang = _token.GetCurrentLanguage();
 
-            var hmm = new HydroMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            // Create a memory stream to hold the Excel file
+            using (var memoryStream = new MemoryStream())
+            {
+                var mm = new MaturityBusiness(_context, _assessmentUtil).GetMaturityQuestions(assessmentId, true, 0, lang);
 
-            return Ok(hmm.GetHydroDonutData(assessmentId));
+                // Generate the Excel file
+                ExportPoamBusiness.GenerateSpreadSheet(memoryStream, mm);
+
+                // Return the file as a downloadable attachment
+                return File(
+                    memoryStream.ToArray(),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    ExportPoamBusiness.GetFilename(assessmentId, _context)
+                );
+            }
         }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/reports/getHydroActionItems")]
-        public IActionResult GetHydroActionItems()
-        {
-            int assessmentId = _token.AssessmentForUser();
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
-
-            var hmm = new HydroMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-
-            return Ok(hmm.GetHydroActions(assessmentId));
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/reports/getHydroActionItemsReport")]
-        public IActionResult GetHydroActionItemsReport()
-        {
-            int assessmentId = _token.AssessmentForUser();
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
-
-            var hmm = new HydroMaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-
-            return Ok(hmm.GetHydroActionsReport(assessmentId));
-        }
-
 
         //--------------------------------
         // MVRA Controllers
@@ -504,23 +474,126 @@ namespace CSETWebCore.Api.Controllers
         }
 
 
+        /// <summary>
+        /// Returns Observations sorted by asignee for populating the Tear-Out Sheets.
+        /// </summary>
         [HttpGet]
-        [Route("api/reports/observations")]
-        public IActionResult GetObservations()
+        [Route("api/reports/observations/tearout")]
+        public async Task<IActionResult> GetObservationsAsync()
         {
-            int assessmentId = _token.AssessmentForUser();
+            var stopwatch = Stopwatch.StartNew();
+            int assessmentId;
 
-            _report.SetReportsAssessmentId(assessmentId);
-            BasicReportData data = new BasicReportData();
-            data.information = _report.GetInformation();
-            data.Individuals = _report.GetObservationIndividuals();
-            return Ok(data);
+            try
+            {
+                assessmentId = _token.AssessmentForUser();
+            }
+            catch (Exception ex)
+            {
+                return Unauthorized(new { message = "User not authorized for assessment", error = ex.Message });
+            }
+
+            try
+            {
+                _report.SetReportsAssessmentId(assessmentId);
+
+                var data = new BasicReportData();
+                data.information = _report.GetInformation();
+                data.Individuals = await _report.GetObservationIndividualsAsync();
+
+                return Ok(data);
+            }
+            catch (SqlException ex) when (ex.Number == -2) // SQL Server timeout
+            {
+                stopwatch.Stop();
+                return StatusCode(504, new
+                {
+                    message = "Database query timed out while generating observations report",
+                    assessmentId = assessmentId,
+                    elapsedMs = stopwatch.ElapsedMilliseconds
+                });
+            }
+            catch (Exception ex)
+            {
+                stopwatch.Stop();
+                return StatusCode(500, new
+                {
+                    message = "Error generating observations report",
+                    error = ex.Message,
+                    assessmentId = assessmentId,
+                    elapsedMs = stopwatch.ElapsedMilliseconds
+                });
+            }
+        }
+
+
+        /// <summary>
+        /// Returns a file stream containing Observations in an Excel format.
+        /// </summary>
+        [HttpGet]
+        [Route("api/reports/observations/excel")]
+        public async Task<IActionResult> ExportObservationsExcelAsync()
+        {
+            var stopwatch = Stopwatch.StartNew();
+            int assessmentId;
+
+            try
+            {
+                _report.SetToken(_token);
+                assessmentId = _token.AssessmentForUser();
+            }
+            catch (Exception ex)
+            {
+                return Unauthorized(new { message = "User not authorized for assessment", error = ex.Message });
+            }
+
+            try
+            {
+                var info = await _context.INFORMATION
+                    .Where(x => x.Id == assessmentId)
+                    .FirstOrDefaultAsync();
+
+                // Generate the Excel file
+                using (var memoryStream = new MemoryStream())
+                {
+                    var otx = new ObservationsToExcel(_context, _report);
+                    await otx.GenerateSpreadsheetAsync(assessmentId, memoryStream);
+
+                    // Return the file as a downloadable attachment
+                    return File(
+                        memoryStream.ToArray(),
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        $"{info?.Assessment_Name ?? "Assessment"} - Observations.xlsx"
+                    );
+                }
+            }
+            catch (SqlException ex) when (ex.Number == -2) // SQL Server timeout
+            {
+                stopwatch.Stop();
+                return StatusCode(504, new
+                {
+                    message = "Database query timed out while generating observations Excel export",
+                    assessmentId = assessmentId,
+                    elapsedMs = stopwatch.ElapsedMilliseconds
+                });
+            }
+            catch (Exception ex)
+            {
+                stopwatch.Stop();
+                return StatusCode(500, new
+                {
+                    message = "Error generating observations Excel export",
+                    error = ex.Message,
+                    assessmentId = assessmentId,
+                    elapsedMs = stopwatch.ElapsedMilliseconds
+                });
+            }
         }
 
 
         [HttpGet]
         [Route("api/reports/sitesummary")]
-        public IActionResult GetSiteSummary()
+        public async Task<IActionResult> GetSiteSummaryAsync()
         {
             int assessmentId = _token.AssessmentForUser();
 
@@ -533,9 +606,24 @@ namespace CSETWebCore.Api.Controllers
             data.nistTypes = _report.GetNistInfoTypes();
             data.nistSalTable = _report.GetNistSals();
 
-            data.DocumentLibraryTable = _report.GetDocumentLibrary();
-            data.RankedQuestionsTable = _report.GetRankedQuestions();
-            data.FinancialQuestionsTable = _report.GetFinancialQuestions();
+            data.DocumentLibraryEntries = _report.GetDocumentLibrary();
+            data.RankedQuestionsTable = await _report.GetRankedQuestionsAsync();
+            data.QuestionsWithComments = _report.GetQuestionsWithComments();
+            data.QuestionsMarkedForReview = _report.GetQuestionsMarkedForReview();
+            data.QuestionsWithAltJust = _report.GetQuestionsWithAlternateJustification();
+            return Ok(data);
+        }
+        [HttpGet]
+        [Route("api/reports/physicalsummary")]
+        public async Task<IActionResult> GetPhysicalSummaryAsync()
+        {
+            int assessmentId = _token.AssessmentForUser();
+
+            _report.SetReportsAssessmentId(assessmentId);
+            BasicReportData data = new BasicReportData();
+            data.information = _report.GetInformation();
+            data.QuestionsWithSupplementals = await _report.GetQuestionsWithSupplementalsAsync();
+            data.RankedQuestionsTable = await _report.GetRankedQuestionsAsync();
             data.QuestionsWithComments = _report.GetQuestionsWithComments();
             data.QuestionsMarkedForReview = _report.GetQuestionsMarkedForReview();
             data.QuestionsWithAltJust = _report.GetQuestionsWithAlternateJustification();
@@ -545,7 +633,7 @@ namespace CSETWebCore.Api.Controllers
 
         [HttpGet]
         [Route("api/reports/detail")]
-        public IActionResult GetDetail()
+        public async Task<IActionResult> GetDetailAsync()
         {
             int assessmentId = _token.AssessmentForUser();
 
@@ -558,8 +646,8 @@ namespace CSETWebCore.Api.Controllers
             data.nistTypes = _report.GetNistInfoTypes();
             data.nistSalTable = _report.GetNistSals();
 
-            data.DocumentLibraryTable = _report.GetDocumentLibrary();
-            data.RankedQuestionsTable = _report.GetRankedQuestions();
+            data.DocumentLibraryEntries = _report.GetDocumentLibrary();
+            data.RankedQuestionsTable = await _report.GetRankedQuestionsAsync();
             data.QuestionsWithComments = _report.GetQuestionsWithComments();
             data.QuestionsMarkedForReview = _report.GetQuestionsMarkedForReview();
             data.QuestionsWithAltJust = _report.GetQuestionsWithAlternateJustification();
@@ -574,12 +662,12 @@ namespace CSETWebCore.Api.Controllers
         /// </summary>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/reports/trendreport")]
-        public IActionResult GetTrendReport(int aggregationID)
+        [Route("api/reports/trend-report")]
+        public IActionResult GetTrendReport([FromQuery] int aggregationID)
         {
             AggregationReportData response = new AggregationReportData();
             response.SalList = new List<BasicReportData.OverallSALTable>();
-            response.DocumentLibraryTable = new List<DocumentLibraryTable>();
+            response.DocumentLibraryEntries = new List<DocumentLibraryEntry>();
 
             var assessmentList = _aggregation.GetAssessmentsForAggregation((int)aggregationID);
 
@@ -618,11 +706,11 @@ namespace CSETWebCore.Api.Controllers
 
 
                 // Document Library 
-                var documentLibraryTable = _report.GetDocumentLibrary();
-                foreach (var docEntry in documentLibraryTable)
+                var documentLibraryEntries = _report.GetDocumentLibrary();
+                foreach (var docEntry in documentLibraryEntries)
                 {
                     docEntry.Alias = a.Alias;
-                    response.DocumentLibraryTable.Add(docEntry);
+                    response.DocumentLibraryEntries.Add(docEntry);
                 }
             }
 
@@ -634,18 +722,13 @@ namespace CSETWebCore.Api.Controllers
         /// </summary>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/reports/comparereport")]
+        [Route("api/reports/compare-report")]
         public IActionResult GetCompareReport(int aggregationID)
         {
             AggregationReportData response = new AggregationReportData();
             response.SalList = new List<BasicReportData.OverallSALTable>();
-            response.DocumentLibraryTable = new List<DocumentLibraryTable>();
+            response.DocumentLibraryEntries = new List<DocumentLibraryEntry>();
 
-            //var aggregationID = _token.PayloadInt("aggreg");
-            //if (aggregationID == null)
-            //{
-            //    return Ok(response);
-            //}
 
             var assessmentList = _aggregation.GetAssessmentsForAggregation((int)aggregationID);
             Aggregation ag = _aggregation.GetAggregation((int)aggregationID);
@@ -682,11 +765,11 @@ namespace CSETWebCore.Api.Controllers
 
 
                 // Document Library 
-                var documentLibraryTable = _report.GetDocumentLibrary();
-                foreach (var docEntry in documentLibraryTable)
+                var documentLibraryEntries = _report.GetDocumentLibrary();
+                foreach (var docEntry in documentLibraryEntries)
                 {
                     docEntry.Alias = a.Alias;
-                    response.DocumentLibraryTable.Add(docEntry);
+                    response.DocumentLibraryEntries.Add(docEntry);
                 }
             }
 
@@ -754,7 +837,7 @@ namespace CSETWebCore.Api.Controllers
         /// </summary>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/reports/CisaAssessorWorkflowValidateFields")]
+        [Route("api/reports/cisa-assessor-workflow-validate-fields")]
         public IActionResult CisaAssessorWorkflowValidateFields()
         {
             var assessmentId = _token.AssessmentForUser();
@@ -764,144 +847,63 @@ namespace CSETWebCore.Api.Controllers
             var cisServiceDemographicBusiness = new CisDemographicBusiness(_context, _assessmentUtil);
 
             Demographics demographics = demoBusiness.GetDemographics(assessmentId);
-            DemographicExt iodDemograhics = iodDemoBusiness.GetDemographics(assessmentId);
+            DemographicExt iodDemograhics = iodDemoBusiness.GetExtDemographics(assessmentId);
             CisServiceDemographics cisServiceDemographics = cisServiceDemographicBusiness.GetServiceDemographics(assessmentId);
             CisServiceComposition cisServiceComposition = cisServiceDemographicBusiness.GetServiceComposition(assessmentId);
+
+            // TODO: these objects need to be cleaned up - too many overlapping fields
+            cisServiceDemographics.CriticalServiceDescription = demographics.CriticalServiceDescription;
 
             CisaAssessorWorkflowFieldValidator validator = new CisaAssessorWorkflowFieldValidator(demographics, iodDemograhics, cisServiceDemographics, cisServiceComposition);
             return Ok(validator.ValidateFields());
         }
 
 
-        
         [HttpGet]
-        [Route("api/reports/getCieAllQuestions")]
-        public IActionResult GetCieAllQuestions()
-        {
-            var assessmentId = _token.AssessmentForUser();
-            _report.SetReportsAssessmentId(assessmentId);
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
-
-            MaturityBasicReportData data = new MaturityBasicReportData();
-
-            data.MatAnsweredQuestions = _report.GetCieQuestionList(0);
-            data.Information = _report.GetInformation();
-            return Ok(data);
-        }
-
-        [HttpGet]
-        [Route("api/reports/getCiePrincipleQuestions")]
-        public IActionResult getCiePrincipleQuestions()
-        {
-            var assessmentId = _token.AssessmentForUser();
-            _report.SetReportsAssessmentId(assessmentId);
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
-
-            MaturityBasicReportData data = new MaturityBasicReportData();
-
-            data.MatAnsweredQuestions = _report.GetCieQuestionList(5);
-            data.Information = _report.GetInformation();
-            return Ok(data);
-        }
-
-        [HttpGet]
-        [Route("api/reports/getCiePhaseQuestions")]
-        public IActionResult getCiePhaseQuestions()
-        {
-            var assessmentId = _token.AssessmentForUser();
-            _report.SetReportsAssessmentId(assessmentId);
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
-
-            MaturityBasicReportData data = new MaturityBasicReportData();
-
-            // the '4' signals to get levels 1 - 4
-            data.MatAnsweredQuestions = _report.GetCieQuestionList(4);
-            data.Information = _report.GetInformation();
-            return Ok(data);
-        }
-
-
-        [HttpGet]
-        [Route("api/reports/getCieNaQuestions")]
-        public IActionResult getCieNaQuestions()
-        {
-            var assessmentId = _token.AssessmentForUser();
-            _report.SetReportsAssessmentId(assessmentId);
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
-
-            MaturityBasicReportData data = new MaturityBasicReportData();
-
-            // the '4' signals to get levels 1 - 4
-            data.MatAnsweredQuestions = _report.GetCieQuestionList(0, true);
-            data.Information = _report.GetInformation();
-            return Ok(data);
-        }
-
-
-        /// <summary>
-        /// Returns a collection of all documents attached to any question in the Assessment.
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/cieAssessmentDocuments")]
-        public IActionResult CieAssessmentDocuments()
+        [Route("api/reports/getStandardAnsweredQuestions")]
+        public async Task<IActionResult> GetStandardAnsweredQuestions()
         {
             int assessmentId = _token.AssessmentForUser();
-            _report.SetReportsAssessmentId(assessmentId);
-            _documentBusiness.SetUserAssessmentId(assessmentId);
 
-            var data = new DocumentsReport();
+            _report.SetReportsAssessmentId(assessmentId);
+            BasicReportData data = new BasicReportData();
             data.information = _report.GetInformation();
-            //data.documents = _report.GetCieDocumentsForAssessment();
+
+            data.StandardsQuestions = await _report.GetStandardQuestionAnswers(assessmentId);
 
             return Ok(data);
         }
 
 
         [HttpGet]
-        [Route("api/reports/getCieAllQuestionsWithDocuments")]
-        public IActionResult GetCieAllQuestionsWithDocuments()
+        [Route("api/reports/getStandardCommentsAndMfr")]
+        public IActionResult GetStandardCommentsAndMfr()
         {
-            var assessmentId = _token.AssessmentForUser();
+            int assessmentId = _token.AssessmentForUser();
+
             _report.SetReportsAssessmentId(assessmentId);
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
+            BasicReportData data = new BasicReportData();
+            data.information = _report.GetInformation();
 
-            MaturityBasicReportData data = new MaturityBasicReportData();
-
-            data.MatAnsweredQuestions = _report.GetCieDocumentsForAssessment();
-            data.Information = _report.GetInformation();
+            data.QuestionsWithComments = _report.GetQuestionsWithComments();
+            data.QuestionsMarkedForReview = _report.GetQuestionsMarkedForReview();
             return Ok(data);
         }
 
 
         [HttpGet]
-        [Route("api/reports/getCieAllMfrQuestionsWithDocuments")]
-        public IActionResult GetCieAllMfrQuestionsWithDocuments()
+        [Route("api/reports/getReviewedQuestions")]
+        public IActionResult GetReviewedQuestions()
         {
-            var assessmentId = _token.AssessmentForUser();
+            int assessmentId = _token.AssessmentForUser();
+
             _report.SetReportsAssessmentId(assessmentId);
-            _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
+            BasicReportData data = new BasicReportData();
+            data.information = _report.GetInformation();
 
-            MaturityBasicReportData data = new MaturityBasicReportData();
-
-            data.MatAnsweredQuestions = _report.GetCieMfrQuestionList();
-            data.Information = _report.GetInformation();
+            data.QuestionsWithComments = _report.GetQuestionsWithComments();
+            data.QuestionsMarkedForReview = _report.GetQuestionsReviewed();
             return Ok(data);
         }
-        //[HttpGet]
-        //[Route("api/reports/getCieNaQuestions")]
-        //public IActionResult getCieNaQuestions()
-        //{
-        //    var assessmentId = _token.AssessmentForUser();
-        //    _report.SetReportsAssessmentId(assessmentId);
-        //    _context.FillEmptyMaturityQuestionsForAnalysis(assessmentId);
-
-        //    MaturityBasicReportData data = new MaturityBasicReportData();
-
-        //    // the '4' signals to get levels 1 - 4
-        //    data.MatAnsweredQuestions = _report.GetCieQuestionList(0, true);
-        //    data.Information = _report.GetInformation();
-        //    return Ok(data);
-        //}
     }
 }

@@ -56,9 +56,6 @@ public partial class NEW_REQUIREMENT
 
     public int? Old_Id_For_Copy { get; set; }
 
-    [InverseProperty("Requirement")]
-    public virtual ICollection<FINANCIAL_REQUIREMENTS> FINANCIAL_REQUIREMENTS { get; set; } = new List<FINANCIAL_REQUIREMENTS>();
-
     [ForeignKey("NCSF_Cat_Id")]
     [InverseProperty("NEW_REQUIREMENT")]
     public virtual NCSF_CATEGORY NCSF_Cat { get; set; }
@@ -91,7 +88,7 @@ public partial class NEW_REQUIREMENT
 
     [InverseProperty("Requirement")]
     public virtual ICollection<REQUIREMENT_SETS> REQUIREMENT_SETS { get; set; } = new List<REQUIREMENT_SETS>();
-    
+
     [ForeignKey("Standard_Category")]
     [InverseProperty("NEW_REQUIREMENT")]
     public virtual STANDARD_CATEGORY Standard_CategoryNavigation { get; set; }

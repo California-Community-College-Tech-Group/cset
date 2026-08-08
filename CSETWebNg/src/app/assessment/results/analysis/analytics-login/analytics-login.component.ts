@@ -1,3 +1,26 @@
+////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//  Permission is hereby granted, free of charge, to any person obtaining a copy
+//  of this software and associated documentation files (the "Software"), to deal
+//  in the Software without restriction, including without limitation the rights
+//  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+//  copies of the Software, and to permit persons to whom the Software is
+//  furnished to do so, subject to the following conditions:
+//
+//  The above copyright notice and this permission notice shall be included in all
+//  copies or substantial portions of the Software.
+//
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+//  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+//  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+//  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+//  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+//  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//  SOFTWARE.
+//
+////////////////////////////////
 import { Component, OnInit, Inject, Input, Output, EventEmitter } from '@angular/core';
 import { FormControl, NgForm, FormGroupDirective, Validators, FormGroup } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http'
@@ -22,7 +45,8 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
   selector: 'app-analytics-login',
   templateUrl: './analytics-login.component.html',
   styleUrls: ['./analytics-login.component.scss'],
-  host: { class: 'd-flex flex-column flex-11a' }
+  host: { class: 'd-flex flex-column flex-11a' },
+  standalone: false
 })
 export class AnalyticsloginComponent implements OnInit {
 
@@ -30,56 +54,71 @@ export class AnalyticsloginComponent implements OnInit {
   matcherpassword = new MyErrorStateMatcher();
   matchalias = new MyErrorStateMatcher();
 
-  dataloginForm = new FormGroup ({
+  uploadInProgress = false;
+
+  dataloginForm = new FormGroup({
     username: new FormControl('', [Validators.required]),
     password: new FormControl('', [Validators.required])
   });
 
 
+  hidePassword = true;
 
   @Input() error: string | null;
 
   @Output() submitEM = new EventEmitter();
 
 
-
   constructor(
     @Inject(MAT_DIALOG_DATA) public analytics: any,
-    private dialog: MatDialogRef<AnalyticsloginComponent>, 
+    private dialog: MatDialogRef<AnalyticsloginComponent>,
     private snackBar: MatSnackBar,
     private analyticsSvc: AnalyticsService,
     private config: ConfigService,
     private dialogMat: MatDialog,
-    ) { }
+  ) { }
 
 
+  /**
+   * 
+   */
   ngOnInit() {
   }
 
+  /**
+   * 
+   */
   submit() {
-    this.postAnalyticsWithLogin()
+    this.uploadInProgress = true;
+    this.postAnalyticsWithLogin();
   }
 
+  /**
+   * 
+   */
   postAnalyticsWithLogin() {
-    var message;
-    if(this.dataloginForm.valid){
+    if (this.dataloginForm.valid) {
       this.analyticsSvc.getAnalyticsToken(this.dataloginForm.controls.username.value, this.dataloginForm.controls.password.value).subscribe(
         data => {
           let token = data.token;
-          console.log(token);
-          this.analyticsSvc.postAnalyticsWithLogin(this.analytics, token).subscribe(
+
+          localStorage.setItem('remoteToken', token);
+
+          this.analyticsSvc.postAnalytics(token).subscribe(
             (data: any) => {
-                this.dialogMat.open(AlertComponent, {
-                data: { 
-                    title: 'Success',
-                    iconClass: 'cset-icons-check-circle',
-                    messageText: data.message 
-                }
-                });
-              this.close();
-            });
+              this.uploadInProgress = false;
+              this.dialog.close('The assessment has been uploaded to the enterprise server');
+            },
+            err => {
+              let httpError: HttpErrorResponse = err;
+              console.error(err);
+              this.uploadInProgress = false;
+            }
+          );
         },
         err => {
+          this.uploadInProgress = false;
+
           if (err instanceof HttpErrorResponse) {
             let httpError: HttpErrorResponse = err;
             if (httpError.status === 403) {  // Username or password Failed
@@ -95,12 +134,11 @@ export class AnalyticsloginComponent implements OnInit {
             }
           } else {
             this.error = 'We were unable to log you in.  Error with login. Try again.';
-            message = err.message;
-            if (message)
-              this.error = message;
+
           }
         });
     } else {
+      this.uploadInProgress = false;
       this.error = "Fill out required fields";
     }
   }
@@ -112,14 +150,9 @@ export class AnalyticsloginComponent implements OnInit {
     return this.dialog.close({ cancel: true });
   }
 
-
   /**
-   * Take user to page where they can register as a new user.
+   * 
    */
-  register() {
-    window.open(this.config.analyticsUrl + "index.html", "_blank");
-  }
-
   openSnackBar(message) {
     this.snackBar.open(message, "", {
       duration: 4000,

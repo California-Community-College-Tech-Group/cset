@@ -1,35 +1,72 @@
-﻿using System;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
 using System.Linq;
+using System.Reflection;
 using CSETWebCore.DataLayer.Model;
-using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Version;
+
 namespace CSETWebCore.Business.Version
 {
+    /// <summary>
+    /// Returns version breakdowns of the codebase (found by reflection of the Assembly)
+    /// and the database (as found in the CSET_VERSION table).
+    /// </summary>
     public class VersionBusiness : IVersionBusiness
     {
         private CSETContext _context;
+
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="context"></param>
         public VersionBusiness(CSETContext context)
         {
             _context = context;
-
         }
-        public CsetVersionResponse getversionNumber()
-        {
-            var version = _context.CSET_VERSION.OrderByDescending(v => v.Id).FirstOrDefault();
 
-            if (version != null && version.Cset_Version1?.Any() == true)
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <returns></returns>
+        public CsetVersion GetVersionNumber()
+        {
+            var response = new CsetVersion();
+
+
+            // Codebase
+            var entryAssembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
+            var verCode = entryAssembly.GetName().Version;
+            response.CodebaseVersion = new DataLayer.Model.Version
             {
-                var versionNumbers = version.Cset_Version1.Split('.').Select(int.Parse).ToList();
-                return new CsetVersionResponse
+                MajorVersion = verCode.Major,
+                MinorVersion = verCode.Minor,
+                Build = verCode.Build,
+                Revision = verCode.Revision
+            };
+
+
+            // Database
+            var verData = _context.CSET_VERSION.OrderByDescending(v => v.Id).FirstOrDefault();
+            if (verData != null && verData.Cset_Version1?.Any() == true)
+            {
+                System.Version v = new System.Version(verData.Cset_Version1);
+
+                response.DatabaseVersion = new DataLayer.Model.Version
                 {
-                    MajorVersion = versionNumbers[0],
-                    MinorVersion = versionNumbers[1],
-                    Patch = versionNumbers[2],
-                    Build = versionNumbers[3]
+                    MajorVersion = v.Major,
+                    MinorVersion = v.Minor,
+                    Build = v.Build,
+                    Revision = v.Revision
                 };
             }
 
-            return new CsetVersionResponse { MajorVersion = 0, MinorVersion = 0, Patch = 0, Build = 0 };
+            return response;
         }
     }
 }

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -29,9 +29,12 @@ import { AssessmentContactsResponse } from "../../../../models/assessment-info.m
 import { User } from '../../../../models/user.model';
 import { ConfigService } from '../../../../services/config.service';
 import { Observable } from 'rxjs';
-import { OkayComponent } from '../../../../dialogs/okay/okay.component';
 import { MatDialog } from '@angular/material/dialog';
 import { UploadDemographicsComponent } from "../../../../dialogs/import demographics/import-demographics.component";
+import { ConstantsService } from '../../../../services/constants.service';
+import { TranslocoService } from '@jsverse/transloco';
+import { OkayComponent } from '../../../../dialogs/okay/okay.component';
+import { ContactsService } from '../../../../services/contacts.service';
 
 
 
@@ -40,32 +43,23 @@ interface DemographicsAssetValue {
     assetValue: string;
 }
 
-interface Industry {
-    sectorId: number;
-    industryId: number;
-    industryName: string;
-}
-
-interface Sector {
-    sectorId: number;
-    sectorName: string;
-}
 
 interface AssessmentSize {
-    demographicId: number;
-    size: string;
+    sizeId: number;
     description: string;
 }
 
-interface ImportExportData {
-    data: any; 
-  }
+interface DetailsDemographicsOptions {
+    id: number;
+    text: string;
+}
 
 @Component({
     selector: 'app-assessment-demographics',
     templateUrl: './assessment-demographics.component.html',
     // eslint-disable-next-line
-    host: { class: 'd-flex flex-column flex-11a' }
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class AssessmentDemographicsComponent implements OnInit {
     @ViewChild('assetValueSelect') assetValueSelect: ElementRef;
@@ -74,111 +68,126 @@ export class AssessmentDemographicsComponent implements OnInit {
 
     private eventsSubscription: any;
     unsupportedImportFile: boolean = false;
-    sectorsList: Sector[];
     sizeList: AssessmentSize[];
     assetValues: DemographicsAssetValue[];
-    industryList: Industry[];
     contacts: User[];
     isSLTT: boolean = false;
     demographicData: Demographic = {};
-    orgTypes: any[];
+    orgTypes: DetailsDemographicsOptions[];
 
-    assetValueTemp: number; 
+    assetValueTemp: number;
 
     constructor(
         private demoSvc: DemographicService,
         public assessSvc: AssessmentService,
-        public configSvc: ConfigService, 
+        public contactsSvc: ContactsService,
+        private c: ConstantsService,
+        public configSvc: ConfigService,
         public dialog: MatDialog,
+        public tSvc: TranslocoService
     ) { }
 
     ngOnInit() {
-        this.demoSvc.getAllSectors().subscribe(
-            (data: Sector[]) => {
-                this.sectorsList = data;
-            },
-            error => {
-                console.log('Error Getting all sectors: ' + (<Error>error).name + (<Error>error).message);
-                console.log('Error Getting all sectors (cont): ' + (<Error>error).stack);
-            });
         this.demoSvc.getAllAssetValues().subscribe(
             (data: DemographicsAssetValue[]) => {
                 this.assetValues = data;
-
             },
             error => {
-                console.log('Error Getting all asset values: ' + (<Error>error).name + (<Error>error).message);
-                console.log('Error Getting all asset values (cont): ' + (<Error>error).stack);
+                console.error('Error Getting all asset values: ' + (<Error>error).name + (<Error>error).message);
+                console.error('Error Getting all asset values (cont): ' + (<Error>error).stack);
             });
         this.demoSvc.getSizeValues().subscribe(
             (data: AssessmentSize[]) => {
                 this.sizeList = data;
             },
             error => {
-                console.log('Error Getting size values: ' + (<Error>error).name + (<Error>error).message);
-                console.log('Error Getting size values (cont): ' + (<Error>error).stack);
+                console.error('Error Getting size values: ' + (<Error>error).name + (<Error>error).message);
+                console.error('Error Getting size values (cont): ' + (<Error>error).stack);
             });
 
         if (this.demoSvc.id) {
             this.getDemographics();
         }
+
         this.refreshContacts();
         this.getOrganizationTypes();
+
+        // when the contacts list changes, update the local list
+        this.contactsSvc.contactsUpdated$.subscribe((contacts: User[]) => {
+            this.contacts = structuredClone(contacts);
+        });
     }
 
-    // Functionality to import demographic information, excluding contacts, organization point of contact, facilitator, critical service point of contact 
-    importClick(event){
+    /**
+     * Functionality to import demographic information, excluding contacts, 
+     * organization point of contact, facilitator, critical service point of contact 
+     */
+    importClick(event) {
         let dialogRef = null;
         this.unsupportedImportFile = false;
         if (event.target.files[0].name.endsWith(".json")) {
-          // Call Standard import service
-          dialogRef = this.dialog.open(UploadDemographicsComponent, {
-            data: { files: event.target.files, IsNormalLoad: true }
-          });
+            // Call Standard import service
+            dialogRef = this.dialog.open(UploadDemographicsComponent, {
+                data: { files: event.target.files, IsNormalLoad: true }
+            });
         } else {
-          this.unsupportedImportFile = true;
+            this.unsupportedImportFile = true;
         }
-    
+
         if (!this.unsupportedImportFile) {
-          dialogRef.afterClosed().subscribe(result => {
-            this.getDemographics()
-            this.getOrganizationTypes()
-            this.assessSvc.refreshAssessment()
-          });
+            dialogRef.afterClosed().subscribe(result => {
+                this.getDemographics();
+                this.getOrganizationTypes();
+                this.assessSvc.refreshAssessment();
+                this.demoSvc.demographicUpdateCompleted$.next();
+            });
         }
     }
 
 
-    //Functionality to export demographic information, excluding contacts, organization point of contact, facilitator, critical service point of contact 
-    exportClick(){
+    /**
+     * Functionality to export demographic information, excluding contacts, 
+     * organization point of contact, facilitator, critical service point of contact 
+     */
+    exportClick() {
         this.demoSvc.exportDemographics()
     }
 
-
-    onSelectSector(sectorId: number) {
-        this.populateIndustryOptions(sectorId);
-        // invalidate the current Industry, as the Sector list has just changed
-        this.demographicData.industryId = null;
-        this.updateDemographics();
-    }
-
+    /**
+     * 
+     */
     getDemographics() {
         this.demoSvc.getDemographic().subscribe(
             (data: Demographic) => {
                 this.demographicData = data;
+                this.demographicData.techDomain ??= 'IT';
+                this.assessSvc.assessment.ssgModelIds = data.ssgModelIds;
+
                 if (this.demographicData.organizationType == "3") {
                     this.isSLTT = true;
                 }
-                // populate Industry dropdown based on Sector
-                this.populateIndustryOptions(this.demographicData.sectorId);
+
+                // Currently this screen shows PPD-21 (the current 16 critical infrastructure sector list)
+                this.demographicData.sectorDirective = 'PPD-21';
+
+                if (this.demographicData.acknowledgement ?? false) {
+                    const dlgOkay = this.dialog.open(OkayComponent, {
+                        data: {
+                            title: this.tSvc.translate('sector changes'),
+                            messageText: this.tSvc.translate('sector acknowledgement')
+                        }
+                    }).afterClosed().subscribe(result => {
+                        this.assessSvc.saveAcknowledgement().subscribe();
+                    });
+                }
             },
-            error => console.log('Demographic load Error: ' + (<Error>error).message)
+            error => console.error('Demographic load Error: ' + (<Error>error).message)
         );
-        
+
     }
 
     getOrganizationTypes() {
-        this.assessSvc.getOrganizationTypes().subscribe(
+        this.demoSvc.getOrganizationTypes().subscribe(
             (data: any) => {
                 this.orgTypes = data;
             }
@@ -195,20 +204,6 @@ export class AssessmentDemographicsComponent implements OnInit {
         }
     }
 
-    populateIndustryOptions(sectorId?: any) {
-        if (!sectorId || isNaN(Number(sectorId))) {
-            return;
-        }
-
-        this.demoSvc.getIndustry(sectorId).subscribe(
-            (data: Industry[]) => {
-                this.industryList = data;
-            },
-            error => {
-                console.log('Error Getting Industry: ' + (<Error>error).name + (<Error>error).message);
-                console.log('Error Getting Industry (cont): ' + (<Error>error).stack);
-            });
-    }
 
     // Select asset value after import 
     setAssetValue(selectedValue: any): void {
@@ -232,11 +227,10 @@ export class AssessmentDemographicsComponent implements OnInit {
     }
 
     showCriticalService() {
-        const moduleBehavior = this.configSvc.config.moduleBehaviors.find(m => m.moduleName == this.assessSvc.assessment?.maturityModel?.modelName);
+        const moduleBehavior = this.configSvc.getModuleBehavior(this.assessSvc.assessment?.maturityModel?.modelName);
         return (this.configSvc.behaviors.showCriticalService ?? true)
             && (moduleBehavior?.showCriticalServiceDemog ?? true);
     }
-
 
     showEdmFields() {
         return this.assessSvc.assessment?.maturityModel?.modelName == 'EDM';

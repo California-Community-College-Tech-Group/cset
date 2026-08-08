@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,9 +25,8 @@ import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { GeneralSalDescriptionsWeights } from '../../../../models/sal.model';
 import { AssessmentService } from '../../../../services/assessment.service';
-import { Sal } from '../../../../models/sal.model';
 import { SalService } from '../../../../services/sal.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 
 
@@ -35,11 +34,12 @@ import { TranslocoService } from '@ngneat/transloco';
   selector: 'app-sal-gen',
   templateUrl: './sal-gen.component.html',
   // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+  host: { class: 'd-flex flex-column flex-11a' },
+  standalone: false
 })
 export class SalGenComponent implements OnInit {
 
-  sliders: GenSalPairs[];
+  sliders!: GenSalPairs[];
 
   /**
    * 
@@ -104,18 +104,8 @@ export class SalGenComponent implements OnInit {
 
       },
       error => {
-        console.log('Error getting gen sal descriptions: ' + (<Error>error).name + (<Error>error).message);
-        console.log('Error gen sal descriptions: ' + (<Error>error).stack);
-      });
-
-    // retrieve the existing sal_selection for this assessment
-    this.salsSvc.getSalSelection().subscribe(
-      (data: Sal) => {
-        this.salsSvc.selectedSAL = data;
-      },
-      error => {
-        console.log('Error Getting all standards: ' + (<Error>error).name + (<Error>error).message);
-        console.log('Error Getting all standards: ' + (<Error>error).stack);
+        console.error('Error getting gen sal descriptions: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error gen sal descriptions: ' + (<Error>error).stack);
       });
   }
 
@@ -129,25 +119,8 @@ export class SalGenComponent implements OnInit {
         this.salsSvc.selectedSAL.selected_Sal_Level = data;
       },
       error => {
-        console.log('Error saving gensal: ' + (<Error>error).name + (<Error>error).message);
-        console.log('Error saving gensal: ' + (<Error>error).stack);
-      });
-  }
-
-  /**
-   * 
-   */
-  saveLevel(level: string) {
-    this.salsSvc.selectedSAL.selectedSALOverride = true;
-    this.salsSvc.selectedSAL.selected_Sal_Level = level;
-
-    this.salsSvc.updateStandardSelection(this.salsSvc.selectedSAL).subscribe(
-      (data: Sal) => {
-        this.salsSvc.selectedSAL = data;
-      },
-      error => {
-        console.log('Error setting sal level: ' + (<Error>error).name + (<Error>error).message);
-        console.log('Error setting sal level: ' + (<Error>error).stack);
+        console.error('Error saving gensal: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error saving gensal: ' + (<Error>error).stack);
       });
   }
 }

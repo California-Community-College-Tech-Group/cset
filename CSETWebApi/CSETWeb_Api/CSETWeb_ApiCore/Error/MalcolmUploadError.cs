@@ -1,13 +1,9 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using Microsoft.AspNetCore.Http;
-using System.IO;
-using System.Text.Json;
-
 namespace CSETWebCore.Api.Error
 {
     public class MalcolmUploadError

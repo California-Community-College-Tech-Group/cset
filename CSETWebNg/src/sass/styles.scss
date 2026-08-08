@@ -1,6 +1,6 @@
 /*
 
-  Copyright 2024 Battelle Energy Alliance, LLC
+  Copyright 2025 Battelle Energy Alliance, LLC
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -26,6 +26,8 @@ SOFTWARE.
 @use "@angular/material/prebuilt-themes/indigo-pink.css";
 @use "cset-font-styles.css";
 @use "cset2-font-styles.css";
+
+$orange-500:#f97316;
 
 *:not(font) {
   font-family: "Roboto", sans-serif;
@@ -123,22 +125,6 @@ label[required]::after {
   color: $validation-color;
 }
 
-.dhs-seal-background {
-  background-image: url("/assets/images/CISA_Logo_1831px.png");
-  background-repeat: no-repeat;
-  background-position: center bottom;
-  background-size: contain;
-  position: absolute;
-  width: 300px;
-  height: 300px;
-  z-index: -1;
-  bottom: 80px;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-  opacity: 0.1;
-}
-
 .bg-semi-trans {
   background-color: rgba(255, 255, 255, 0.6);
 }
@@ -233,7 +219,7 @@ label[required]::after {
 }
 
 .footer .bg-primary {
-  background-color: $primary-900  !important;
+  background-color: $primary-900 !important;
 }
 
 .footer .card-header:first-child {
@@ -248,13 +234,23 @@ label[required]::after {
 
 .white-panel {
   background-color: $gray-50;
-  padding: 2rem;
+  margin: 1rem;
+  padding: 2em;
+  overflow-y:auto;
+  overflow-x:hidden;
+  border-radius: 8px;
+  min-height: var(--panel-height);
+  max-height: var(--panel-height);
   color: $gray-800;
 }
 
 .white-dialog {
   background-color: $white;
   color: $gray-800;
+}
+
+.white-bg-transp {
+  background-color: rgba($gray-50, 0.8);
 }
 
 .quick-info-container {
@@ -362,6 +358,26 @@ table.assessment-summary th {
   color: $gray-50;
   font-weight: 500;
   padding: .5rem;
+}
+
+.table.table-td-p1 th,
+.table.table-td-p1 td {
+  padding: .25rem !important;
+}
+
+.table.table-td-p2 th,
+.table.table-td-p2 td {
+  padding: .5rem !important;
+}
+
+table.table-td-small th,
+table.table-td-small td {
+  font-size: .875em;
+}
+
+// force transparent
+.table>:not(caption)>*>* {
+  background-color: transparent !important;
 }
 
 table.paddingBetweenCols td,
@@ -610,19 +626,19 @@ table.td-align-top td {
 
 .btn-mfr {
   background-color: $primary-50;
-  border-color: $gray-800;
-  color: $primary-color;
+  border-color: $orange-500;
+  color: $orange-500;
 }
 
 .btn-mfr:hover,
 .btn-mfr.answer-selected:hover {
-  background-color: $primary-700;
+  background-color: $orange-500;
   color: $white;
 }
 
 .btn-mfr.answer-selected {
-  background-color: $warn-color;
-  color: $gray-900;
+  background-color: $orange-500;;
+  color: $white;
 }
 
 .alt-text-required {
@@ -667,13 +683,14 @@ table.td-align-top td {
 }
 
 .btn-app-mode {
-  background-color: transparent;
+  background-color: $white;
   border-color: $secondary-color;
   color: $secondary-color;
 }
 
 .btn-app-mode.active {
   background-color: $secondary-color;
+  border-color: $secondary-color;
   color: $gray-100;
 }
 
@@ -725,6 +742,10 @@ table.td-align-top td {
   color: $white;
 }
 
+.btn-level.primary.active {
+  background-color: $primary-800;
+  color: $white;
+}
 
 .btn-geo {
   background-color: $gray-150;
@@ -765,15 +786,15 @@ table.td-align-top td {
 
 .ngx-slider .ngx-slider-pointer,
 .ngx-slider .ngx-slider-selection {
-  background-color: $primary-450  !important;
+  background-color: $primary-450 !important;
 }
 
 .ngx-slider .ngx-slider-tick.ngx-slider-selected {
-  background: $primary-450  !important;
+  background: $primary-450 !important;
 }
 
 .ngx-slider .ngx-slider-active::after {
-  background: $primary-250  !important;
+  background: $primary-250 !important;
 }
 
 .ngx-slider .ngx-slider-tick-legend {
@@ -824,8 +845,8 @@ table.td-align-top td {
 
 .mdc-tooltip__surface {
   font-size: 1em !important;
-  background-color: $gray-200  !important;
-  color: $gray-900  !important;
+  background-color: $gray-200 !important;
+  color: $gray-900 !important;
   letter-spacing: normal !important;
   border: 1px solid $gray-100 !important;
   line-height: 1.5em !important;
@@ -857,7 +878,10 @@ ul.mat-tree-node {
 }
 
 .side-nav-container .current-node>button {
-  border: 1px solid #ffffff;
+  border: none;
+  border-radius: .3rem !important;
+  background-color: #ffffff;
+  color: $primary-600;
 }
 
 .side-nav-container .btn-home {
@@ -984,6 +1008,7 @@ ul.mat-tree-node mat-tree-node {
 
 .filters-engaged {
   background-color: $bc-filters-engaged;
+  color: $primary-color;
   margin-top: 0.2rem;
   margin-bottom: 1rem;
   padding: 0.6em;
@@ -992,7 +1017,6 @@ ul.mat-tree-node mat-tree-node {
   font-size: 1.4em;
   font-weight: bold;
   text-align: center;
-  color: $primary-color;
 }
 
 .default-mat-filter {
@@ -1004,7 +1028,8 @@ ul.mat-tree-node mat-tree-node {
 .parameter-orig-value {
   font-size: 1.1em;
   color: $primary-color;
-  margin: 10px 0;
+  font-style: italic;
+  margin: 10px 10px;
 }
 
 // .parameter-editor-default-message {
@@ -1017,7 +1042,7 @@ ul.mat-tree-node mat-tree-node {
 
 table.data-table {
   width: 100%;
-  border: 2px solid $black  !important;
+  border: 2px solid $black !important;
 }
 
 tr.data-table:nth-child(even) {
@@ -1039,6 +1064,11 @@ th.data-table {
 .chart {
   padding-bottom: 45px;
   text-align: center;
+}
+
+canvas {
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .report-links button {
@@ -1513,7 +1543,7 @@ input[type="checkbox"]+label {
   transform: scaleY(-1);
   filter: FlipH;
   -ms-filter: "FlipH";
-  margin-top: -10px;
+  margin-top: -5px;
 }
 
 .open-desc {
@@ -1639,6 +1669,8 @@ input[type="checkbox"]+label {
   -moz-transition: transform 0.3s;
   -webkit-transition: transform 0.3s;
   transition: transform 0.3s;
+  display: flex;
+  align-items: center;
 }
 
 .q-expand.expand-flip {
@@ -1647,7 +1679,7 @@ input[type="checkbox"]+label {
   transform: scaleY(-1);
   filter: FlipH;
   -ms-filter: "FlipH";
-  margin-top: -10px;
+  margin-top: -5px;
 }
 
 .header-question {
@@ -1746,7 +1778,7 @@ tooltip.glossary-definition.tooltip-bottom::after {
 }
 
 tooltip.glossary-definition.tooltip-left::after {
-  border-color: transparent transparent transparent $glossary-background  !important;
+  border-color: transparent transparent transparent $glossary-background !important;
 }
 
 // Question Extras
@@ -1770,7 +1802,9 @@ tooltip.glossary-definition.tooltip-left::after {
   display: block;
   width: 100%;
   border-top: 1px solid $primary-550;
+  border-inline-start: 1px solid $gray-200;
   padding: 10px;
+  padding-left: 15px;
   margin-bottom: 1em;
 }
 
@@ -1838,13 +1872,13 @@ ul.related-questions li {
 
 .group-heading {
   font-size: 25px;
-  margin: 0.4em 0;
+  margin: 1.7em 0 0.4em 0;
   color: $primary-color;
 }
 
 .domain-group-heading {
   margin-bottom: 1rem;
-  font-size: 30px;
+  font-size: 1.5rem;
 }
 
 // Dashboard
@@ -1855,6 +1889,7 @@ ul.related-questions li {
   border-radius: 4px;
   padding: 0.3em;
   margin: 4px 0;
+  text-align: center;
 }
 
 .score-container div:nth-child(1) {
@@ -1884,8 +1919,8 @@ ul.related-questions li {
   background-color: $secondary-color;
 }
 
-mat-sidenav {
-  background-color: $secondary-color; //$primary-350;
+mat-sidenav.mat-sidenav {
+  background-color: $secondary-color;
   color: $white;
   width: 300px;
 }
@@ -1953,7 +1988,7 @@ mat-sidenav {
 }
 
 .progress-meter {
-  stroke: $gray-250;
+  stroke: rgba($primary-750, 0.2);
 }
 
 .progress-value {
@@ -1978,11 +2013,11 @@ mat-sidenav {
 //   flex-direction: column;
 // }
 
-.upload-export-actions {
+.import-assessment-actions {
   justify-content: flex-end;
 }
 
-.upload-export {
+.import-assessment {
   min-width: 600px;
 }
 
@@ -2047,7 +2082,7 @@ mat-sidenav {
 ///////////////////////////////////////////////////////////////////////
 .sub-me {
   text-decoration: underline;
-  color: $link-color-dark;
+  color: $link-color-dark !important;
   cursor: pointer;
 }
 
@@ -2203,7 +2238,7 @@ mat-sidenav {
   TODO(mdc-migration): The following rule targets internal classes of list that may no longer apply for the MDC version.
 
 */
-.upload-export .mat-mdc-list .mat-mdc-list-item .mat-list-item-content {
+.import-assessment .mat-mdc-list .mat-mdc-list-item .mat-list-item-content {
   padding: 0;
 }
 
@@ -2346,12 +2381,14 @@ table.assessment-documents th {
   font-weight: bold;
   font-size: 1.1rem;
   color: $primary-900;
+  margin-bottom: .3rem;
 }
 
 .sub-header-2 {
   font-weight: bold;
   font-size: 1rem;
   color: $primary-550;
+  margin-bottom: .2rem;
 }
 
 .alert-danger {
@@ -2534,6 +2571,10 @@ hr.ranked-questions {
   width: 20% !important;
 }
 
+.w-fit {
+  width: fit-content !important;
+}
+
 .va-neg-17rem {
   vertical-align: -0.17rem !important;
 }
@@ -2566,7 +2607,7 @@ hr.ranked-questions {
   overflow-x: hidden !important;
 }
 
-.text-left {
+.text-start {
   text-align: left !important;
 }
 
@@ -2585,6 +2626,10 @@ hr.ranked-questions {
 
 .ta-center {
   text-align: center !important;
+}
+
+.bb-1-ddd {
+  border-bottom: 1px solid #ddd !important;
 }
 
 .br-0 {
@@ -2615,8 +2660,8 @@ table.td-p-2 td {
   padding: 0.5rem !important;
 }
 
-table.td-text-left th,
-table.td-text-left td {
+table.td-text-start th,
+table.td-text-start td {
   text-align: left !important;
 }
 
@@ -2635,7 +2680,7 @@ table.td-text-left td {
 }
 
 .b-none {
-  border: none;
+  border: none !important;
 }
 
 .b-primary {
@@ -2778,7 +2823,7 @@ table.td-text-left td {
   color: $warn-color;
 }
 
-.fill-primary {
+.cset-logo-fill-color {
   fill: $primary-color;
 }
 
@@ -2985,6 +3030,78 @@ table.td-text-left td {
   background-color: #fff !important;
 }
 
+// Angular Editor dark mode - Override CSS custom properties
+[data-bs-theme="dark"] {
+  --ae-toolbar-bg-color: #15191e;
+  --ae-button-bg-color: #15191e;
+  --ae-button-border: 1px solid #6b7280;
+  --ae-button-hover-bg-color: #002236;
+  --ae-button-active-bg-color: #002236;
+  --ae-button-active-hover-bg-color: #003247;
+  --ae-button-disabled-bg-color: #15191e;
+  --ae-picker-label-color: rgba(255, 255, 255, 0.70);
+  --ae-picker-icon-bg-color: #15191e;
+  --ae-picker-option-bg-color: #002236;
+  --ae-picker-option-active-bg-color: #003247;
+  --ae-picker-option-focused-bg-color: #003247;
+  --ae-picker-option-hover-bg-color: #004258;
+  --ae-text-area-border: 1px solid #6b7280;
+  --ae-toolbar-border-radius: 1px solid #6b7280;
+
+  .angular-editor-wrapper,
+  angular-editor .angular-editor-wrapper {
+    background-color: #002236 !important;
+    border: 1px solid #6b7280 !important;
+  }
+
+  .angular-editor-toolbar,
+  angular-editor .angular-editor-toolbar {
+    background-color: #15191e !important;
+    border-bottom: 1px solid #6b7280 !important;
+  }
+
+  .angular-editor-toolbar .angular-editor-toolbar-set button,
+  angular-editor .angular-editor-toolbar .angular-editor-toolbar-set button,
+  .angular-editor-toolbar .angular-editor-toolbar-set .angular-editor-button,
+  angular-editor .angular-editor-toolbar .angular-editor-toolbar-set .angular-editor-button {
+    background-color: #15191e !important;
+    color: rgba(255, 255, 255, 0.70) !important;
+    border: 1px solid #6b7280 !important;
+  }
+
+  .angular-editor-toolbar .angular-editor-toolbar-set button:hover,
+  angular-editor .angular-editor-toolbar .angular-editor-toolbar-set button:hover {
+    background-color: #002236 !important;
+  }
+
+  .angular-editor-toolbar .angular-editor-toolbar-set button i,
+  .angular-editor-toolbar .angular-editor-toolbar-set button .fa,
+  angular-editor .angular-editor-toolbar .angular-editor-toolbar-set button i,
+  angular-editor .angular-editor-toolbar .angular-editor-toolbar-set button .fa {
+    color: rgba(255, 255, 255, 0.70) !important;
+  }
+
+  .angular-editor-toolbar .angular-editor-toolbar-set select,
+  angular-editor .angular-editor-toolbar .angular-editor-toolbar-set select,
+  .angular-editor-toolbar .angular-editor-toolbar-set .ae-picker-label,
+  angular-editor .angular-editor-toolbar .angular-editor-toolbar-set .ae-picker-label {
+    background-color: #15191e !important;
+    color: rgba(255, 255, 255, 0.70) !important;
+    border: 1px solid #6b7280 !important;
+  }
+
+  .angular-editor-textarea,
+  angular-editor .angular-editor-textarea {
+    background-color: #002236 !important;
+    color: rgba(255, 255, 255, 0.70) !important;
+  }
+
+  .angular-editor-placeholder,
+  angular-editor .angular-editor-placeholder {
+    color: rgba(255, 255, 255, 0.6) !important;
+  }
+}
+
 // @media (max-width: 576px) {
 //   .landing-button-text-sm {
 //     font-size: 1rem !important;
@@ -3147,7 +3264,7 @@ table.td-text-left td {
 /////////////////// Tutorial pages ///////////////
 div.tutorial h5,
 .tutorial h6 {
-  color: $primary-600  !important;
+  color: $primary-600 !important;
 }
 
 div.tutorial h6 {

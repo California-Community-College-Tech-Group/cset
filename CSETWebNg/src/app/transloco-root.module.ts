@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,23 +21,17 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
+import { provideTransloco, TranslocoModule, Translation, TranslocoLoader } from '@jsverse/transloco';
+import { inject, Injectable, isDevMode, NgModule } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import {
-  TRANSLOCO_LOADER,
-  Translation,
-  TranslocoLoader,
-  TRANSLOCO_CONFIG,
-  translocoConfig,
-  TranslocoModule
-} from '@ngneat/transloco';
-import { Injectable, isDevMode, NgModule } from '@angular/core';
+import { Observable } from 'rxjs';
 
 
 @Injectable({ providedIn: 'root' })
 export class TranslocoHttpLoader implements TranslocoLoader {
-  constructor(private http: HttpClient) { }
+  private http = inject(HttpClient);
 
-  getTranslation(lang: string) {
+  getTranslation(lang: string): Observable<any> {
     return this.http.get<Translation>(`assets/i18n/${lang}.json`);
   }
 }
@@ -45,21 +39,21 @@ export class TranslocoHttpLoader implements TranslocoLoader {
 @NgModule({
   exports: [TranslocoModule],
   providers: [
-    {
-      provide: TRANSLOCO_CONFIG,
-      useValue: translocoConfig({
-        availableLangs: ['en', 'uk', 'es'],
-        defaultLang: 'en',
+    provideTransloco({
+      config: {
+        availableLangs: ['en', 'es', 'uk', 'jp'],
         fallbackLang: 'en',
-        missingHandler: {
-          useFallbackTranslation: true,
-          logMissingKey: false
-        },
+        defaultLang: 'en',
+        // Remove this option if your application doesn't support changing language in runtime.
         reRenderOnLangChange: true,
         prodMode: !isDevMode(),
-      })
-    },
-    { provide: TRANSLOCO_LOADER, useClass: TranslocoHttpLoader }
-  ]
+        missingHandler: {
+          // It will use the first language set in the `fallbackLang` property
+          useFallbackTranslation: true,
+        }
+      },
+      loader: TranslocoHttpLoader,
+    }),
+  ],
 })
-export class TranslocoRootModule { }
+export class TranslocoRootModule {}

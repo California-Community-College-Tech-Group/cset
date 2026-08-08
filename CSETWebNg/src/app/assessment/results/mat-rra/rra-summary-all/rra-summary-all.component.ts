@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,12 +22,13 @@
 //
 ////////////////////////////////
 import { Component, Input, OnInit } from '@angular/core';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 @Component({
-  selector: 'app-rra-summary-all',
-  templateUrl: './rra-summary-all.component.html',
-  styleUrls: ['./rra-summary-all.component.scss']
+    selector: 'app-rra-summary-all',
+    templateUrl: './rra-summary-all.component.html',
+    styleUrls: ['./rra-summary-all.component.scss'],
+    standalone: false
 })
 export class RraSummaryAllComponent implements OnInit {
   @Input() title = this.tSvc.translate('reports.core.rra.report.rra performance summary');

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,12 +23,13 @@
 ////////////////////////////////
 import { Component, Input } from '@angular/core';
 import { ReportAnalysisService } from '../../services/report-analysis.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 @Component({
-  selector: 'app-alt-justification-comments',
-  templateUrl: './alt-justification-comments.component.html',
-  styleUrls: ['../reports.scss']
+    selector: 'app-alt-justification-comments',
+    templateUrl: './alt-justification-comments.component.html',
+    styleUrls: ['../reports.scss'],
+    standalone: false
 })
 export class AltJustificationCommentsComponent {
 

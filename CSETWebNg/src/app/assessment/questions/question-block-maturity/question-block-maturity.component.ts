@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,17 +22,14 @@
 //
 ////////////////////////////////
 import { Component, Input, OnInit, ViewChild } from '@angular/core';
-import { Question, QuestionGrouping, Answer } from '../../../models/questions.model';
+import { Question, QuestionGrouping, Answer, AnswerQuestionResponse } from '../../../models/questions.model';
 import { AssessmentService } from '../../../services/assessment.service';
 import { ConfigService } from '../../../services/config.service';
 import { QuestionsService } from '../../../services/questions.service';
 import { GroupingDescriptionComponent } from '../grouping-description/grouping-description.component';
-import { AcetFilteringService } from '../../../services/filtering/maturity-filtering/acet-filtering.service';
-import { NCUAService } from '../../../services/ncua.service';
 import { LayoutService } from '../../../services/layout.service';
 import { CompletionService } from '../../../services/completion.service';
-import { ACETService } from '../../../services/acet.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 
 /**
@@ -44,7 +41,8 @@ import { TranslocoService } from '@ngneat/transloco';
 @Component({
   selector: 'app-question-block-maturity',
   templateUrl: './question-block-maturity.component.html',
-  styleUrls: ['./question-block-maturity.component.scss']
+  styleUrls: ['./question-block-maturity.component.scss'],
+  standalone: false
 })
 export class QuestionBlockMaturityComponent implements OnInit {
 
@@ -52,17 +50,18 @@ export class QuestionBlockMaturityComponent implements OnInit {
 
   @ViewChild('groupingDescription') groupingDescription: GroupingDescriptionComponent;
 
-  private _timeoutId: NodeJS.Timeout;
-
   percentAnswered = 0;
-  answerOptions = [];
+  modelAnswerOptions: string[] = [];
 
   // tokenized placeholder for transloco, made this variable a switch between the different placeholders
-  altTextPlaceholder = "alt cset";
+  altTextPlaceholder = 'alt cset';
   showQuestionIds = false;
 
   maturityModelId: number;
   maturityModelName: string;
+
+  moduleBehavior: any;
+  titlePlacement: string;
 
 
   /**
@@ -74,10 +73,7 @@ export class QuestionBlockMaturityComponent implements OnInit {
     public questionsSvc: QuestionsService,
     public completionSvc: CompletionService,
     public assessSvc: AssessmentService,
-    public acetFilteringSvc: AcetFilteringService,
     public layoutSvc: LayoutService,
-    public ncuaSvc: NCUAService,
-    public acetSvc: ACETService,
     public tSvc: TranslocoService
   ) {
 
@@ -87,24 +83,24 @@ export class QuestionBlockMaturityComponent implements OnInit {
    *
    */
   ngOnInit(): void {
-    if (this.assessSvc.assessment.maturityModel.modelName != null) {
-      this.answerOptions = this.assessSvc.assessment.maturityModel.answerOptions;
-      this.maturityModelId = this.assessSvc.assessment.maturityModel.modelId;
-      this.maturityModelName = this.assessSvc.assessment.maturityModel.modelName;
+    const maturityModel = this.assessSvc.assessment?.maturityModel;
+    this.moduleBehavior = this.configSvc.getModuleBehavior(maturityModel.modelId);
+
+    if (maturityModel?.modelName != null) {
+      this.modelAnswerOptions = maturityModel.answerOptions;
+      this.maturityModelId = maturityModel.modelId;
+      this.maturityModelName = maturityModel.modelName;
     }
 
     this.refreshReviewIndicator();
     this.refreshPercentAnswered();
 
-
-    if (this.configSvc.installationMode === "ACET") {
-      this.altTextPlaceholder = "alt acet";
-    }
-
-    this.acetFilteringSvc.filterAcet.subscribe((filter) => {
-      this.refreshReviewIndicator();
-      this.refreshPercentAnswered();
+    this.myGrouping.questions.map((item: Question) => {
+      this.setJustificationVisibility(item);
     });
+
+    // place the titles
+    this.titlePlacement = this.moduleBehavior.titlePlacement ?? 'top';
 
     this.showQuestionIds = this.configSvc.showQuestionAndRequirementIDs();
   }
@@ -124,14 +120,14 @@ export class QuestionBlockMaturityComponent implements OnInit {
   }
 
   /**
- * If there are no spaces in the question text assume it's a hex string
- * @param q
- */
+   * If there are no spaces in the question text assume it's a hex string
+   * @param q
+   */
   applyWordBreak(q: Question) {
     if (q.questionText.indexOf(' ') >= 0) {
-      return "normal";
+      return 'normal';
     }
-    return "break-all";
+    return 'break-all';
   }
 
   /**
@@ -139,9 +135,8 @@ export class QuestionBlockMaturityComponent implements OnInit {
    * hidden.  Use config moduleBehavior to define this.
    */
   showLevelIndicator(q): boolean {
-    const behavior = this.configSvc.config.moduleBehaviors.find(m => m.moduleName == this.assessSvc.assessment.maturityModel.modelName)
-    if (!!behavior) {
-      return behavior.showMaturityLevelBadge ?? true;
+    if (!!this.moduleBehavior) {
+      return this.moduleBehavior.showMaturityLevelBadge ?? true;
     }
 
     return true;
@@ -156,6 +151,22 @@ export class QuestionBlockMaturityComponent implements OnInit {
   }
 
   /**
+   * Sets a flag on the question indicating whether the
+   * "Justification" field (or 'alt text') should display
+   */
+  setJustificationVisibility(q: Question) {
+    q.showJustificationField = false;
+
+    if (this.maturityModelId == 25 && q.answer === 'NA') {
+      // VADR (model 25) shows it when N/A is selected
+      q.showJustificationField = true;
+    } else if (q.answer === 'A') {
+      // Other models show it when Alt is selected (if they support that option)
+      q.showJustificationField = true;
+    }
+  }
+
+  /**
    * Pushes an answer asynchronously to the API.
    * @param q
    * @param ans
@@ -163,16 +174,18 @@ export class QuestionBlockMaturityComponent implements OnInit {
   storeAnswer(q: Question, newAnswerValue: string) {
     // if they clicked on the same answer that was previously set, "un-set" it
     if (q.answer === newAnswerValue) {
-      newAnswerValue = "U";
+      newAnswerValue = 'U';
     }
 
-    q.answer = newAnswerValue;
+    if (!!newAnswerValue) {
+      q.answer = newAnswerValue;
+    }
 
     const answer: Answer = {
       answerId: q.answer_Id,
       questionId: q.questionId,
       questionType: q.questionType,
-      questionNumber: "0",
+      questionNumber: '0',
       answerText: q.answer,
       altAnswerText: q.altAnswerText,
       comment: q.comment,
@@ -187,12 +200,27 @@ export class QuestionBlockMaturityComponent implements OnInit {
 
     this.completionSvc.setAnswer(q.questionId, q.answer);
 
+    this.setJustificationVisibility(q);
+
     this.refreshReviewIndicator();
 
     this.refreshPercentAnswered();
 
-    this.questionsSvc.storeAnswer(answer)
-      .subscribe();
+    this.questionsSvc.storeAnswer(answer).subscribe((response: AnswerQuestionResponse) => {
+      q.answer_Id = response.answerId;
+      if (response.detailsChanged) {
+        this.questionsSvc.emitRefreshQuestionDetails(answer.questionId);
+      }
+      if (response && response.completedCount !== undefined) {
+        this.assessSvc.completionRefreshRequested$.next({
+          completedCount: response.completedCount,
+          totalCount: (response.totalMaturityQuestionsCount || 0) +
+            (response.totalDiagramQuestionsCount || 0) +
+            (response.totalStandardQuestionsCount || 0)
+
+        });
+      }
+    });
   }
 
   /**
@@ -215,10 +243,6 @@ export class QuestionBlockMaturityComponent implements OnInit {
         this.myGrouping.hasReviewItems = true;
         return;
       }
-      if (q.answer == 'A' && this.isAltTextRequired(q)) {
-        this.myGrouping.hasReviewItems = true;
-        return;
-      }
     });
   }
 
@@ -234,82 +258,32 @@ export class QuestionBlockMaturityComponent implements OnInit {
     let totalCount = 0;
 
     this.myGrouping.questions.forEach(q => {
-      if (q.isParentQuestion) {
+      if (!q.isAnswerable) {
         return;
       }
       if (q.visible) {
-
         totalCount++;
-        if (q.answer && q.answer !== "U") {
+        if (q.answer && q.answer !== 'U') {
           answeredCount++;
         }
-
       }
     });
     this.percentAnswered = (answeredCount / totalCount) * 100;
   }
 
-
-  /**
-   * For ACET installations, alt answers require 3 or more characters of
-   * justification.
-   */
-  isAltTextRequired(q: Question) {
-    if ((this.configSvc.installationMode === "ACET")
-      && (!q.altAnswerText || q.altAnswerText.trim().length < 3)) {
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Pushes the answer to the API, specifically containing the alt text
-   * @param q
-   * @param altText
-   */
-  storeAltText(q: Question) {
-    clearTimeout(this._timeoutId);
-    this._timeoutId = setTimeout(() => {
-      const answer: Answer = {
-        answerId: q.answer_Id,
-        questionId: q.questionId,
-        questionType: q.questionType,
-        questionNumber: q.displayNumber,
-        answerText: q.answer,
-        altAnswerText: q.altAnswerText,
-        comment: q.comment,
-        feedback: q.feedback,
-        markForReview: q.markForReview,
-        reviewed: q.reviewed,
-        is_Component: q.is_Component,
-        is_Requirement: q.is_Requirement,
-        is_Maturity: q.is_Maturity,
-        componentGuid: q.componentGuid
-      };
-
-      this.refreshReviewIndicator();
-
-      this.questionsSvc.storeAnswer(answer)
-        .subscribe();
-    }, 500);
-  }
-
   checkAnswerKeyPress(event: any, q: Question, newAnswerValue: string) {
     if (event) {
-      if (event.key === "Enter") {
+      if (event.key === 'Enter') {
         this.storeAnswer(q, newAnswerValue);
       }
     }
-
   }
 
   checkReviewKeyPress(event: any, q: Question) {
     if (event) {
-      if (event.key === "Enter") {
+      if (event.key === 'Enter') {
         this.saveMFR(q);
       }
     }
   }
-
-
 }

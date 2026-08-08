@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,18 +28,50 @@ import { CpgService } from '../../../../services/cpg.service';
 @Component({
   selector: 'app-cpg-practice-table',
   templateUrl: './cpg-practice-table.component.html',
-  styleUrls: ['./cpg-practice-table.component.scss', '../../../../reports/reports.scss']
+  styleUrls: ['./cpg-practice-table.component.scss', '../../../../reports/reports.scss'],
+  standalone: false
 })
 export class CpgPracticeTableComponent implements OnInit {
 
-  model: any;
+  /**
+   * 
+   */
+  @Input()
+  modelId: number | null = null;
 
   /**
    * To render a practice table for a specified model
    */
   @Input()
-  ssgModelId?: number;
+  ssgModelId?: number | null;
 
+  model: any;
+
+  groupIdToClass: Record<number, string> = {
+    // CSF 2.0
+    567: 'csf2-func-gv',
+    568: 'csf2-func-id',
+    569: 'csf2-func-pr',
+    570: 'csf2-func-de',
+    571: 'csf2-func-rs',
+    572: 'csf2-func-rc',
+
+    // CPG 1.0 (CSF1 colors)
+    200: 'csf1-func-id',
+    560: 'csf1-func-id',
+    201: 'csf1-func-pr',
+    561: 'csf1-func-pr',
+    202: 'csf1-func-de',
+    562: 'csf1-func-de',
+    203: 'csf1-func-rs',
+    563: 'csf1-func-rs',
+    204: 'csf1-func-rc',
+    564: 'csf1-func-rc',
+
+    // SSG - IT
+    565: 'ssg-it-software-dev',
+    566: 'ssg-it-product-design'
+  };
 
   /**
    * 
@@ -53,49 +85,33 @@ export class CpgPracticeTableComponent implements OnInit {
    * 
    */
   ngOnInit(): void {
-    let modelId = null;
-
-    if (!!this.ssgModelId) {
-      modelId = this.ssgModelId;
+    if (this.ssgModelId != null) {
+      this.modelId = this.ssgModelId;
     }
 
     // we need an optional argument to getStructure.  Either get CPG or a specified SSG model.
-    this.model = this.cpgSvc.getStructure(modelId).subscribe((resp: any) => {
+    this.cpgSvc.getStructure(this.modelId).subscribe((resp: any) => {
       this.model = resp;
     });
   }
 
   /**
-   * Returns the color for the CSF function of the group.
-   * This is specific to CPG grouping IDs.
    * 
-   * As SSG models are added to CSET the new grouping codes will be
-   * added to this logic.
    */
-  backgroundColor(groupId: number): string {
-    switch (groupId) {
-      case 200:
-      case 560:
-        // identify
-        return this.colorSvc.nistCsfFuncColor('ID');
-      case 201:
-      case 561:
-        // protect
-        return this.colorSvc.nistCsfFuncColor('PR');
-      case 202:
-      case 562:
-        // detect
-        return this.colorSvc.nistCsfFuncColor('DE');
-      case 203:
-      case 563:
-        // respond
-        return this.colorSvc.nistCsfFuncColor('RS');
-      case 204:
-      case 564:
-        // recover
-        return this.colorSvc.nistCsfFuncColor('RC');
-      default:
-        return '#6BA443';
+  parentQuestions(d: any) {
+    return d.questions.filter((x: any) => x.isParentQuestion);
+  }
+
+  /**
+   * 
+   */
+  findChild(domain: any, parent: any, techDomain: string) {
+    for (let q of domain.questions) {
+      if (q.parentQuestionId == parent.questionId && q.questionText.indexOf(techDomain) > 0) {
+        return q;
+      }
     }
+
+    return null;
   }
 }

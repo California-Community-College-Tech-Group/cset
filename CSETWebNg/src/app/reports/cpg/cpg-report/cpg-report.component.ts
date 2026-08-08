@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,27 +27,53 @@ import { AssessmentService } from '../../../services/assessment.service';
 import { ConfigService } from '../../../services/config.service';
 import { CpgService } from '../../../services/cpg.service';
 import { SsgService } from '../../../services/ssg.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentDetail, Demographic } from '../../../models/assessment-info.model';
+import { DemographicService } from '../../../services/demographic.service';
+import { ReportService } from '../../../services/report.service';
+import { firstValueFrom } from 'rxjs';
+import { ScoredDomainDistrib } from '../../models/chart-results.model';
+import { AnswerOptionConfig } from '../../../models/module-config.model';
 
 @Component({
   selector: 'app-cpg-report',
   templateUrl: './cpg-report.component.html',
-  styleUrls: ['./cpg-report.component.scss', '../../reports.scss']
+  styleUrls: ['./cpg-report.component.scss', '../../reports.scss'],
+  standalone: false,
+  // eslint-disable-next-line
+  host: {
+    'class': 'force-light-mode',
+    '[attr.data-theme]': '"light"',
+    '[attr.data-bs-theme]': '"light"'
+  }
 })
 export class CpgReportComponent implements OnInit {
-  translationTabTitle: any;
-
   loading = false;
-  
-  assessmentName: string;
-  assessmentDate: string;
-  assessorName: string;
-  facilityName: string;
+
+  assessmentName?: string;
+  assessmentDate?: string;
+  assessorName?: string;
+  facilityName?: string;
+  selfAssessment?: boolean;
+
+  modelId!: number;
+  techDomain: string | undefined;
+
 
   answerDistribByDomain: any;
 
-  isSsgApplicable = false;
-  ssgBonusModel: number = null;
+  answerDistribByDomainOt?: any[];
+  answerDistribByDomainIt?: any[];
+
+  answerDistribsSsg: SsgDistribution[] = [];
+
+  ssgBonusModelIds?: number[];
+
+  heatmapModelCpg?: any[];
+  ssgHeatmaps: { [id: number]: any } = {};
+  info: AssessmentDetail | null = null;
+
+
 
 
   /**
@@ -55,7 +81,9 @@ export class CpgReportComponent implements OnInit {
    */
   constructor(
     public titleSvc: Title,
+    public reportSvc: ReportService,
     private assessSvc: AssessmentService,
+    public demoSvc: DemographicService,
     public cpgSvc: CpgService,
     public ssgSvc: SsgService,
     public configSvc: ConfigService,
@@ -66,36 +94,148 @@ export class CpgReportComponent implements OnInit {
    * 
    */
   ngOnInit(): void {
-    this.translationTabTitle = this.tSvc.selectTranslate('reports.core.cpg.report.cpg report')
-      .subscribe(value =>
-        this.titleSvc.setTitle(this.tSvc.translate('reports.core.cpg.report.cpg report') + ' - ' + this.configSvc.behaviors.defaultTitle));
+    this.initAsync();
+  }
 
-    this.assessSvc.getAssessmentDetail().subscribe((assessmentDetail: any) => {
-      this.assessmentName = assessmentDetail.assessmentName;
-      this.assessmentDate = assessmentDetail.assessmentDate;
-      this.assessorName = assessmentDetail.creatorName;
-      this.facilityName = assessmentDetail.facilityName;
+  /**
+   *
+   */
+  async initAsync(): Promise<void> {
+    // Force body/html background to white for reports
+    this.forceLightModeBackground();
 
+    this.assessSvc.getAssessmentDetail().subscribe((assessmentDetail: AssessmentDetail) => {
+      this.info = assessmentDetail;
       this.assessSvc.assessment = assessmentDetail;
-      this.isSsgApplicable = this.ssgSvc.doesSsgApply();
-      this.ssgBonusModel = this.ssgSvc.ssgBonusModel();
-    });
+      this.modelId = this.assessSvc.assessment.maturityModel?.modelId ?? 0;
 
-    this.cpgSvc.getAnswerDistrib().subscribe((resp: any) => {
-      const cpgAnswerOptions = this.configSvc.config.moduleBehaviors.find(b => b.moduleName == 'CPG').answerOptions;
-
-      resp.forEach(r => {
-        r.series.forEach(element => {
-          if (element.name == 'U') {
-            element.name = this.tSvc.translate('answer-options.labels.u');
-          } else {
-            const key = cpgAnswerOptions?.find(x => x.code == element.name).buttonLabelKey;
-            element.name = this.tSvc.translate('answer-options.labels.' + key.toLowerCase());
-          }
-        });
-      });
-
-      this.answerDistribByDomain = resp;
+      this.initialize();
     });
   }
+
+  /**
+   * Force light mode background on body/html elements
+   */
+  private forceLightModeBackground(): void {
+    if (typeof document !== 'undefined') {
+      const html = document.documentElement;
+      const body = document.body;
+
+      // Force white background
+      html.style.setProperty('background-color', '#ffffff', 'important');
+      body.style.setProperty('background-color', '#ffffff', 'important');
+    }
+  }
+
+  /**
+   * 
+   */
+  async initialize() {
+    this.tSvc.selectTranslate('core.cpg.report.cpg report', {}, { scope: 'reports' })
+      .subscribe(title => {
+        this.titleSvc.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle)
+      });
+
+    let demog: Demographic = await firstValueFrom(this.demoSvc.getDemographic());
+    this.techDomain = demog.techDomain;
+    this.assessSvc.assessment.ssgModelIds = demog.ssgModelIds;
+
+    // CPG 1.1
+    if (this.modelId == 11) {
+      this.initCpg1();
+
+      this.heatmapModelCpg = await firstValueFrom(this.reportSvc.getHeatmap(this.modelId));
+    }
+
+    // CPG 2.0
+    if (this.modelId == 21) {
+      this.initCpg2();
+
+      this.heatmapModelCpg = await firstValueFrom(this.reportSvc.getHeatmap(this.modelId));
+    }
+
+    // SSG
+    this.initSsg();
+
+  }
+
+  /**
+   * 
+   */
+  async initCpg1(): Promise<void> {
+    this.answerDistribByDomain = await this.getAnswerDistribution(this.modelId, '');
+  }
+
+  /**
+   * 
+   */
+  async initCpg2(): Promise<void> {
+    const [answerDistribByDomainOt, answerDistribByDomainIt] = await Promise.all([
+      this.getAnswerDistribution(this.modelId, 'OT'),
+      this.getAnswerDistribution(this.modelId, 'IT')
+    ]);
+
+    this.answerDistribByDomainOt = answerDistribByDomainOt;
+    this.answerDistribByDomainIt = answerDistribByDomainIt;
+  }
+
+  /**
+   * 
+   */
+  async initSsg(): Promise<void> {
+    this.ssgBonusModelIds = this.assessSvc.assessment.ssgModelIds;
+
+    const ssgDistrib$ = (this.ssgBonusModelIds ?? []).map(async id => {
+      const d = await this.getAnswerDistribution(id, '');
+      return {
+        modelId: id,
+        distribution: d
+      };
+    });
+    this.answerDistribsSsg = await Promise.all(ssgDistrib$);
+
+
+    const ssgHeatmap$ = (this.ssgBonusModelIds ?? []).map(async id => {
+      const scores = await firstValueFrom(this.reportSvc.getHeatmap(id));
+      return {
+        modelId: id,
+        scores: scores
+      };
+    });
+    const hm = await Promise.all(ssgHeatmap$);
+    hm.forEach(h => {
+      this.ssgHeatmaps[h.modelId] = h.scores;
+    });
+  }
+
+  /**
+   * 
+   */
+  async getAnswerDistribution(modelId: number, techDomain: string): Promise<any> {
+    const resp: ScoredDomainDistrib = await firstValueFrom(this.cpgSvc.getAnswerDistrib(modelId, techDomain));
+    const cpgAnswerOptions: AnswerOptionConfig[] | undefined = this.configSvc.getModuleBehavior('CPG').answerOptions;
+
+    resp.distrib.forEach(r => {
+      r.series.forEach(element => {
+        if (element.name == 'U') {
+          element.name = this.tSvc.translate('answer-options.labels.u');
+        } else {
+          const key = cpgAnswerOptions?.find(x => x.code == element.name)?.buttonLabelKey;
+          element.name = this.tSvc.translate('answer-options.labels.' + key?.toLowerCase());
+        }
+      });
+    });
+
+    return resp;
+  }
+}
+
+interface SsgDistribution {
+  modelId: number;
+  distribution: any[];
+}
+
+interface SsgHeatmaps {
+  modelId: number;
+  scores: any[];
 }

@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,7 +22,7 @@
 //
 ////////////////////////////////
 import { map } from 'rxjs/operators';
-import { timer, Observable } from 'rxjs';
+import { timer, Observable, firstValueFrom } from 'rxjs';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -32,7 +32,9 @@ import { JwtParser } from '../helpers/jwt-parser';
 import { ChangePassword } from '../models/reset-pass.model';
 import { CreateUser } from './../models/user.model';
 import { ConfigService } from './config.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { RoleType } from '../models/enums/role.model';
+import { AuthenticationExternalService } from './authentication-external.service';
 
 export interface LoginResponse {
   token: string;
@@ -49,6 +51,7 @@ export interface LoginResponse {
   importExtensions: string;
   linkerTime: string;
   isFirstLogin: boolean;
+  roles: string[];
 }
 
 const headers = {
@@ -61,7 +64,7 @@ export class AuthenticationService {
 
   isLocal: boolean;
   private initialized = false;
-  private parser = new JwtParser();
+  private currentUser: LoginResponse | null = null;
 
   isAuthenticated = false;
 
@@ -69,6 +72,7 @@ export class AuthenticationService {
     private http: HttpClient,
     private router: Router,
     private configSvc: ConfigService,
+    private authExternalSvc: AuthenticationExternalService,
     private tSvc: TranslocoService,
     public dialog: MatDialog
   ) {
@@ -96,49 +100,49 @@ export class AuthenticationService {
    *
    */
   checkLocal() {
-    return this.http
-      .post(
-        this.configSvc.apiUrl + 'auth/login/standalone',
-        JSON.stringify({
-          TzOffset: new Date().getTimezoneOffset().toString(),
-          // If InstallationMode isn't empty, use it. Otherwise, default to CSET.
-          Scope: this.configSvc.installationMode
-        }),
-        headers
-      )
-      .toPromise()
-      .then(
-        (response: LoginResponse) => {
+    const obs = this.http.post(
+      this.configSvc.apiUrl + 'auth/login/standalone',
+      JSON.stringify({
+        TzOffset: new Date().getTimezoneOffset().toString(),
+        // If InstallationMode isn't empty, use it. Otherwise, default to CSET.
+        Scope: this.configSvc.installationMode
+      }),
+      headers
+    );
+    const prom = firstValueFrom(obs);
 
-          if (!response?.email) {
-            this.isLocal = false;
-          } else {
-            this.isLocal = true;
-            this.storeUserData(response);
-          }
+    return prom.then(
+      (response: LoginResponse) => {
 
-          // if there's a language for the user, set it
-          if (!!response?.lang) {
-            this.tSvc.setActiveLang(response.lang);
-            this.tSvc.load(response.lang);
-          }
-
-          localStorage.setItem('cset.isLocal', this.isLocal + '');
-
-          localStorage.setItem('cset.linkerDate', response?.linkerTime);
-
-          // If the response contains a userId, we assume we are authenticated at this point and can configure the CISA assessor workflow switch
-          // Otherwise, this will be configured after calling auth/login (non-standalone login)
-          if (response?.userId) {
-            return this.configureCisaAssessorWorkflow(response);
-          }
-
-        },
-        (error) => {
-          console.warn('Error getting stand-alone status. Assuming non-stand-alone mode.');
+        if (!response?.email) {
           this.isLocal = false;
+        } else {
+          this.isLocal = true;
+          this.storeUserData(response);
         }
-      );
+
+        // if there's a language for the user, set it
+        if (!!response?.lang) {
+          this.tSvc.setActiveLang(response.lang);
+          this.tSvc.load(response.lang);
+        }
+
+        localStorage.setItem('cset.isLocal', this.isLocal + '');
+
+        localStorage.setItem('cset.linkerDate', response?.linkerTime);
+
+        // If the response contains a userId, we assume we are authenticated at this point and can configure the CISA assessor workflow switch
+        // Otherwise, this will be configured after calling auth/login (non-standalone login)
+        if (response?.userId) {
+          return this.configureCisaAssessorWorkflow(response);
+        }
+
+      },
+      (error) => {
+        console.warn('Error getting stand-alone status. Assuming Enterprise configuration.');
+        this.isLocal = false;
+      }
+    );
   }
 
   /**
@@ -153,6 +157,7 @@ export class AuthenticationService {
    * @param user
    */
   storeUserData(user: LoginResponse) {
+    this.currentUser = user;
     if (user.token != null) {
       localStorage.setItem('userToken', user.token);
     }
@@ -164,7 +169,8 @@ export class AuthenticationService {
     localStorage.setItem('exportExtension', user.exportExtension);
     localStorage.setItem('importExtensions', user.importExtensions);
     localStorage.setItem('developer', String(false));
-    localStorage.setItem('isFirstLogin', String(user.isFirstLogin))
+    localStorage.setItem('isFirstLogin', String(user.isFirstLogin));
+    localStorage.setItem('role', JSON.stringify(user.roles))
     // schedule the first token refresh event
     this.scheduleTokenRefresh(this.http, user.token);
   }
@@ -175,7 +181,12 @@ export class AuthenticationService {
    * @param password
    */
   login(email: string, password: string) {
+    // Preserve theme preference
+    const savedTheme = localStorage.getItem('cset-theme');
     localStorage.clear();
+    if (savedTheme) {
+      localStorage.setItem('cset-theme', savedTheme);
+    }
     localStorage.setItem('email', email);
 
     // set the scope (application)
@@ -184,18 +195,6 @@ export class AuthenticationService {
     switch (this.configSvc.installationMode || '') {
       case 'CSET':
         scope = 'CSET';
-        break;
-      case 'ACET':
-        scope = 'ACET';
-        break;
-      case 'TSA':
-        scope = 'TSA';
-        break;
-      case 'RRA':
-        scope = 'RRA';
-        break;
-      case 'CF':
-        scope = 'CF';
         break;
       case 'IOD':
         scope = 'IOD';
@@ -221,26 +220,24 @@ export class AuthenticationService {
           this.storeUserData(user);
 
           this.tSvc.setActiveLang(user.lang);
-
+          localStorage.setItem('cset-language', user.lang);
           this.isAuthenticated = true;
           return this.configureCisaAssessorWorkflow(user);
         })
       );
   }
 
-  logout() {
+  /**
+   *
+   */
+  logOut() {
+    // logout of oauth if necessary
+    this.authExternalSvc.logOut();
+   
+
     this.isAuthenticated = false;
     this.router.navigate(['/home/logout'], { queryParamsHandling: 'preserve' });
   }
-
-  /**
-   * TODO:  This is not working correctly - the local storage stuff
-   * hangs around even if we are sitting on the login page again
-   */
-  // isAuthenticated() {
-  //     const uid = localStorage.getItem('userId');
-  //     return !!uid;
-  // }
 
   /**
    * Schedules an HTTP transaction to refresh the JWT.
@@ -252,7 +249,11 @@ export class AuthenticationService {
     refresh.subscribe((val) => {
       // only schedule a refresh if the user is currently logged on
       if (localStorage.getItem('userToken') != null) {
-        http.get(this.configSvc.apiUrl + 'auth/token?refresh').subscribe(
+        const headers = new HttpHeaders({
+          'refresh': ''
+        });
+
+        http.get(this.configSvc.apiUrl + 'auth/token', { headers: headers }).subscribe(
           (resp: LoginResponse) => {
             localStorage.removeItem('userToken');
             localStorage.setItem('userToken', resp.token);
@@ -294,11 +295,23 @@ export class AuthenticationService {
    * Requests a JWT with a short lifespan.
    */
   getShortLivedToken() {
-    return this.http.get(this.configSvc.apiUrl + 'auth/token?expSeconds=30000');
+    const headers = new HttpHeaders({
+      'expSeconds': 60
+    });
+
+    return this.http.get(this.configSvc.apiUrl + 'auth/token', { headers: headers });
   }
 
+  /**
+   * Requests an assessment-specific JWT with a short lifespan.
+   */
   getShortLivedTokenForAssessment(assessment_id: number) {
-    return this.http.get(this.configSvc.apiUrl + 'auth/token?assessmentId=' + assessment_id + '&expSeconds=30000');
+    const headers = new HttpHeaders({
+      'assessmentId': assessment_id,
+      'expSeconds': 60
+    });
+
+    return this.http.get(this.configSvc.apiUrl + 'auth/token', { headers: headers });
   }
 
   changePassword(data: ChangePassword) {
@@ -392,18 +405,18 @@ export class AuthenticationService {
    * Checks and sets the current user's cisa assessor workflow option.
    */
   configureCisaAssessorWorkflow(user) {
-    return this.configSvc
-      .getCisaAssessorWorkflow()
-      .toPromise()
-      .then((cisaAssessorWorkflowEnabled) => {
-        if (cisaAssessorWorkflowEnabled) {
-          return this.configSvc.enableCisaAssessorWorkflow().then(() => {
-            return user;
-          });
-        } else {
+    const obs = this.configSvc.getCisaAssessorWorkflow();
+    const prom = firstValueFrom(obs);
+
+    return prom.then((cisaAssessorWorkflowEnabled) => {
+      if (cisaAssessorWorkflowEnabled) {
+        return this.configSvc.enableCisaAssessorWorkflow().then(() => {
           return user;
-        }
-      });
+        });
+      } else {
+        return user;
+      }
+    });
   }
 
   /**
@@ -431,5 +444,24 @@ export class AuthenticationService {
    */
   generateAccessKey() {
     return this.http.get(this.configSvc.apiUrl + 'auth/accesskey', { responseType: 'text' });
+  }
+
+  hasRole(requiredRoles: RoleType[]): boolean {
+    if (!this.currentUser) {
+      return false;
+    }
+    this.currentUser.roles = JSON.parse(localStorage.getItem("role"));
+
+    return this.currentUser.roles.some((role: RoleType) =>
+      requiredRoles.includes(role)
+    );
+  }
+
+  hasMultipleRoles(requiredRoles: RoleType[]): boolean {
+    if (!this.currentUser) return false;
+
+    return requiredRoles.every(role =>
+      this.currentUser!.roles.includes(role)
+    );
   }
 }

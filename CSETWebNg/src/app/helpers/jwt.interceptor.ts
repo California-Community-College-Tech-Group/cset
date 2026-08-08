@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,7 +25,7 @@ import { HttpErrorResponse, HttpEvent, HttpHandler, HttpInterceptor, HttpRequest
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Router } from '../../../node_modules/@angular/router';
+import { Router } from '@angular/router';
 
 @Injectable()
 export class JwtInterceptor implements HttpInterceptor {
@@ -36,17 +36,20 @@ export class JwtInterceptor implements HttpInterceptor {
     request: HttpRequest<any>,
     next: HttpHandler
   ): Observable<HttpEvent<any>> {
-    // add authorization header with jwt token if available
-    if (
-      localStorage.getItem('userToken') &&
-      localStorage.getItem('userToken').length > 1
-    ) {
-      request.headers.append('Content-Type', 'application/json');
-      request = request.clone({
-        setHeaders: {
-          Authorization: localStorage.getItem('userToken')
-        }
-      });
+    // add authorization header with jwt token if available 
+    // and the requestor did not provide one
+    if (!request.headers.has('authorization') && !request.headers.has('noauth')) {
+      if (
+        localStorage.getItem('userToken') &&
+        localStorage.getItem('userToken').length > 1
+      ) {
+        request.headers.append('Content-Type', 'application/json');
+        request = request.clone({
+          setHeaders: {
+            Authorization: localStorage.getItem('userToken')
+          }
+        });
+      }
     }
 
     return next.handle(request)
@@ -63,15 +66,20 @@ export class JwtInterceptor implements HttpInterceptor {
 
 
             if (e.status === 401) {
-              console.log('Error 401! Ejecting to login page!');
+              console.error('Error 401! Ejecting to login page!');
             }
 
             if (e.status === 500 || (e.error && e.error.ExceptionMessage === 'JWT invalid')) {
-              console.log('JWT Invalid. logging out.');
+              console.error('JWT Invalid. logging out.');
             }
 
             const userToken = localStorage.getItem('userToken')
+            // Preserve theme preference
+            const savedTheme = localStorage.getItem('cset-theme');
             localStorage.clear();
+            if (savedTheme) {
+              localStorage.setItem('cset-theme', savedTheme);
+            }
             this.router.navigate(['/home/login/eject'], { queryParams: { token: userToken } });
 
             return of({});

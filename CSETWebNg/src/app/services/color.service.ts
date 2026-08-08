@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -87,28 +87,6 @@ export class ColorService {
       this.usedIndex = 0;
     }
     return color;
-  }
-
-  /**
-   * Returns a standard HTML color string for the 
-   * specified function.  This will promote consistency
-   * anywhere CSF colors are displayed in CSET.
-   */
-  nistCsfFuncColor(func: string) {
-    switch (func) {
-      case 'ID':
-        return '#355C9B';
-      case 'PR':
-        return '#784390';
-      case 'DE':
-        return '#F7E24E';
-      case 'RS':
-        return '#D93A34';
-      case 'RC':
-        return '#4CA056';
-      default:
-        return '#FFFFFF';
-    }
   }
 
   /**

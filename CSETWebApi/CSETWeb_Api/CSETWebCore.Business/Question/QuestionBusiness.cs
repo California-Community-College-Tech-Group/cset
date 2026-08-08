@@ -1,26 +1,19 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using CSETWebCore.Business.Standards;
-using CSETWebCore.DataLayer.Manual;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Interfaces.Common;
 using CSETWebCore.Interfaces.Document;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Question;
-using CSETWebCore.Model.Hydro;
 using CSETWebCore.Model.Question;
 using Nelibur.ObjectMapper;
-using Npoi.Mapper;
-using NPOI.HPSF;
-using NPOI.SS.UserModel;
-using NPOI.Util;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 namespace CSETWebCore.Business.Question
@@ -37,6 +30,7 @@ namespace CSETWebCore.Business.Question
         private readonly IQuestionRequirementManager _questionRequirement;
         private readonly IAssessmentUtil _assessmentUtil;
         private readonly CSETContext _context;
+
 
         /// <summary>
         /// Constructor.
@@ -294,7 +288,8 @@ namespace CSETWebCore.Business.Question
             var qvm = new QuestionDetailsBusiness(
                 new StandardSpecficLevelRepository(_context),
                 new InformationTabBuilder(_context, _htmlConverter, _tokenManager),
-                _context, _tokenManager, _document
+                _context, _tokenManager, _document,
+                _assessmentUtil, _questionRequirement
             );
 
             _questionRequirement.InitializeManager(_tokenManager.AssessmentForUser());
@@ -420,7 +415,7 @@ namespace CSETWebCore.Business.Question
         /// Stores an answer.
         /// </summary>
         /// <param name="answer"></param>
-        public int StoreAnswer(Answer answer)
+        public Answer StoreAnswer(Answer answer)
         {
             // Find the Question or Requirement
             var question = _context.NEW_QUESTION.Where(q => q.Question_Id == answer.QuestionId).FirstOrDefault();
@@ -479,9 +474,13 @@ namespace CSETWebCore.Business.Question
 
             _context.ANSWER.Update(dbAnswer);
             _context.SaveChanges();
+
+            answer.AssessmentId = dbAnswer.Assessment_Id;
+            answer.AnswerId = dbAnswer.Answer_Id;
+
             _assessmentUtil.TouchAssessment(assessmentId);
 
-            return dbAnswer.Answer_Id;
+            return answer;
         }
 
 
@@ -544,89 +543,6 @@ namespace CSETWebCore.Business.Question
             return _context.MATURITY_QUESTIONS.Where(x => x.Sub_Category == subGroup && x.Maturity_Model_Id == modelId).Count();
         }
 
-        public List<HydroGroupingInfo> AllQuestionsInSubGroup(int modelId, int groupLevel, int assessmentId)
-        {
-            List<int> groupingIdList = _context.MATURITY_GROUPINGS.Where(g => g.Maturity_Model_Id == modelId && g.Group_Level == groupLevel).Select(x => x.Grouping_Id).ToList();
-            List<int> parentGroupingIdList = _context.MATURITY_GROUPINGS.Where(g => g.Maturity_Model_Id == modelId && g.Group_Level == groupLevel).Select(x => (int)x.Parent_Id).ToList();
-            List<int> distinctParentGroupingIdList = parentGroupingIdList.Distinct().ToList();
 
-            var ansResults = from q in _context.MATURITY_QUESTIONS.Where(g => g.Maturity_Model_Id == modelId && groupingIdList.Contains((int)g.Grouping_Id))
-                             join a in _context.ANSWER on q.Mat_Question_Id equals a.Question_Or_Requirement_Id
-                             where a.Assessment_Id == assessmentId
-                             select new { a };
-
-            List<MATURITY_QUESTIONS> questionList = _context.MATURITY_QUESTIONS.Where(g => g.Maturity_Model_Id == modelId && groupingIdList.Contains((int)g.Grouping_Id)).ToList();
-
-            List<HydroGroupingInfo> info = new List<HydroGroupingInfo>();
-
-            for (int i = 0; i < groupingIdList.Count; i++)
-            {
-                List<MATURITY_QUESTIONS> questionsInGroup = questionList.FindAll(q => q.Grouping_Id == groupingIdList[i]);
-
-                List<QuestionWithAnswers> questionWithAnswers = new List<QuestionWithAnswers>();
-
-                foreach (MATURITY_QUESTIONS question in questionsInGroup)
-                {
-                    QuestionWithAnswers questionAnswers = new QuestionWithAnswers();
-                    List<ANSWER> answerListPerQuestion = _context.ANSWER.Where(a => a.Question_Or_Requirement_Id == question.Mat_Question_Id && a.Answer_Text == "S" && a.Assessment_Id == assessmentId).ToList();
-                    List<MATURITY_ANSWER_OPTIONS> answerOptions = _context.MATURITY_ANSWER_OPTIONS.Where(o => o.Mat_Question_Id == question.Mat_Question_Id).ToList();
-
-                    questionAnswers.Question = question;
-                    questionAnswers.Question.MATURITY_ANSWER_OPTIONS = answerOptions;
-                    questionAnswers.Answers = answerListPerQuestion;
-
-                    questionWithAnswers.Add(questionAnswers);
-                }
-
-                int totalSubGroupingsInParent = _context.MATURITY_GROUPINGS.Where(g => g.Parent_Id == parentGroupingIdList[i]).Count();
-
-                info.Add(new HydroGroupingInfo()
-                {
-                    TotalSubGroupings = totalSubGroupingsInParent,
-                    ParentGroupingId = parentGroupingIdList[i],
-                    GroupingId = groupingIdList[i],
-                    QuestionsWithAnswers = questionWithAnswers
-                });
-            }
-
-            return info;
-        }
-
-
-        public int SaveHydroComment(ANSWER answer, int answerId, int progressId, string comment)
-        {
-
-            try
-            {
-                _context.HYDRO_DATA_ACTIONS.Update(new HYDRO_DATA_ACTIONS()
-                {
-                    Answer = answer,
-                    Answer_Id = answerId,
-                    Progress_Id = progressId,
-                    Comment = comment
-                });
-            }
-            catch (Exception)
-            {
-                //TODO: It is a big pet peeve of mine to have empty try catches
-                //Please atleast log the error.  
-                //if it is something you expect to see often and you know it is not an error
-                //then exception tossing and catching is really expensive please refactor 
-                //such that it is not necessary such as test for containment before adding.
-
-                HYDRO_DATA_ACTIONS hda = new HYDRO_DATA_ACTIONS()
-                {
-                    Answer = answer,
-                    Answer_Id = answerId,
-                    Progress_Id = progressId,
-                    Comment = comment
-                };
-                _context.HYDRO_DATA_ACTIONS.Add(hda);
-            }
-
-            _context.SaveChanges();
-
-            return answerId;
-        }
     }
 }

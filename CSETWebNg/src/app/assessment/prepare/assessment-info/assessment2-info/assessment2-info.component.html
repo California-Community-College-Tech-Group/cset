@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2021 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,19 +20,14 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
-<div *transloco="let t" class="white-panel d-flex justify-content-start flex-column flex-11a">
-  <h3 class="mb-3" *ngIf="(!usingIse())">{{ t('titles.assessment information') }}</h3>
-  <h3 class="mb-3" *ngIf="(usingIse())">Examination Information</h3>
+<div *transloco="let t">
+  <div class="white-panel d-flex justify-content-start flex-column flex-11a">
+    @if(showContacts) {
+      <app-assessment-contacts class="mb-5 d-flex justify-content-end flex-00a"></app-assessment-contacts>
+    }
 
-  <app-assessment-contacts *ngIf="showContacts()" class="mb-5 d-flex justify-content-end flex-00a" (triggerChange)="contactsUpdated()"></app-assessment-contacts>
-
-  <div *ngIf="assessSvc.assessment?.origin != 'CF'">
-    <app-assessment-demographics #demographics *ngIf="isDisplayed() && configSvc.installationMode !== 'CYOTE'  && configSvc.installationMode !== 'ACET'" class="mb-5 d-flex justify-content-end flex-00a"></app-assessment-demographics>
-    <app-assessment-demographics-cyote #demographics *ngIf="isDisplayed() && configSvc.installationMode === 'CYOTE'" class="mb-5 d-flex justify-content-end flex-00a"></app-assessment-demographics-cyote>
+    <app-assessment-demographics #demographics class="mb-5 d-flex justify-content-end flex-00a"></app-assessment-demographics>
+    
   </div>
-
-  <app-demographics-extended *ngIf="assessSvc.assessment?.origin == 'CF'"></app-demographics-extended>
-
   <app-nav-back-next [page]="'info2'"></app-nav-back-next>
-
 </div>

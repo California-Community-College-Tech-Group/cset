@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -110,6 +110,8 @@ namespace CSETWebCore.Helpers
             Top.ModelName = mm.Model_Name;
             Top.ModelId = (int)this.ModelId;
 
+            Top.TechDomain = _context.DETAILS_DEMOGRAPHICS.Where(x => x.Assessment_Id == this.AssessmentId && x.DataItemName == "TECH-DOMAIN").FirstOrDefault()?.StringValue ?? null;
+
 
 
             // Get all maturity questions for the model regardless of level.
@@ -148,6 +150,10 @@ namespace CSETWebCore.Helpers
 
 
             GetSubgroups(Top.Domains, null, allGroupings, questions, answers.ToList(), allRemarks);
+
+
+            // remove any Domains that have no children - this is normal for SSG models
+            Top.Domains.RemoveAll(x => x.Questions.Count == 0 && (x.GroupingId == 0 || x.Groupings == null || x.Groupings.Count == 0));
         }
 
 
@@ -206,6 +212,9 @@ namespace CSETWebCore.Helpers
                     var question = QuestionAnswerBuilder.BuildCpgQuestion(myQ, answer);
 
 
+                    question.IsParentQuestion = questions.Select(x => x.Parent_Question_Id).Contains(question.QuestionId) || question.ParentQuestionId == null;
+
+
                     if (_includeText)
                     {
                         question.QuestionText = myQ.Question_Text.Replace("\r\n", "<br/>").Replace("\n", "<br/>").Replace("\r", "<br/> ");
@@ -243,6 +252,10 @@ namespace CSETWebCore.Helpers
                     question.Cost = myQ.MATURITY_QUESTION_PROPS.FirstOrDefault(x => x.PropertyName == "COST")?.PropertyValue;
                     question.Impact = myQ.MATURITY_QUESTION_PROPS.FirstOrDefault(x => x.PropertyName == "IMPACT")?.PropertyValue;
                     question.Complexity = myQ.MATURITY_QUESTION_PROPS.FirstOrDefault(x => x.PropertyName == "COMPLEXITY")?.PropertyValue;
+
+
+                    question.Measurement = myQ.MATURITY_QUESTION_PROPS.FirstOrDefault(x => x.PropertyName == "MEASUREMENT")?.PropertyValue;
+                    question.Attestation = myQ.MATURITY_QUESTION_PROPS.FirstOrDefault(x => x.PropertyName == "ATTESTATION")?.PropertyValue;
 
 
                     // overlay

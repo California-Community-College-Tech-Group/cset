@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -21,7 +21,8 @@ using CSETWebCore.Model.Contact;
 using CSETWebCore.Model.User;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
-using LogicExtensions;
+using Microsoft.VisualStudio.Web.CodeGenerators.Mvc.Controller;
+
 
 namespace CSETWebCore.Api.Controllers
 {
@@ -422,7 +423,14 @@ namespace CSETWebCore.Api.Controllers
                 if (assessmentId >= 0)
                 {
                     // Updating a Contact in the context of the current Assessment.  
-                    (_token).AuthorizeAdminRole();
+                    try
+                    {
+                        (_token).AuthorizeAdminRole();
+                    }
+                    catch
+                    {
+                        return Forbid();
+                    }
 
                     int newUserId = (int)userBeingUpdated.UserId;
 
@@ -468,6 +476,21 @@ namespace CSETWebCore.Api.Controllers
 
                 // update user detail                    
                 var user = _context.USERS.Where(x => x.UserId == userBeingUpdated.UserId).FirstOrDefault();
+
+                // Check if the new email already exists for a different user
+                if (!string.IsNullOrEmpty(userBeingUpdated.PrimaryEmail) &&
+                    userBeingUpdated.PrimaryEmail != user.PrimaryEmail)
+                {
+                    var existingUserWithEmail = _context.USERS
+                        .Where(x => x.PrimaryEmail == userBeingUpdated.PrimaryEmail && x.UserId != userBeingUpdated.UserId)
+                        .FirstOrDefault();
+
+                    if (existingUserWithEmail != null)
+                    {
+                        return BadRequest($"A user with email '{userBeingUpdated.PrimaryEmail}' already exists.");
+                    }
+                }
+
                 user.FirstName = userBeingUpdated.FirstName;
                 user.LastName = userBeingUpdated.LastName;
                 user.PrimaryEmail = userBeingUpdated.PrimaryEmail;
@@ -639,8 +662,9 @@ namespace CSETWebCore.Api.Controllers
         /// <returns></returns>
         [HttpPost]
         [Route("api/contacts/ValidateRemoval")]
-        public IActionResult ValidateMyRemoval(int assessmentId)
+        public IActionResult ValidateMyRemoval()
         {
+            int assessmentId = _token.AssessmentForUser();
             _token.IsAuthenticated();
             if (_token.AmILastAdminWithUsers(assessmentId))
             {
@@ -675,11 +699,12 @@ namespace CSETWebCore.Api.Controllers
             if (ac.Last_Q_Answered != null)
             {
                 string group = "";
-                group = ac.Last_Q_Answered.Split(',').ToList().Find(x => x.StartsWith("MG:")).Replace("MG:", "");
+                group = ac.Last_Q_Answered.Split(',').ToList().Find(x => x.StartsWith("MG:"));
 
                 if (group != null)
                 {
-                    int groupInt = group.ToInt32();
+                    group = group.Replace("MG:", "");
+                    int groupInt = Convert.ToInt32(group);
                     int? parentGroupId = _context.MATURITY_GROUPINGS.Where(x => x.Grouping_Id == groupInt).Select(x => x.Parent_Id).FirstOrDefault();
                     if (parentGroupId != null)
                     {

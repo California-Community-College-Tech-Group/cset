@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,55 +25,48 @@ import { Component, OnInit } from '@angular/core';
 import { DiagramService } from '../../../services/diagram.service';
 import { ConfigService } from '../../../services/config.service';
 import { saveAs } from "file-saver";
-import { UploadExportComponent } from './../../../dialogs/upload-export/upload-export.component';
+import { UploadExportComponent } from '../../../dialogs/import-assessment/import-assessment.component';
 import { MatDialog } from '@angular/material/dialog';
 import { Vendor } from '../../../models/diagram-vulnerabilities.model';
-import { AssessmentService } from '../../../services/assessment.service';
 
 @Component({
-  selector: 'app-diagram-inventory',
-  templateUrl: './diagram-inventory.component.html',
-  styleUrls: ['./diagram-inventory.component.scss']
+    selector: 'app-diagram-inventory',
+    templateUrl: './diagram-inventory.component.html',
+    styleUrls: ['./diagram-inventory.component.scss'],
+    standalone: false
 })
 export class DiagramInventoryComponent implements OnInit {
 
-  componentsExist: boolean = true;
+  componentsExist: boolean = false;
   compListUpdateFromShapesTab: any = [];
 
   /**
    *
    */
-  constructor(public diagramSvc: DiagramService,
-    private dialog: MatDialog,
-    private assessSvc: AssessmentService,
-    private configSvc: ConfigService
+  constructor(
+    public diagramSvc: DiagramService,
+    private configSvc: ConfigService,
+    private dialog: MatDialog
   ) { }
 
   /**
    *
    */
-  ngOnInit() {
-    if (this.assessSvc.hasDiagram()) {
-      this.componentsExist = true;
-    }
-    // console.log('components exits='+this.componentsExist)
-  }
+  ngOnInit() { }
 
   /**
    *
    */
   onChange(list: any) {
-    this.componentsExist = list.length > 0;
+    this.componentsExist = list?.length > 0;
   }
 
   /**
    *
    */
   onShapeChange(list: any) {
-    if (list != null) {
-      if (list.length > 0) {
-        this.componentsExist = true;
-      }
+    if (!!list) {
+      this.componentsExist = list.length > 0;
       this.compListUpdateFromShapesTab = list;
     }
   }
@@ -86,7 +79,7 @@ export class DiagramInventoryComponent implements OnInit {
       saveAs(data, 'diagram-inventory-export.xlsx');
     },
       error => {
-        console.log('Error downloading file');
+        console.error('Error downloading file');
       });
   }
 

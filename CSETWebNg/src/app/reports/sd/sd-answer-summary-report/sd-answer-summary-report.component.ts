@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,21 +25,25 @@ import { Component, OnInit } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { AssessmentService } from '../../../services/assessment.service';
 import { QuestionsNestedService } from '../../../services/questions-nested.service';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-sd-answer-summary-report',
   templateUrl: './sd-answer-summary-report.component.html',
-  styleUrls: ['../../reports.scss']
+  styleUrls: ['../../reports.scss'],
+  standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class SdAnswerSummaryReportComponent implements OnInit {
   domains: any[] = [];
 
   loading = false;
-
-  assessmentName: string;
-  assessmentDate: string;
-  assessorName: string;
-  facilityName: string;
+  info: AssessmentDetail;
 
 
   constructor(
@@ -55,11 +59,8 @@ export class SdAnswerSummaryReportComponent implements OnInit {
     this.titleService.setTitle("Answer Summary - Pipeline SD02 Series");
     this.loading = true;
 
-    this.assessSvc.getAssessmentDetail().subscribe((assessmentDetail: any) => {
-      this.assessmentName = assessmentDetail.assessmentName;
-      this.assessmentDate = assessmentDetail.assessmentDate;
-      this.assessorName = assessmentDetail.creatorName;
-      this.facilityName = assessmentDetail.facilityName;
+    this.assessSvc.getAssessmentDetail().subscribe((assessmentDetail: AssessmentDetail) => {
+      this.info = assessmentDetail
     });
 
     this.questionsNestedSvc.getSection(0).subscribe((resp: any) => {

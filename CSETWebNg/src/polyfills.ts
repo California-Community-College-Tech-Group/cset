@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -84,14 +84,13 @@
  * Zone JS is required by default for Angular itself.
  */
 // import 'zone.js/dist/zone';  // Included with Angular CLI.
-
+import 'zone.js'; // Included with Angular CLI.
 
 
 /***************************************************************************************************
  * APPLICATION IMPORTS
  */
 
-import 'intersection-observer/intersection-observer.js';
 Promise.all = function (values: any): Promise<any> {
   let resolve: (v: any) => void;
   let reject: (v: any) => void;

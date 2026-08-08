@@ -1,17 +1,17 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Enum;
 using CSETWebCore.Helpers;
-using CSETWebCore.Interfaces.AdminTab;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Maturity;
 using CSETWebCore.Model.Edm;
 using CSETWebCore.Model.Maturity;
+using CSETWebCore.Model.Mvra;
 using CSETWebCore.Model.Question;
 using Microsoft.EntityFrameworkCore;
 using Nelibur.ObjectMapper;
@@ -19,8 +19,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
-using CSETWebCore.Model.Mvra;
-
 
 
 namespace CSETWebCore.Business.Maturity
@@ -29,7 +27,6 @@ namespace CSETWebCore.Business.Maturity
     {
         private CSETContext _context;
         private readonly IAssessmentUtil _assessmentUtil;
-        private readonly IAdminTabBusiness _adminTabBusiness;
 
         private int _maturityModelId;
 
@@ -39,18 +36,26 @@ namespace CSETWebCore.Business.Maturity
 
         private AdditionalSupplemental _addlSuppl;
 
+        /// <summary>
+        /// Utilities that support manipulation of Supplemental Guidance
+        /// </summary>
+        private SupplementalGuidanceUtils _suppUtils;
+
+        private QuestionScopeAnalyzer _questionScope = null;
+
         public readonly List<string> ModelsWithTargetLevel = ["ACET", "CMMC", "CMMC2"];
+
+        private List<int> _selectedGroupingIds = [];
 
 
 
         /// <summary>
         /// CTOR
         /// </summary>
-        public MaturityBusiness(CSETContext context, IAssessmentUtil assessmentUtil, IAdminTabBusiness adminTabBusiness)
+        public MaturityBusiness(CSETContext context, IAssessmentUtil assessmentUtil)
         {
             _context = context;
             _assessmentUtil = assessmentUtil;
-            _adminTabBusiness = adminTabBusiness;
 
             _addlSuppl = new AdditionalSupplemental(context);
 
@@ -191,9 +196,62 @@ namespace CSETWebCore.Business.Maturity
 
         public List<GroupScores> Get_LevelScoresByGroup(int assessmentId, int mat_model_id)
         {
-            var list = _context.usp_countsForLevelsByGroupMaturityModel(assessmentId, mat_model_id);
+            // Get all valid answer types
+            var answerTypes = new[] { "Y", "U", "N" };
 
-            //while the answer text is not null 
+            // Get all distinct grouping/level combinations for the maturity model
+            var allCombinations = _context.MATURITY_QUESTIONS
+                .AsNoTracking()
+                .Where(q => q.Maturity_Model_Id == mat_model_id)
+                .Select(q => new { q.Grouping_Id, q.Maturity_Level_Id })
+                .Distinct()
+                .ToList();
+
+            // Cross join with answer types to get all possible combinations
+            var baseCombinations = allCombinations
+                .SelectMany(c => answerTypes.Select(a => new
+                {
+                    c.Grouping_Id,
+                    c.Maturity_Level_Id,
+                    Answer_Text = a
+                }))
+                .ToList();
+
+            // Get actual answer counts for this assessment
+            var answerCounts = _context.ANSWER
+                .AsNoTracking()
+                .Where(a => a.Assessment_Id == assessmentId && a.Question_Type == "Maturity")
+                .Join(_context.MATURITY_QUESTIONS,
+                    a => a.Question_Or_Requirement_Id,
+                    q => q.Mat_Question_Id,
+                    (a, q) => new { q.Grouping_Id, q.Maturity_Level_Id, a.Answer_Text })
+                .GroupBy(x => new { x.Grouping_Id, x.Maturity_Level_Id, x.Answer_Text })
+                .Select(g => new
+                {
+                    g.Key.Grouping_Id,
+                    g.Key.Maturity_Level_Id,
+                    g.Key.Answer_Text,
+                    answer_count = g.Count()
+                })
+                .ToList();
+
+            // Left join: all combinations with their counts
+            var list = baseCombinations
+                .GroupJoin(answerCounts,
+                    bc => new { bc.Grouping_Id, bc.Maturity_Level_Id, bc.Answer_Text },
+                    ac => new { ac.Grouping_Id, ac.Maturity_Level_Id, ac.Answer_Text },
+                    (bc, ac) => new { bc, ac = ac.FirstOrDefault() })
+                .Select(x => new LevelsByGroupResult
+                {
+                    GROUPING_ID = x.bc.Grouping_Id,
+                    Maturity_Level_Id = x.bc.Maturity_Level_Id,
+                    Answer_Text = x.bc.Answer_Text,
+                    Answer_Text2 = x.ac?.Answer_Text,
+                    answer_count = x.ac?.answer_count ?? 0
+                })
+                .ToList();
+
+            //while the answer text is not null
             // increment the achieved level
             // must achieve level 1 before we can achieve level 2 ....
             //
@@ -217,7 +275,7 @@ namespace CSETWebCore.Business.Maturity
                         if (!isLevelAchieved)
                         {
                             nextLevel++;
-                            pushLevel(nextLevel, item);
+                            PushLevel(nextLevel, item);
                         }
                         break;
                 }
@@ -229,7 +287,7 @@ namespace CSETWebCore.Business.Maturity
             {
                 groupScores.Add(new GroupScores()
                 {
-                    Group_Id = keyPair.Key.GROUPING_ID,
+                    Group_Id = keyPair.Key.GROUPING_ID ?? 0,
                     Maturity_Level_Id = keyPair.Key.Maturity_Level_Id,
                     Maturity_Level_Name = "We'll get there"
                 });
@@ -238,8 +296,20 @@ namespace CSETWebCore.Business.Maturity
             return groupScores;
         }
 
-        private Dictionary<usp_countsForLevelsByGroupMaturityModelResults, int> levels = new Dictionary<usp_countsForLevelsByGroupMaturityModelResults, int>();
-        private void pushLevel(int nextLevel, usp_countsForLevelsByGroupMaturityModelResults item)
+        /// <summary>
+        /// Result class for level scores by group query (replaces stored procedure result)
+        /// </summary>
+        private class LevelsByGroupResult
+        {
+            public int? GROUPING_ID { get; set; }
+            public int Maturity_Level_Id { get; set; }
+            public string Answer_Text { get; set; }
+            public string Answer_Text2 { get; set; }
+            public int answer_count { get; set; }
+        }
+
+        private Dictionary<LevelsByGroupResult, int> levels = new Dictionary<LevelsByGroupResult, int>();
+        private void PushLevel(int nextLevel, LevelsByGroupResult item)
         {
             //if the previous level was achieved then we can go for the next level
             //other wise we cannot
@@ -274,71 +344,6 @@ namespace CSETWebCore.Business.Maturity
                 return int.Parse(asl.Standard_Specific_Sal_Level);
             }
             return 0;
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="assessmentId"></param>
-        /// <returns></returns>
-        public SprsScoreModel GetSPRSScore(int assessmentId)
-        {
-            var response = new SprsScoreModel();
-
-            IList<SPRSScore> scores = _context.usp_GetSPRSScore(assessmentId);
-
-
-            var maturityExtra = _context.MATURITY_EXTRA.ToList();
-
-            var biz = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-            var x = biz.GetMaturityStructureAsXml(assessmentId, true);
-
-
-            int calculatedScore = 110;
-
-            foreach (var goal in x.Descendants("Goal"))
-            {
-                var d = new SprsDomain();
-                d.DomainName = goal.Attribute("title").Value;
-                response.Domains.Add(d);
-
-                foreach (var question in goal.Descendants("Question"))
-                {
-                    var q = new SprsQuestion();
-                    q.Id = question.Attribute("displaynumber").Value;
-                    q.QuestionText = question.Attribute("questiontext").Value;
-                    q.AnswerText = question.Attribute("answer").Value;
-
-                    int questionID = int.Parse(question.Attribute("questionid").Value);
-                    var mx = maturityExtra.Where(x => x.Maturity_Question_Id == questionID).FirstOrDefault();
-
-                    switch (q.AnswerText)
-                    {
-                        case "Y":
-                        case "NA":
-                            break;
-                        case "N":
-                        case "U":
-                            if (mx != null)
-                            {
-                                q.Score = (int)mx.SPRSValue;
-                            }
-                            break;
-                    }
-
-                    calculatedScore -= q.Score;
-
-                    d.Questions.Add(q);
-                }
-            }
-
-            response.SprsScore = calculatedScore;
-
-            var sprsGauge = new Helpers.ReportWidgets.SprsScoreGauge(calculatedScore, 500, 100);
-            response.GaugeSvg = sprsGauge.ToString();
-
-            return response;
         }
 
 
@@ -404,7 +409,8 @@ namespace CSETWebCore.Business.Maturity
             var response = new List<DomainAnswers>();
 
 
-            var structure = new MaturityStructureAsXml(assessmentId, _context, false);
+            var options = new StructureOptions() { IncludeQuestionText = false, IncludeSupplemental = false };
+            var structure = new MaturityStructureAsXml(assessmentId, _context, options);
 
 
             // In this model sructure, the Goal element represents domains
@@ -624,10 +630,10 @@ namespace CSETWebCore.Business.Maturity
         }
 
 
-
-
-
-
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <returns></returns>
         public AVAILABLE_MATURITY_MODELS ProcessModelDefaults(int assessmentId, int maturityModelId = 3)
         {
             //if the available maturity model is not selected and the application is CSET
@@ -670,6 +676,7 @@ namespace CSETWebCore.Business.Maturity
                 partial = partial
             };
         }
+
 
         /// <summary>
         /// 
@@ -847,14 +854,33 @@ namespace CSETWebCore.Business.Maturity
 
             var targetModelId = defaultModel.model_id;
 
+            _suppUtils = new SupplementalGuidanceUtils(assessmentId, _context);
+
+
+
+            // Spin up the generic scope analyzer or a maturity model-specific one
+            _questionScope = new QuestionScopeAnalyzer(assessmentId);
+
+            // CPG 2.0
+            if (targetModelId == Constants.Constants.Model_CPG2)
+            {
+                var _techDomain = _context.DETAILS_DEMOGRAPHICS
+                    .Where(x => x.Assessment_Id == assessmentId && x.DataItemName == "TECH-DOMAIN")
+                    .FirstOrDefault()?.StringValue ?? null;
+
+                _questionScope = new QuestionScopeAnalyzer(assessmentId, _context, _techDomain);
+            }
+
+
+            // A list of the assessment's selected grouping IDs
+            _selectedGroupingIds = _context.GROUPING_SELECTION.Where(x => x.Assessment_Id == assessmentId).Select(x => x.Grouping_Id).ToList();
+
 
             // If the model ID was specified by the caller, use that instead of the assessment's model
             if (modelId != null)
             {
                 targetModelId = (int)modelId;
             }
-
-
 
             var targetModel = _context.MATURITY_MODELS.Where(x => x.Maturity_Model_Id == targetModelId).FirstOrDefault();
 
@@ -883,16 +909,18 @@ namespace CSETWebCore.Business.Maturity
             response.Levels = GetMaturityLevelsForModel(targetModelId, response.MaturityTargetLevel);
 
 
-
             // Get all maturity questions for the model regardless of level.
             // The user may choose to see questions above the target level via filtering. 
             var questionQuery = _context.MATURITY_QUESTIONS
                 .Include(x => x.Maturity_Level)
                 .Include(x => x.MATURITY_QUESTION_PROPS)
+                .Include(x => x.MATURITY_EXTRA)
                 .Where(q =>
                 targetModelId == q.Maturity_Model_Id);
 
-            if (groupingId != 0 && targetModelId != 17)
+
+            // some special logic for the CIE model
+            if (groupingId != 0 && targetModelId != Constants.Constants.Model_CIE)
             {
                 questionQuery = questionQuery.Where(x => x.Question_Text.StartsWith("A"));
             }
@@ -962,7 +990,7 @@ namespace CSETWebCore.Business.Maturity
 
             // Recursively build the grouping/question hierarchy
             var tempModel = new MaturityGrouping();
-            BuildSubGroupings(tempModel, null, allGroupings, questions, answers.ToList(), lang);
+            BuildSubGroupings(assessmentId, targetModel.Maturity_Model_Id, tempModel, null, allGroupings, questions, answers.ToList(), lang);
 
             //GRAB all the domain remarks and assign them if necessary
             Dictionary<int, MATURITY_DOMAIN_REMARKS> domainRemarks =
@@ -971,7 +999,7 @@ namespace CSETWebCore.Business.Maturity
             foreach (MaturityGrouping g in tempModel.SubGroupings)
             {
                 MATURITY_DOMAIN_REMARKS dm;
-                if (domainRemarks.TryGetValue(g.GroupingID, out dm))
+                if (domainRemarks.TryGetValue(g.GroupingId, out dm))
                 {
                     g.DomainRemark = dm.DomainRemarks;
                 }
@@ -990,7 +1018,7 @@ namespace CSETWebCore.Business.Maturity
         /// Recursive method that builds subgroupings for the specified group.
         /// It also attaches any questions pertinent to this group.
         /// </summary>
-        public void BuildSubGroupings(MaturityGrouping g, int? parentID,
+        public void BuildSubGroupings(int assessmentId, int modelId, MaturityGrouping g, int? parentID,
             List<MATURITY_GROUPINGS> allGroupings,
             List<MATURITY_QUESTIONS> questions,
             List<FullAnswer> answers,
@@ -1007,14 +1035,23 @@ namespace CSETWebCore.Business.Maturity
             {
                 var newGrouping = new MaturityGrouping()
                 {
-                    GroupingID = sg.Grouping_Id,
+                    GroupingId = sg.Grouping_Id,
                     GroupingType = sg.Type.Grouping_Type_Name,
+                    GroupingLevel = sg.Group_Level ?? 0,
                     Title = sg.Title,
                     Description = sg.Description,
                     Abbreviation = sg.Abbreviation
                 };
 
-                var o = _overlay.GetMaturityGrouping(newGrouping.GroupingID, lang);
+
+                // Set the Selected if the model supports selectable models
+                if (modelId == Constants.Constants.Model_CRE_OD || modelId == Constants.Constants.Model_CRE_MIL)
+                {
+                    newGrouping.Selected = _selectedGroupingIds.Contains(newGrouping.GroupingId);
+                }
+
+
+                var o = _overlay.GetMaturityGrouping(newGrouping.GroupingId, lang);
                 if (o != null)
                 {
                     newGrouping.Title = o.Title;
@@ -1026,9 +1063,10 @@ namespace CSETWebCore.Business.Maturity
 
 
                 // are there any questions that belong to this grouping?
-                var myQuestions = questions.Where(x => x.Grouping_Id == newGrouping.GroupingID).ToList();
+                var myQuestions = questions.Where(x => x.Grouping_Id == newGrouping.GroupingId).ToList();
 
                 var parentQuestionIDs = myQuestions.Select(x => x.Parent_Question_Id).Distinct().ToList();
+
 
                 foreach (var myQ in myQuestions)
                 {
@@ -1056,6 +1094,15 @@ namespace CSETWebCore.Business.Maturity
                         });
                     }
 
+
+                    // see if the question should be included in the response
+                    if (_questionScope.OutOfScopeQuestionIds.Contains(qa.QuestionId))
+                    {
+                        continue;
+                    }
+
+
+                    qa.IsAnswerable = myQ.Is_Answerable;
                     qa.Countable = IsQuestionCountable(myQ.Maturity_Model_Id, qa);
 
                     if (answer != null)
@@ -1075,7 +1122,7 @@ namespace CSETWebCore.Business.Maturity
 
 
                 // Recurse down to build subgroupings
-                BuildSubGroupings(newGrouping, newGrouping.GroupingID, allGroupings, questions, answers, lang);
+                BuildSubGroupings(assessmentId, modelId, newGrouping, newGrouping.GroupingId, allGroupings, questions, answers, lang);
             }
         }
 
@@ -1120,20 +1167,26 @@ namespace CSETWebCore.Business.Maturity
         /// <returns></returns>
         private bool IsQuestionCountable(int modelId, QuestionAnswer qa)
         {
-            // EDM and CRR - parent questions are unanswerable and not countable
-            if (modelId == 3 || modelId == 4)
+            // CPG2 - parent questions are marked as not answerable and are not counted
+            if (modelId == Constants.Constants.Model_CPG2)
             {
-                return !qa.IsParentQuestion;
+                return qa.IsAnswerable;
+            }
+
+            // EDM and CRR - parent questions are unanswerable and not countable
+            if (modelId == Constants.Constants.Model_EDM || modelId == Constants.Constants.Model_CRR)
+            {
+                return qa.IsAnswerable;
             }
 
             // VADR - child questions are freeform and not countable
-            if (modelId == 7)
+            if (modelId == Constants.Constants.Model_TSA_VADR)
             {
                 return qa.ParentQuestionId == null;
             }
 
             // ISE - parent questions are not answerable and not countable
-            if (modelId == 10)
+            if (modelId == Constants.Constants.Model_ISE)
             {
                 return !qa.IsParentQuestion;
             }
@@ -1146,7 +1199,7 @@ namespace CSETWebCore.Business.Maturity
         /// Stores an answer.
         /// </summary>
         /// <param name="answer"></param>
-        public int StoreAnswer(int assessmentId, Answer answer)
+        public Answer StoreAnswer(int assessmentId, Answer answer)
         {
             // Find the Maturity Question
             var question = _context.MATURITY_QUESTIONS.Where(q => q.Mat_Question_Id == answer.QuestionId).FirstOrDefault();
@@ -1190,9 +1243,12 @@ namespace CSETWebCore.Business.Maturity
             _context.ANSWER.Update(dbAnswer);
             _context.SaveChanges();
 
+            answer.AssessmentId = dbAnswer.Assessment_Id;
+            answer.AnswerId = dbAnswer.Answer_Id;
+
             _assessmentUtil.TouchAssessment(assessmentId);
 
-            return dbAnswer.Answer_Id;
+            return answer;
         }
 
 
@@ -1319,7 +1375,7 @@ namespace CSETWebCore.Business.Maturity
             }
 
             //Set the default level for CMMC to 1 (the minimum level)
-            if (modelName == "CMMC")
+            if (modelName == "CMMC" || modelName == "CMMC2F")
             {
                 _context.ASSESSMENT_SELECTED_LEVELS.Add(new ASSESSMENT_SELECTED_LEVELS()
                 {
@@ -1365,9 +1421,9 @@ namespace CSETWebCore.Business.Maturity
         /// </summary>
         /// <param name="assessmentId"></param>
         /// <returns></returns>
-        public XDocument GetMaturityStructureAsXml(int assessmentId, bool includeSupplemental)
+        public XDocument GetMaturityStructureAsXml(int assessmentId, StructureOptions options)
         {
-            var x = new MaturityStructureAsXml(assessmentId, _context, includeSupplemental);
+            var x = new MaturityStructureAsXml(assessmentId, _context, options);
             return x.ToXDocument();
         }
 
@@ -1452,7 +1508,7 @@ namespace CSETWebCore.Business.Maturity
                     Description = cisG.Description,
                     Abbreviation = cisG.Abbreviation,
                     GroupingType = cisG.GroupType,
-                    GroupingID = cisG.GroupingId,
+                    GroupingId = cisG.GroupingId,
                     Title = cisG.Title
                 };
 
@@ -1478,6 +1534,7 @@ namespace CSETWebCore.Business.Maturity
             {
                 var newQ = new QuestionAnswer()
                 {
+                    IsAnswerable = q.IsAnswerable,
                     Answer = q.AnswerText,
                     AltAnswerText = q.AltAnswerText,
                     QuestionId = q.QuestionId,
@@ -1486,7 +1543,8 @@ namespace CSETWebCore.Business.Maturity
                     QuestionText = q.QuestionText,
                     QuestionType = "Maturity",
                     Comment = q.Comment,
-                    MaturityLevelName = q.MaturityLevelName
+                    MaturityLevelName = q.MaturityLevelName,
+                    MaturityLevel = q.MaturityLevel
                 };
 
                 newQ.Countable = IsQuestionCountable(this._maturityModelId, newQ);

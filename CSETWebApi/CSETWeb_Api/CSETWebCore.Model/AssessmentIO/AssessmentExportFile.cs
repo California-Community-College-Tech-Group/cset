@@ -1,16 +1,17 @@
-﻿using System;
-using System.Collections.Generic;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace CSETWebCore.Model.AssessmentIO
 {
     public class AssessmentExportFile
     {
-        public AssessmentExportFile(string fileName, Stream fileContents) 
-        { 
+        public AssessmentExportFile(string fileName, Stream fileContents)
+        {
             FileName = fileName;
             FileContents = fileContents;
         }

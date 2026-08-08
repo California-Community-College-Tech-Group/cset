@@ -1,7 +1,7 @@
 import { ConfigService } from './../../services/config.service';
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -30,7 +30,8 @@ import { MatDialogRef } from '@angular/material/dialog';
   selector: 'app-enable-protected',
   templateUrl: './enable-protected.component.html',
   // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+  host: { class: 'd-flex flex-column flex-11a' },
+  standalone: false
 })
 
 export class EnableProtectedComponent implements OnInit {
@@ -38,8 +39,7 @@ export class EnableProtectedComponent implements OnInit {
   modulesList: EnabledModule[];
   message: any;
   enableFeatureButtonClick: boolean = false;
-  cisaWorkflowEnabled: boolean = false;
-  cisaWorkflowStatusLoaded: boolean = false;
+
 
   constructor(private dialog: MatDialogRef<EnableProtectedComponent>,
     private featureSvc: EnableFeatureService,
@@ -53,11 +53,7 @@ export class EnableProtectedComponent implements OnInit {
       this.modulesList = enabledModules;
     });
 
-    this.configSvc.getCisaAssessorWorkflow().subscribe((cisaWorkflowEnabled: boolean) => {
-      this.configSvc.cisaAssessorWorkflow = cisaWorkflowEnabled;
-      this.cisaWorkflowEnabled = cisaWorkflowEnabled;
-      this.cisaWorkflowStatusLoaded = true;
-    });
+
   }
 
   /**
@@ -74,9 +70,7 @@ export class EnableProtectedComponent implements OnInit {
     return (this.modulesList && this.modulesList.length > 0 && this.modulesList.every(m => m.unlocked));
   }
 
-  showCisaAssessorWorkflowSwitch() {
-    return this.configSvc.behaviors.showCisaAssessorWorkflowSwitch;
-  }
+
 
   /**
    *
@@ -92,15 +86,13 @@ export class EnableProtectedComponent implements OnInit {
     });
   }
 
-  toggleCisaAssessorWorkflow() {
-    this.cisaWorkflowEnabled = !this.cisaWorkflowEnabled;
-  }
+
 
   /**
    *
    */
   close() {
-    return this.dialog.close({ enableFeatureButtonClicked: this.enableFeatureButtonClick, cisaWorkflowEnabled: this.cisaWorkflowEnabled });
+    return this.dialog.close({ enableFeatureButtonClicked: this.enableFeatureButtonClick });
   }
 }
 

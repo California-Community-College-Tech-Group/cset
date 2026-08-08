@@ -1,12 +1,12 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using CSETWebCore.Business.Demographic;
+using CSETWebCore.Business.Maturity;
+using CSETWebCore.Business.Question;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Helpers;
 using CSETWebCore.Interfaces;
@@ -17,11 +17,18 @@ using CSETWebCore.Interfaces.Maturity;
 using CSETWebCore.Interfaces.Sal;
 using CSETWebCore.Interfaces.Standards;
 using CSETWebCore.Model.Assessment;
+using CSETWebCore.Model.Demographic;
 using CSETWebCore.Model.Document;
 using CSETWebCore.Model.Observations;
+using CSETWebCore.Model.Question;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Nelibur.ObjectMapper;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 
 
 namespace CSETWebCore.Business.Assessment
@@ -33,12 +40,11 @@ namespace CSETWebCore.Business.Assessment
         private readonly IContactBusiness _contactBusiness;
         private readonly ISalBusiness _salBusiness;
         private readonly IMaturityBusiness _maturityBusiness;
-        private readonly IACETMaturityBusiness _acetMaturityBusiness;
         private readonly IAssessmentUtil _assessmentUtil;
         private readonly IStandardsBusiness _standardsBusiness;
         private readonly IDiagramManager _diagramManager;
-
         private readonly TranslationOverlay _overlay;
+
 
 
         private CSETContext _context;
@@ -46,7 +52,7 @@ namespace CSETWebCore.Business.Assessment
         public AssessmentBusiness(IHttpContextAccessor httpContext, ITokenManager authentication,
             IUtilities utilities, IContactBusiness contactBusiness, ISalBusiness salBusiness,
             IMaturityBusiness maturityBusiness, IAssessmentUtil assessmentUtil, IStandardsBusiness standardsBusiness,
-            IDiagramManager diagramManager, CSETContext context)
+            IDiagramManager diagramManager, CSETContext context, Hooks hooks)
         {
             _tokenManager = authentication;
             _utilities = utilities;
@@ -56,7 +62,7 @@ namespace CSETWebCore.Business.Assessment
             _assessmentUtil = assessmentUtil;
             _standardsBusiness = standardsBusiness;
             _context = context;
-            _diagramManager = new Diagram.DiagramManager(context);
+            _diagramManager = new Diagram.DiagramManager(_context, hooks);
             _overlay = new TranslationOverlay();
         }
 
@@ -131,7 +137,7 @@ namespace CSETWebCore.Business.Assessment
 
 
             string defaultSal = "Low";
-            _salBusiness.SetDefaultSALs(assessment_id, defaultSal);
+            _salBusiness.SetDefaultSal(assessment_id, defaultSal);
 
 
             _standardsBusiness.PersistSelectedStandards(assessment_id, null);
@@ -216,6 +222,18 @@ namespace CSETWebCore.Business.Assessment
                 x.lastName = result.LastName;
             });
 
+            // Batch-fetch JSON_UPLOADED flags for all assessments in one query
+            var assessmentIds = list.Select(x => x.AssessmentId).ToList();
+            var jsonUploadedMap = _context.DETAILS_DEMOGRAPHICS
+                .AsNoTracking()
+                .Where(x => assessmentIds.Contains(x.Assessment_Id) && x.DataItemName == "JSON_UPLOADED")
+                .ToDictionary(x => x.Assessment_Id, x => x.BoolValue ?? false);
+
+            list.ForEach(x =>
+            {
+                x.JsonUploaded = jsonUploadedMap.TryGetValue(x.AssessmentId, out bool val) ? val : false;
+            });
+
             return list;
         }
 
@@ -266,18 +284,25 @@ namespace CSETWebCore.Business.Assessment
             return list;
         }
 
-
         /// <summary>
-        /// Returns a collection of Assessment objects that are connected to the specified user.
+        /// Returns a collection of answer counts for a user's assessments.
         /// </summary>
         /// <param name="userId"></param>
         /// <returns></returns>
-        public IEnumerable<usp_Assessments_Completion_For_UserResult> GetAssessmentsCompletionForUser(int userId)
+        public CompletionCounts GetAssessmentCompletion(int assessmentId)
         {
-            List<usp_Assessments_Completion_For_UserResult> list = new List<usp_Assessments_Completion_For_UserResult>();
-            list = _context.usp_AssessmentsCompletionForUser(userId).ToList();
+            return new CompletionCounter(_context).GetAssessmentCompletion(assessmentId);
+        }
 
-            return list;
+
+        /// <summary>
+        /// Returns a collection of answer counts for a user's assessments.
+        /// </summary>
+        /// <param name="userId"></param>
+        /// <returns></returns>
+        public IEnumerable<CompletionCounts> GetAssessmentsCompletionForUser(int userId)
+        {
+            return new CompletionCounter(_context).GetAssessmentsCompletionForUser(userId);
         }
 
 
@@ -286,36 +311,9 @@ namespace CSETWebCore.Business.Assessment
         /// </summary>
         /// <param name="userId"></param>
         /// <returns></returns>
-        public IEnumerable<usp_Assessments_Completion_For_UserResult> GetAssessmentsCompletionForAccessKey(string accessKey)
+        public IEnumerable<CompletionCounts> GetAssessmentsCompletionForAccessKey(string accessKey)
         {
-            List<usp_Assessments_Completion_For_UserResult> list = new List<usp_Assessments_Completion_For_UserResult>();
-            list = _context.usp_AssessmentsCompletionForAccessKey(accessKey).ToList();
-
-            return list;
-        }
-
-        public AggregationAssessment GetAggregationAssessmentDetail(int assessmentId)
-        {
-            AggregationAssessment aggregation = new AggregationAssessment();
-
-            var query = from aa in _context.ASSESSMENTS
-                        where aa.Assessment_Id == assessmentId
-                        select aa;
-
-            var result = query.ToList().FirstOrDefault();
-            if (result != null)
-            {
-                aggregation.Assessment = new ASSESSMENTS();
-                aggregation.Assessment = result;
-                aggregation.Answers = _context.ANSWER.Where(x => x.Assessment_Id == assessmentId).ToList();
-                aggregation.Demographics = _context.DEMOGRAPHICS.FirstOrDefault(x => x.Assessment_Id == assessmentId);
-                aggregation.Documents = _context.DOCUMENT_FILE.Where(x => x.Assessment_Id == assessmentId).ToList();
-                aggregation.Findings = (from a in aggregation.Answers
-                                        join f in _context.FINDING on a.Answer_Id equals f.Answer_Id
-                                        select f).ToList();
-
-            }
-            return aggregation;
+            return new CompletionCounter(_context).GetAssessmentsCompletionForAccessKey(accessKey);
         }
 
 
@@ -379,6 +377,7 @@ namespace CSETWebCore.Business.Assessment
 
         }
 
+
         /// <summary>
         /// Returns the details for the specified Assessments given a GUID.
         /// Returns null if no assessment with the provided GUID exists.
@@ -396,6 +395,7 @@ namespace CSETWebCore.Business.Assessment
 
             return GetAssessmentDetail(assessment.Assessment_Id);
         }
+
 
         /// <summary>
         /// Returns the details for the specified Assessment.
@@ -440,6 +440,9 @@ namespace CSETWebCore.Business.Assessment
                 assessment.is_PCII = result.aa.Is_PCII;
                 assessment.PciiNumber = result.aa.PCII_Number;
                 assessment.IseSubmitted = result.ii.Ise_Submitted;
+                assessment.AssessorMode = result.aa.AssessorMode;
+                assessment.Done = result.aa.Done;
+
 
                 assessment.CreatorName = new User.UserBusiness(_context, null)
                     .GetUserDetail((int)assessment.CreatorId)?.FullName;
@@ -463,14 +466,7 @@ namespace CSETWebCore.Business.Assessment
                 // set workflow for legacy assessments
                 if (string.IsNullOrEmpty(assessment.Workflow))
                 {
-                    if (result.ii.IsAcetOnly ?? false)
-                    {
-                        assessment.Workflow = "ACET";
-                    }
-                    else
-                    {
-                        assessment.Workflow = "BASE";
-                    }
+                    assessment.Workflow = "BASE";
                 }
 
                 assessment.Origin = result.ii.Origin;
@@ -505,34 +501,44 @@ namespace CSETWebCore.Business.Assessment
                 }
 
 
-                // Some demographics
-                var d1 = new Demographic.DemographicBusiness(_context, _assessmentUtil);
-                var d1Sector = d1.GetDemographics(assessmentId).SectorId;
-                assessment.SectorId = d1Sector;
 
-                var d2 = new Demographic.DemographicExtBusiness(_context);
-                var d2Sector  = (int?)d2.GetX(assessmentId, "SECTOR");
-                if (d2Sector != null)
+                // update sector if need be
+                var sectorUp = new SectorUpgradePpd21(_context);
+                var newSectorInfo = sectorUp.UpgradeSector(assessmentId);
+
+
+                // Some demographics
+                var d1 = new DemographicBusiness(_context, _assessmentUtil);
+                var d1Demographics = d1.GetDemographics(assessmentId);
+
+                assessment.SectorSubsectors = d1Demographics.SectorSubsectors;
+
+
+                // facilitator
+                assessment.FacilitatorName = assessment.CreatorName;
+
+
+                if (d1Demographics != null)
                 {
-                    assessment.SectorId = d2Sector;
+                    var acFacilitator = _context.ASSESSMENT_CONTACTS.FirstOrDefault(x => x.Assessment_Contact_Id == d1Demographics.FacilitatorId);
+                    if (acFacilitator != null)
+                    {
+                        var userFacilitator = _context.USERS.FirstOrDefault(x => x.UserId == acFacilitator.UserId);
+                        if (userFacilitator != null)
+                        {
+
+                            assessment.FacilitatorName = $"{userFacilitator.FirstName} {userFacilitator.LastName}".Trim();
+                        }
+                    }
                 }
 
-
-                bool defaultAcet = (app_code == "ACET");
-                assessment.IsAcetOnly = result.ii.IsAcetOnly != null ? result.ii.IsAcetOnly : defaultAcet;
 
                 assessment.BaselineAssessmentId = result.ii.Baseline_Assessment_Id;
                 if (assessment.BaselineAssessmentId != null)
                 {
                     var baseInfo = _context.INFORMATION.FirstOrDefault(x => x.Id == assessment.BaselineAssessmentId);
-                    assessment.BaselineAssessmentName = baseInfo.Assessment_Name;
+                    assessment.BaselineAssessmentName = baseInfo?.Assessment_Name;
                 }
-
-
-                // ACET-specific fields
-                assessment.Charter = string.IsNullOrEmpty(result.aa.Charter) ? "" : result.aa.Charter;
-                assessment.CreditUnion = result.aa.CreditUnionName;
-                assessment.Assets = result.aa.Assets != null ? long.Parse(result.aa.Assets) : 0;
 
 
                 // Fields located on the Overview page
@@ -657,6 +663,8 @@ namespace CSETWebCore.Business.Assessment
         {
             string app_code = _tokenManager.Payload(Constants.Constants.Token_Scope);
 
+            var extBiz = new DemographicExtBusiness(_context);
+
             // Add or update the ASSESSMENTS record
             var dbAssessment = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
 
@@ -668,7 +676,7 @@ namespace CSETWebCore.Business.Assessment
                 {
                     dbAssessment.Assessment_GUID = assessment.AssessmentGuid;
                 }
-                else 
+                else
                 {
                     dbAssessment.Assessment_GUID = Guid.NewGuid();
                 }
@@ -697,6 +705,7 @@ namespace CSETWebCore.Business.Assessment
             dbAssessment.AnalyzeDiagram = false;
             dbAssessment.PCII_Number = assessment.PciiNumber;
             dbAssessment.Is_PCII = assessment.is_PCII;
+            dbAssessment.AssessorMode = assessment.AssessorMode;
 
             _context.ASSESSMENTS.Update(dbAssessment);
             _context.SaveChanges();
@@ -718,14 +727,17 @@ namespace CSETWebCore.Business.Assessment
 
             // add or update the INFORMATION record
             dbInformation.Assessment_Name = assessment.AssessmentName;
+
+            // keep ORG-NAME in sync with FacilityName
             dbInformation.Facility_Name = assessment.FacilityName;
+            extBiz.SaveX(assessmentId, "ORG-NAME", dbInformation.Facility_Name);
+
             dbInformation.City_Or_Site_Name = assessment.CityOrSiteName;
             dbInformation.State_Province_Or_Region = assessment.StateProvRegion;
             dbInformation.Postal_Code = assessment.PostalCode;
             dbInformation.Executive_Summary = assessment.ExecutiveSummary;
             dbInformation.Assessment_Description = assessment.AssessmentDescription;
             dbInformation.Additional_Notes_And_Comments = assessment.AdditionalNotesAndComments;
-            dbInformation.IsAcetOnly = assessment.IsAcetOnly;
             dbInformation.Workflow = assessment.Workflow;
             dbInformation.Origin = assessment.Origin;
             dbInformation.Region_Code = assessment.RegionCode;
@@ -733,6 +745,7 @@ namespace CSETWebCore.Business.Assessment
 
             _context.INFORMATION.Update(dbInformation);
             _context.SaveChanges();
+
 
 
             // persist maturity data
@@ -748,7 +761,7 @@ namespace CSETWebCore.Business.Assessment
             // No user is null here if accesskey login is used
             if (user != null)
             {
-                AssessmentNaming.ProcessName(_context, user.UserId, assessmentId);
+                AssessmentNaming.ProcessName(_context, assessmentId);
             }
             _assessmentUtil.TouchAssessment(assessmentId);
 
@@ -756,33 +769,30 @@ namespace CSETWebCore.Business.Assessment
         }
 
 
-
-
         /// <summary>
         /// Get all organization types
         /// </summary>
         /// <param></param>
         /// <returns></returns>
-        public List<DEMOGRAPHICS_ORGANIZATION_TYPE> GetOrganizationTypes()
+        public List<DetailsDemographicsOptionsDTO> GetOrganizationTypes()
         {
-            var list = new List<DEMOGRAPHICS_ORGANIZATION_TYPE>();
-            list = _context.DEMOGRAPHICS_ORGANIZATION_TYPE.ToList();
+            List<DETAILS_DEMOGRAPHICS_OPTIONS> orgTypes = _context.DETAILS_DEMOGRAPHICS_OPTIONS.Where(x => x.DataItemName == "ORG-TYPE").ToList();
 
             var lang = _tokenManager.GetCurrentLanguage();
             if (lang != "en")
             {
-                list.ForEach(x =>
+                orgTypes.ForEach(x =>
                 {
-                    var val = _overlay.GetValue("DEMOGRAPHICS_ORGANIZATION_TYPE", x.OrganizationTypeId.ToString(), lang)?.Value;
+                    var val = _overlay.GetValue("DEMOGRAPHICS_ORGANIZATION_TYPE", x.OptionValue.ToString(), lang)?.Value;
                     if (val != null)
                     {
-                        x.OrganizationType = val;
+                        x.OptionText = val;
                     }
                 });
             }
-
-            return list;
+            return (orgTypes.OrderBy(a => a.Sequence).Select(a => new DetailsDemographicsOptionsDTO() { Text = a.OptionText, Id = a.OptionValue })).ToList();
         }
+
 
         /// <summary>
         /// Returns a boolean indicating if the current User is attached to the specified Assessment.
@@ -800,15 +810,6 @@ namespace CSETWebCore.Business.Assessment
             return (countAC > 0);
         }
 
-        /// <summary>
-        /// Get assessment from given assessment Id
-        /// </summary>
-        /// <param name="assessmentId"></param>
-        /// <returns></returns>
-        public ASSESSMENTS GetAssessmentById(int assessmentId)
-        {
-            return _context.ASSESSMENTS.FirstOrDefault(a => a.Assessment_Id == assessmentId);
-        }
 
         /// <summary>
         /// Sets the assessment type title and description.
@@ -861,7 +862,7 @@ namespace CSETWebCore.Business.Assessment
                 // Use shorter names on assessments with multiple types.
                 assessment.TypeTitle += ", " + assessment.MaturityModel?.ModelTitle;
 
-                var modelObject = _overlay.GetJObject("MATURITY_MODELS", "maturity_model_id", (assessment.MaturityModel.ModelId).ToString(), lang);
+                var modelObject = _overlay.GetJObject("MATURITY_MODELS", "maturity_model_id", (assessment.MaturityModel?.ModelId).ToString(), lang);
                 if (modelObject != null)
                 {
                     assessment.TypeTitle = modelObject.Value<string>("model_title");
@@ -915,11 +916,13 @@ namespace CSETWebCore.Business.Assessment
             return processedSets;
         }
 
+
         public class SetInfo
         {
             public string FullName { get; set; }
             public string ShortName { get; set; }
         }
+
 
         public IList<string> GetNames(int id1, int id2, int? id3, int? id4, int? id5, int? id6, int? id7, int? id8, int? id9, int? id10)
         {
@@ -963,6 +966,17 @@ namespace CSETWebCore.Business.Assessment
 
 
         /// <summary>
+        /// Gets the userID that created the current assessment  
+        /// </summary>
+        /// <returns>userID</returns>
+        public int? GetAssessmentCreator(int assessmentId)
+        {
+            var assessment = _context.ASSESSMENTS.FirstOrDefault(x => x.Assessment_Id == assessmentId);
+            return assessment?.AssessmentCreatorId;
+        }
+
+
+        /// <summary>
         /// Persists OTHER-REMARKS.
         /// </summary>
         /// <param name="remark"></param>
@@ -985,6 +999,7 @@ namespace CSETWebCore.Business.Assessment
             _context.SaveChanges();
         }
 
+
         public void clearFirstTime(int userid, int assessment_id)
         {
             var us = _context.USERS.Where(x => x.UserId == userid).FirstOrDefault();
@@ -995,10 +1010,6 @@ namespace CSETWebCore.Business.Assessment
             }
         }
 
-        public void MoveHydroActionsOutOfIseActions()
-        {
-            _utilities.MoveActionItemsFrom_IseActions_To_HydroData(_context);
-        }
 
         public IEnumerable<MergeObservation> GetAssessmentObservations(int id1, int id2, int? id3, int? id4, int? id5, int? id6, int? id7, int? id8, int? id9, int? id10)
         {
@@ -1049,6 +1060,7 @@ namespace CSETWebCore.Business.Assessment
             return observationsPerAssessment;
         }
 
+
         public IEnumerable<MergeDocuments> GetAssessmentDocuments(int id1, int id2, int? id3, int? id4, int? id5, int? id6, int? id7, int? id8, int? id9, int? id10)
         {
             int?[] myArray = new int?[]
@@ -1070,7 +1082,7 @@ namespace CSETWebCore.Business.Assessment
             {
                 var results = (from a in _context.ANSWER
                                join da in _context.DOCUMENT_ANSWERS on a.Answer_Id equals da.Answer_Id
-                               join f in _context.DOCUMENT_FILE on da.Document_Id  equals f.Document_Id
+                               join f in _context.DOCUMENT_FILE on da.Document_Id equals f.Document_Id
                                where a.Assessment_Id == assessId
                                select new { a, da, f }).ToList();
 
@@ -1085,7 +1097,7 @@ namespace CSETWebCore.Business.Assessment
                     document.Title = pair.f.Title;
                     document.Answer_Id = pair.da.Answer_Id;
                     document.Question_Id = pair.a.Question_Or_Requirement_Id;
-                    
+
                     documentList.Add(document);
                 }
 
@@ -1093,6 +1105,232 @@ namespace CSETWebCore.Business.Assessment
             }
 
             return documentsPerAssessment;
+        }
+
+
+        /// <summary>
+        /// Creates a new set of answers based on the original assessment's answers
+        /// and a mapping defined in App_Data/AssessmentConversion
+        /// </summary>
+        /// <param name="assessment_id">The new assessment's ID</param>
+        /// <param name="original_id">The old 'source' assessment's ID</param>
+        /// <param name="targetAssessment">The model name being converted to</param>
+        public void ConvertAssessment(int assessment_id, int original_id, string targetAssessment)
+        {
+            targetAssessment = Utilities.SanitizeAgainstPathTraversal(targetAssessment);
+
+            try
+            {
+                var amm = _context.AVAILABLE_MATURITY_MODELS.Where(x => x.Assessment_Id == original_id).FirstOrDefault();
+                if (amm == null)
+                {
+                    return;
+                }
+
+                var oldModel = _context.MATURITY_MODELS.Where(x => x.Maturity_Model_Id == amm.model_id).FirstOrDefault();
+
+
+                ConvertContacts(assessment_id, original_id);
+                JArray questionIds = null;
+
+                var rh = new ResourceHelper();
+                var json = rh.GetCopiedResource(System.IO.Path.Combine("app_data", "AssessmentConversion",
+                    $"{oldModel.Model_Name}-{targetAssessment}.json"));
+
+                if (json == null)
+                {
+                    return;
+                }
+
+                questionIds = JsonConvert.DeserializeObject<JArray>(json);
+
+                foreach (var row in questionIds)
+                {
+                    var originalQuestionId = Convert.ToInt32(row.SelectToken("original").ToString());
+                    var newQuestionId = Convert.ToInt32(row.SelectToken("new").ToString());
+
+                    var original_record = _context.ANSWER
+                        .Where(x => x.Assessment_Id == original_id &&
+                                    x.Question_Or_Requirement_Id == originalQuestionId)
+                        .FirstOrDefault();
+
+                    if (original_record == null || original_record.Answer_Text == "U")
+                    {
+                        continue;
+                    }
+
+                    var answer = new Answer()
+                    {
+                        QuestionId = newQuestionId,
+                        QuestionNumber = original_record.Question_Number.ToString(),
+                        OptionId = original_record.Mat_Option_Id,
+                        AnswerText = original_record.Answer_Text,
+                        AltAnswerText = original_record.Alternate_Justification,
+                        FreeResponseAnswer = original_record.Free_Response_Answer,
+                        Feedback = original_record.FeedBack,
+                        MarkForReview = original_record.Mark_For_Review ?? false,
+                        ComponentGuid = original_record.Component_Guid,
+                        Reviewed = original_record.Reviewed,
+                        QuestionType = original_record.Question_Type,
+                        Is_Maturity = original_record.Is_Maturity ?? true,
+                        Comment = original_record.Comment
+                    };
+
+
+                    var mb = new MaturityBusiness(_context, _assessmentUtil);
+                    mb.StoreAnswer(assessment_id, answer);
+
+                    var newAnswer = _context.ANSWER
+                        .Where(x => x.Assessment_Id == assessment_id &&
+                                    x.Question_Or_Requirement_Id == newQuestionId)
+                        .FirstOrDefault();
+
+                    ConvertFindings(original_record.Answer_Id, newAnswer.Answer_Id, assessment_id);
+                    ConvertDocuments(original_record.Answer_Id, newAnswer.Answer_Id);
+                }
+            }
+            catch (Exception exc)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Error($"... {exc}");
+            }
+        }
+
+        public void ConvertFindings(int originalAnswerId, int answerId, int assessmentId)
+        {
+            var originalObservationList = _context.FINDING.Where(x => x.Answer_Id == originalAnswerId).ToList();
+
+            foreach (var finding in originalObservationList)
+            {
+                var newFinding = new FINDING()
+                {
+                    Answer_Id = answerId,
+                    Summary = finding.Summary,
+                    Impact = finding.Impact,
+                    Issue = finding.Issue,
+                    Recommendations = finding.Recommendations,
+                    Vulnerabilities = finding.Vulnerabilities,
+                    Resolution_Date = finding.Resolution_Date,
+                    Title = finding.Title,
+                    Type = finding.Type,
+                    Risk_Area = finding.Risk_Area,
+                    Sub_Risk = finding.Sub_Risk,
+                    Description = finding.Description,
+                    Citations = finding.Citations,
+                    ActionItems = finding.ActionItems,
+                    Supp_Guidance = finding.Supp_Guidance
+                };
+                _context.FINDING.Add(newFinding);
+                _context.SaveChanges();
+
+                var findingId = newFinding.Finding_Id;
+                ConvertFindingContacts(finding.Finding_Id, findingId, assessmentId);
+            }
+        }
+
+        public void ConvertFindingContacts(int originalFindingId, int newFindingId, int assessmentId)
+        {
+            var originalObservationContacts = _context.FINDING_CONTACT.Where(x => x.Finding_Id == originalFindingId).ToList();
+
+            if (originalObservationContacts.Any())
+            {
+                foreach (var findingContact in originalObservationContacts)
+                {
+                    var assessmentContact = _context.ASSESSMENT_CONTACTS.Where(x => x.Assessment_Contact_Id == findingContact.Assessment_Contact_Id).FirstOrDefault();
+                    var newAssessmentContact = _context.ASSESSMENT_CONTACTS.Where(x => x.UserId == assessmentContact.UserId && x.Assessment_Id == assessmentId).FirstOrDefault();
+                    _context.FINDING_CONTACT.Add(new FINDING_CONTACT()
+                    {
+                        Finding_Id = newFindingId,
+                        Assessment_Contact_Id = newAssessmentContact.Assessment_Contact_Id
+                    });
+                }
+            }
+        }
+
+        public void ConvertDocuments(int originalAnswerId, int answerId)
+        {
+            var documentRecord = _context.DOCUMENT_ANSWERS.Where(x => x.Answer_Id == originalAnswerId).ToList();
+            foreach (var document in documentRecord)
+            {
+                _context.DOCUMENT_ANSWERS.Add(new DOCUMENT_ANSWERS()
+                {
+                    Document_Id = document.Document_Id,
+                    Answer_Id = answerId
+                });
+                _context.SaveChanges();
+            }
+        }
+
+        public void ConvertContacts(int assessmentId, int originalId)
+        {
+            //Grab contact record from auto generated new assessment contact 
+            var contactRecord = _context.ASSESSMENT_CONTACTS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
+            //Grab original contacts for assessment 
+            var originalContactRecord = _context.ASSESSMENT_CONTACTS.Where(x => x.Assessment_Id == originalId).ToList();
+            foreach (var contact in originalContactRecord)
+            {
+                if (contact.UserId != contactRecord.UserId)
+                {
+                    _context.ASSESSMENT_CONTACTS.Add(new ASSESSMENT_CONTACTS()
+                    {
+                        FirstName = contact.FirstName,
+                        LastName = contact.LastName,
+                        PrimaryEmail = contact.PrimaryEmail,
+                        Assessment_Id = assessmentId,
+                        AssessmentRoleId = contact.AssessmentRoleId,
+                        Title = contact.Title,
+                        Phone = contact.Phone,
+                        Cell_Phone = contact.Cell_Phone,
+                        Reports_To = contact.Reports_To,
+                        Organization_Name = contact.Organization_Name,
+                        Site_Name = contact.Site_Name,
+                        Emergency_Communications_Protocol = contact.Emergency_Communications_Protocol,
+                        Is_Site_Participant = contact.Is_Site_Participant,
+                        Is_Primary_POC = contact.Is_Primary_POC,
+                        Last_Q_Answered = contact.Last_Q_Answered,
+                        UserId = contact.UserId,
+                        Invited = contact.Invited
+                    });
+                    _context.SaveChanges();
+                }
+            }
+        }
+
+
+        public void SetAssessorMode(int assessmentId, string mode)
+        {
+            var assessment = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
+            assessment.AssessorMode = Convert.ToBoolean(mode);
+            _context.SaveChanges();
+
+            if (assessment.AssessorMode)
+            {
+                AssessmentNaming.ProcessName(_context, assessment.Assessment_Id);
+            }
+        }
+
+
+        public void SetAssessmentDone(int assessmentId, bool isDone)
+        {
+            var assessment = _context.ASSESSMENTS.Where(x => x.Assessment_Id == assessmentId).FirstOrDefault();
+            assessment.Done = isDone;
+            _context.SaveChanges();
+        }
+
+
+        public void SetAssessmentFavorite(int assessmentId, bool isFavorite)
+        {
+            int currentUserId = _tokenManager.GetUserId() ?? throw new UnauthorizedAccessException("User ID not found in token");
+
+            var userAssessment = _context.ASSESSMENT_CONTACTS
+                .FirstOrDefault(ac => ac.Assessment_Id == assessmentId && ac.UserId == currentUserId);
+
+            if (userAssessment == null)
+            {
+                throw new ArgumentException($"User {currentUserId} is not associated with assessment {assessmentId}");
+            }
+
+            userAssessment.Favorite = isFavorite ? true : false;
+            _context.SaveChanges();
         }
     }
 }

@@ -1,15 +1,15 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
+using CSETWebCore.Business.Assessment;
 using CSETWebCore.Business.Authorization;
-using CSETWebCore.Business.Observations;
 using CSETWebCore.Business.Maturity;
 using CSETWebCore.Business.Question;
 using CSETWebCore.DataLayer.Model;
-using CSETWebCore.Interfaces.AdminTab;
+using CSETWebCore.Helpers;
 using CSETWebCore.Interfaces.Common;
 using CSETWebCore.Interfaces.Contact;
 using CSETWebCore.Interfaces.Document;
@@ -17,18 +17,14 @@ using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Notification;
 using CSETWebCore.Interfaces.Question;
 using CSETWebCore.Interfaces.User;
+using CSETWebCore.Interfaces.Assessment;
 using CSETWebCore.Model.Question;
-using CSETWebCore.Model.Observations;
-using CSETWebCore.Business.Assessment;
 using Microsoft.AspNetCore.Mvc;
-using Nelibur.ObjectMapper;
+using NLog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CSETWebCore.Business.Malcolm;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-using CSETWebCore.Helpers;
-using CSETWebCore.Business.Contact;
+using System.Threading.Tasks;
 
 namespace CSETWebCore.Api.Controllers
 {
@@ -39,13 +35,14 @@ namespace CSETWebCore.Api.Controllers
         private readonly ITokenManager _token;
         private readonly INotificationBusiness _notification;
         private readonly IAssessmentUtil _assessmentUtil;
+        private readonly IAssessmentBusiness _assessmentBusiness;
         private readonly IContactBusiness _contact;
         private readonly IUserBusiness _user;
         private readonly IDocumentBusiness _document;
         private readonly IHtmlFromXamlConverter _htmlConverter;
         private readonly IQuestionRequirementManager _questionRequirement;
-        private readonly IAdminTabBusiness _adminTabBusiness;
         private readonly CSETContext _context;
+        private readonly Hooks _hooks;
 
 
 
@@ -53,19 +50,20 @@ namespace CSETWebCore.Api.Controllers
         /// 
         /// </summary>
         public QuestionsController(ITokenManager token, INotificationBusiness notification,
-            IAssessmentUtil assessmentUtil, IContactBusiness contact, IDocumentBusiness document, IHtmlFromXamlConverter htmlConverter, IQuestionRequirementManager questionRequirement,
-            IAdminTabBusiness adminTabBusiness, IUserBusiness user, CSETContext context)
+            IAssessmentUtil assessmentUtil, IAssessmentBusiness assessmentBusiness, IContactBusiness contact, IDocumentBusiness document, IHtmlFromXamlConverter htmlConverter, IQuestionRequirementManager questionRequirement,
+            IUserBusiness user, CSETContext context, Hooks hooks)
         {
             _token = token;
             _context = context;
+            _hooks = hooks;
             _notification = notification;
             _assessmentUtil = assessmentUtil;
+            _assessmentBusiness = assessmentBusiness;
             _contact = contact;
             _user = user;
             _document = document;
             _htmlConverter = htmlConverter;
             _questionRequirement = questionRequirement;
-            _adminTabBusiness = adminTabBusiness;
         }
 
 
@@ -79,26 +77,34 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/QuestionList")]
         public IActionResult GetList([FromQuery] string group)
         {
-            if (group == null)
+            try
             {
-                group = "*";
+                if (group == null)
+                {
+                    group = "*";
+                }
+
+                int assessmentId = _token.AssessmentForUser();
+                string applicationMode = GetApplicationMode(assessmentId);
+
+
+                if (applicationMode.ToLower().StartsWith("questions"))
+                {
+                    var qb = new QuestionBusiness(_token, _document, _htmlConverter, _questionRequirement, _assessmentUtil, _context);
+                    QuestionResponse resp = qb.GetQuestionList(group);
+                    return Ok(resp);
+                }
+                else
+                {
+                    var rb = new RequirementBusiness(_assessmentUtil, _questionRequirement, _context, _token);
+                    QuestionResponse resp = rb.GetRequirementsList();
+                    return Ok(resp);
+                }
             }
-
-            int assessmentId = _token.AssessmentForUser();
-            string applicationMode = GetApplicationMode(assessmentId);
-
-
-            if (applicationMode.ToLower().StartsWith("questions"))
+            catch (Exception exc)
             {
-                var qb = new QuestionBusiness(_token, _document, _htmlConverter, _questionRequirement, _assessmentUtil, _context);
-                QuestionResponse resp = qb.GetQuestionList(group);
-                return Ok(resp);
-            }
-            else
-            {
-                var rb = new RequirementBusiness(_assessmentUtil, _questionRequirement, _context, _token);
-                QuestionResponse resp = rb.GetRequirementsList();
-                return Ok(resp);
+                LogManager.GetCurrentClassLogger().Error(exc);
+                return BadRequest(exc.Message);
             }
         }
 
@@ -108,16 +114,21 @@ namespace CSETWebCore.Api.Controllers
         /// </summary>
         [HttpGet]
         [Route("api/ComponentQuestionList")]
-        public IActionResult GetComponentQuestionsList([FromQuery] string skin, string group)
+        public async Task<IActionResult> GetComponentQuestionsList()
         {
-            if (skin == "RENEW")
+            try
             {
-                new MalcolmBusiness(_context).VerificationAndValidation(_token.AssessmentForUser());
-            }
-            var manager = new ComponentQuestionBusiness(_context, _assessmentUtil, _token, _questionRequirement);
-            QuestionResponse resp = manager.GetResponse();
+                var manager = new ComponentQuestionBusiness(_context, _assessmentUtil, _token, _questionRequirement);
+                QuestionResponse resp = await manager.GetResponseAsync();
 
-            return Ok(resp);
+                return Ok(resp);
+            }
+            catch (Exception exc)
+            {
+                LogManager.GetCurrentClassLogger().Error(exc);
+                return BadRequest(exc.Message);
+            }
+
         }
 
 
@@ -135,29 +146,19 @@ namespace CSETWebCore.Api.Controllers
 
         }
 
-        /// <summary>
-        ///
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/GetChildAnswers")]
-        public IList<GetChildrenAnswersResult> GetChildAnswers([FromQuery] int parentId, [FromQuery] int assessId)
-        {
-            return _context.Get_Children_Answers(parentId, assessId);
-        }
 
         /// <summary>
         ///
         /// </summary>
         /// <returns></returns>
         [HttpGet]
-        [Route("api/GetActionItems")]
-        public IList<ActionItems> GetActionItems([FromQuery] int parentId, [FromQuery] int finding_id)
+        [Route("api/GetChildAnswers")]
+        public IList<GetChildrenAnswersResult> GetChildAnswers([FromQuery] int parentId)
         {
-            int assessId = _token.AssessmentForUser();
-            ObservationsManager fm = new ObservationsManager(_context, assessId);
-            return fm.GetActionItems(parentId, finding_id);
+            int assessmentId = _token.AssessmentForUser();
+            return _context.Get_Children_Answers(parentId, assessmentId);
         }
+
 
         /// <summary>
         /// Sets the application mode to be question or requirements based.
@@ -167,8 +168,20 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/SetMode")]
         public IActionResult SetMode([FromQuery] string mode)
         {
-            _questionRequirement.InitializeManager(_token.AssessmentForUser());
+            int assessmentId = _token.AssessmentForUser();
+            _questionRequirement.InitializeManager(assessmentId);
             _questionRequirement.SetApplicationMode(mode);
+            CompletionCounts stats = _hooks.HookQuestionsModeChanged(assessmentId);
+            if (stats != null)
+            {
+                return Ok(new
+                {
+                    CompletedCount = stats.CompletedCount,
+                    TotalMaturityQuestionsCount = stats.TotalMaturityQuestionsCount ?? 0,
+                    TotalDiagramQuestionsCount = stats.TotalDiagramQuestionsCount ?? 0,
+                    TotalStandardQuestionsCount = stats.TotalStandardQuestionsCount ?? 0
+                });
+            }
             return Ok();
         }
 
@@ -215,7 +228,6 @@ namespace CSETWebCore.Api.Controllers
         }
 
 
-
         /// <summary>
         /// Persists an answer.  This includes Y/N/NA/A as well as comments and alt text.
         /// </summary>
@@ -225,7 +237,12 @@ namespace CSETWebCore.Api.Controllers
         {
             int assessmentId = _token.AssessmentForUser();
 
-            var mb = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
+            var response = new AnswerQuestionResponse
+            {
+                AnswerId = 0,
+                DetailsChanged = false
+            };
+
 
             if (answer == null)
             {
@@ -240,40 +257,73 @@ namespace CSETWebCore.Api.Controllers
                     answer.QuestionType = "Maturity";
                 if (answer.Is_Requirement)
                     answer.QuestionType = "Requirement";
-                if (!answer.Is_Requirement && !answer.Is_Maturity && !answer.Is_Component)
+                if (answer.Is_Question)
                     answer.QuestionType = "Question";
             }
 
 
-            // Save the last answered question
+            // Remember the last-answered question
             var lah = new LastAnsweredHelper(_context);
             lah.Save(assessmentId, _token.GetCurrentUserId(), answer);
-
-
 
             if (answer.Is_Component)
             {
                 var cb = new ComponentQuestionBusiness(_context, _assessmentUtil, _token, _questionRequirement);
-                return Ok(cb.StoreAnswer(answer));
+                var savedComponentAnswer = cb.StoreAnswer(answer);
+
+                _hooks.HookQuestionAnswered(savedComponentAnswer);
+
+                response.AnswerId = (int)savedComponentAnswer.AnswerId;
             }
+
 
             if (answer.Is_Requirement)
             {
                 var rb = new RequirementBusiness(_assessmentUtil, _questionRequirement, _context, _token);
-                return Ok(rb.StoreAnswer(answer));
+                var savedRequirementAnswer = rb.StoreAnswer(answer);
+
+                _hooks.HookQuestionAnswered(savedRequirementAnswer);
+
+
+                response.AnswerId = (int)savedRequirementAnswer.AnswerId;
             }
+
 
             if (answer.Is_Maturity)
             {
-                return Ok(mb.StoreAnswer(assessmentId, answer));
+                var mb = new MaturityBusiness(_context, _assessmentUtil);
+                var savedMaturityAnswer = mb.StoreAnswer(assessmentId, answer);
+
+                var detailsChanged = _hooks.HookQuestionAnswered(savedMaturityAnswer);
+
+
+                response.AnswerId = (int)savedMaturityAnswer.AnswerId;
+                response.DetailsChanged = detailsChanged;
             }
 
-            var qb = new QuestionBusiness(_token, _document, _htmlConverter, _questionRequirement, _assessmentUtil, _context);
-            return Ok(qb.StoreAnswer(answer));
+
+            if (answer.QuestionType == "Question")
+            {
+                var qb = new QuestionBusiness(_token, _document, _htmlConverter, _questionRequirement, _assessmentUtil, _context);
+                var savedQuestionAnswer = qb.StoreAnswer(answer);
+
+                _hooks.HookQuestionAnswered(savedQuestionAnswer);
+
+                response.AnswerId = (int)savedQuestionAnswer.AnswerId;
+            }
+
+
+            CompletionCounts stats = new CompletionCounter(_context).Count(assessmentId);
+            if (stats != null)
+            {
+                response.CompletedCount = stats.CompletedCount;
+                response.TotalMaturityQuestionsCount = stats.TotalMaturityQuestionsCount ?? 0;
+                response.TotalDiagramQuestionsCount = stats.TotalDiagramQuestionsCount ?? 0;
+                response.TotalStandardQuestionsCount = stats.TotalStandardQuestionsCount ?? 0;
+            }
+
+            return Ok(response);
         }
-
-
-
 
 
         /// <summary>
@@ -327,37 +377,7 @@ namespace CSETWebCore.Api.Controllers
                 return Ok(score);
             }
 
-            return Ok();
-        }
-
-        /// <summary>
-        /// Persists multiple (all) assessment answers at once
-        /// during the ISE assessment merge process. This could probably
-        /// be combined with the above function, but I don't have the time
-        /// to do so currently
-        /// </summary>
-        [HttpPost]
-        [Route("api/storeAllAnswers")]
-        public IActionResult StoreAllAnswers([FromBody] List<Answer> answers)
-        {
-            int assessmentId = _token.AssessmentForUser();
-            int? userId = _token.GetCurrentUserId();
-
-            if (answers == null || answers.Count == 0)
-            {
-                return Ok(0);
-            }
-
-            var lah = new LastAnsweredHelper(_context);
-
-            foreach (var answer in answers)
-            {
-                // save the last answered question
-                lah.Save(assessmentId, userId, answer);
-
-                var mb = new MaturityBusiness(_context, _assessmentUtil, _adminTabBusiness);
-                mb.StoreAnswer(assessmentId, answer);
-            }
+            _hooks.HookQuestionAnswered(answers[0]);
 
             return Ok();
         }
@@ -387,180 +407,32 @@ namespace CSETWebCore.Api.Controllers
             int assessmentId = _token.AssessmentForUser();
             _questionRequirement.AssessmentId = assessmentId;
 
+            foreach (var ans in subCatAnswers.Answers)
+            {
+                ans.AssessmentId = assessmentId;
+            }
+
             var qm = new QuestionBusiness(_token, _document, _htmlConverter, _questionRequirement, _assessmentUtil, _context);
             qm.StoreSubcategoryAnswers(subCatAnswers);
-            return Ok();
-        }
 
-
-        /// <summary>
-        /// Note that this only populates the summary/title and finding id. 
-        /// the rest is populated in a seperate call. 
-        /// </summary>
-        /// <param name="Answer_Id"></param>
-        /// <returns></returns>
-        [HttpPost]
-        [Route("api/AnswerAllObservations")]
-        public IActionResult AllObservations([FromQuery] int Answer_Id)
-        {
-            int assessmentId = _token.AssessmentForUser();
-
-            var fm = new ObservationsManager(_context, assessmentId);
-            return Ok(fm.AllObservations(Answer_Id));
-        }
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <returns></returns>
-        [HttpPost]
-        [Route("api/GetObservation")]
-        public IActionResult GetObservation([FromQuery] int answerId, [FromQuery] int observationId, [FromQuery] int questionId, [FromQuery] string questionType)
-        {
-            int assessmentId = _token.AssessmentForUser();
-
-            if (answerId == 0)
+            _hooks.HookQuestionAnswered(subCatAnswers.Answers[0]);
+            CompletionCounts stats = new CompletionCounter(_context).Count(assessmentId);
+            if (stats != null)
             {
-                _questionRequirement.AssessmentId = assessmentId;
-                answerId = _questionRequirement.StoreAnswer(new Answer()
+                return Ok(new
                 {
-                    QuestionId = questionId,
-                    MarkForReview = false,
-                    QuestionType = questionType
+                    CompletedCount = stats.CompletedCount,
+                    TotalMaturityQuestionsCount = stats.TotalMaturityQuestionsCount ?? 0,
+                    TotalDiagramQuestionsCount = stats.TotalDiagramQuestionsCount ?? 0,
+                    TotalStandardQuestionsCount = stats.TotalStandardQuestionsCount ?? 0
                 });
             }
 
-            var fm2 = new ObservationsManager(_context, assessmentId);
-            return Ok(fm2.GetObservation(observationId, answerId));
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <returns></returns>
-        [HttpPost]
-        [Route("api/GetAssessmentObservations")]
-        public IActionResult GetAssessmentObservations()
-        {
-            int assessmentId = _token.AssessmentForUser();
-
-            var result = from finding in _context.FINDING
-                         join answer in _context.ANSWER
-                            on finding.Answer_Id equals answer.Answer_Id
-                         join question in _context.MATURITY_QUESTIONS
-                            on answer.Question_Or_Requirement_Id equals question.Mat_Question_Id
-                         join category in _context.MATURITY_GROUPINGS
-                            on question.Grouping_Id equals category.Grouping_Id
-
-                         // the custom order is 'DOR', 'Examiner Finding', 'Supplemental Guidance', 'Non-reportable', and then in order by question number
-                         where answer.Assessment_Id == assessmentId
-                         orderby finding.Type.StartsWith("Non"), finding.Type.StartsWith("Supplemental"),
-                            finding.Type.StartsWith("Examiner"), finding.Type.StartsWith("DOR"), question.Mat_Question_Id
-                         select new { finding, answer, question, category };
-
-            return Ok(result.ToList());
-        }
-
-
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("api/GetImportance")]
-        public IActionResult GetImportance()
-        {
-            TinyMapper.Bind<IMPORTANCE, Importance>();
-            List<Importance> rlist = new List<Importance>();
-            foreach (IMPORTANCE import in _context.IMPORTANCE)
-            {
-                rlist.Add(TinyMapper.Map<IMPORTANCE, Importance>(import));
-            }
-
-            return Ok(rlist);
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="observationId"></param>
-        [HttpPost]
-        [Route("api/DeleteObservation")]
-        public IActionResult DeleteObservation([FromBody] int observationId)
-        {
-            int assessmentId = _token.AssessmentForUser();
-            var fm = new ObservationsManager(_context, assessmentId);
-
-            var f = fm.GetObservation(observationId);
-            fm.DeleteObservation(f);
             return Ok();
         }
 
 
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="obs"></param>
-        [HttpPost]
-        [Route("api/AnswerSaveObservation")]
-        public IActionResult SaveObservation([FromBody] Observation obs, [FromQuery] bool cancel = false, [FromQuery] bool merge = false)
-        {
-            int assessmentId = _token.AssessmentForUser();
-            var fm = new ObservationsManager(_context, assessmentId);
 
-
-            if (obs.IsObservationEmpty(cancel))
-            {
-                fm.DeleteObservation(obs);
-                return Ok();
-            }
-
-            var id = fm.UpdateObservation(obs, merge);
-
-            return Ok(id);
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        /// <param name="obs"></param>
-        [HttpPost]
-        [Route("api/CopyObservationIntoNewObservation")]
-        public IActionResult CopyObservationIntoNewObservation([FromBody] Observation obs, [FromQuery] bool cancel = false)
-        {
-            int assessmentId = _token.AssessmentForUser();
-            var fm = new ObservationsManager(_context, assessmentId);
-
-            if (obs.IsObservationEmpty(cancel))
-            {
-                fm.DeleteObservation(obs);
-                return Ok();
-            }
-
-            var id = fm.UpdateObservation(obs, false);
-
-            return Ok(id);
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        ///
-        [HttpPost]
-        [Route("api/SaveIssueOverrideText")]
-        public IActionResult SaveOverrideIssueText([FromBody] ActionItemTextUpdate item)
-        {
-            int assessmentId = _token.AssessmentForUser();
-            var fm = new ObservationsManager(_context, assessmentId);
-            fm.UpdateIssues(item);
-            return Ok();
-        }
 
 
         /// <summary>
@@ -594,8 +466,10 @@ namespace CSETWebCore.Api.Controllers
             string applicationMode = GetApplicationMode(assessmentId);
 
             var manager = new ComponentQuestionBusiness(_context, _assessmentUtil, _token, _questionRequirement);
+
             Guid g = new Guid(guid);
             manager.HandleGuid(g, ShouldSave);
+
             return Ok();
         }
 
@@ -613,6 +487,20 @@ namespace CSETWebCore.Api.Controllers
             return Ok();
         }
 
+        /// <summary>
+        /// Changes if document is Globally accessible
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="isShared"></param>
+        /// <returns></returns>
+        [HttpPost]
+        [Route("api/doc/toggleshared")]
+        public IActionResult ToggleShared([FromQuery] int id, [FromQuery] Boolean isShared)
+        {
+            _document.ToggleShared(id, isShared);
+            return Ok();
+        }
+
 
         /// <summary>
         /// Detaches a stored document from the answer.  
@@ -621,9 +509,10 @@ namespace CSETWebCore.Api.Controllers
         /// <param name="answerId">The document ID</param>
         [HttpPost]
         [Route("api/DeleteDocument")]
-        public IActionResult DeleteDocument([FromQuery] int id, [FromQuery] int questionId, [FromQuery] int assessId)
+        public IActionResult DeleteDocument([FromQuery] int id, [FromQuery] int questionId)
         {
-            _document.DeleteDocument(id, questionId, assessId);
+            int assessmentId = _token.AssessmentForUser();
+            _document.DeleteDocument(id, questionId, assessmentId);
             return Ok();
         }
 
@@ -648,9 +537,14 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/ParametersForAssessment")]
         public IActionResult GetDefaultParametersForAssessment()
         {
-            var rm = new RequirementBusiness(_assessmentUtil, _questionRequirement, _context, _token);
+            var lang = _token.GetCurrentLanguage();
 
-            return Ok(rm.GetDefaultParametersForAssessment());
+            var rm = new RequirementBusiness(_assessmentUtil, _questionRequirement, _context, _token);
+            var controls = rm.GetControls().Requirements.ToList();
+
+            var parmSub = new ParameterSubstitution(_context, _token);
+
+            return Ok(parmSub.GetDefaultParametersForAssessment(controls, lang));
         }
 
 
@@ -674,9 +568,12 @@ namespace CSETWebCore.Api.Controllers
         [Route("api/SaveAnswerParameter")]
         public ParameterToken SaveAnswerParameter([FromBody] ParameterToken token)
         {
-            var rm = new RequirementBusiness(_assessmentUtil, _questionRequirement, _context, _token);
+            var assessmentId = _token.AssessmentForUser();
+            _questionRequirement.AssessmentId = assessmentId;
 
-            return rm.SaveAnswerParameter(token.RequirementId, token.Id, token.AnswerId, token.Substitution);
+            var parmSub = new ParameterSubstitution(_context, _token);
+
+            return parmSub.SaveAnswerParameter(_questionRequirement, token.RequirementId, token.Id, token.AnswerId, token.Substitution);
         }
 
 
@@ -704,33 +601,5 @@ namespace CSETWebCore.Api.Controllers
         }
 
 
-        /// <summary>
-        /// 
-        /// </summary>
-        [HttpGet]
-        [Route("api/AllSubGroupingQuestionCount")]
-        public IActionResult AllSubGroupingQuestionCount([FromQuery] int modelId, [FromQuery] int groupLevel)
-        {
-            int assessmentId = _token.AssessmentForUser();
-
-            var qb = new QuestionBusiness(_token, _document, _htmlConverter, _questionRequirement, _assessmentUtil, _context);
-
-            return Ok(qb.AllQuestionsInSubGroup(modelId, groupLevel, assessmentId));
-        }
-
-
-        /// <summary>
-        /// 
-        /// </summary>
-        ///
-        [HttpPost]
-        [Route("api/saveHydroComment")]
-        public IActionResult SaveHydroComment([FromBody] HYDRO_DATA_ACTIONS hda)
-        {
-            int assessmentId = _token.AssessmentForUser();
-            var qb = new QuestionBusiness(_token, _document, _htmlConverter, _questionRequirement, _assessmentUtil, _context);
-
-            return Ok(qb.SaveHydroComment(hda.Answer, hda.Answer_Id, hda.Progress_Id, hda.Comment));
-        }
     }
 }

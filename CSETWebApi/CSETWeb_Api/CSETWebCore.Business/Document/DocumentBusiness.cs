@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -12,10 +12,6 @@ using CSETWebCore.Interfaces.Document;
 using CSETWebCore.Interfaces.Helpers;
 using Microsoft.EntityFrameworkCore;
 using System;
-using LogicExtensions;
-using CSETWebCore.Model.Question;
-using CSETWebCore.Business.Reports;
-using CSETWebCore.Model.Maturity;
 
 namespace CSETWebCore.Business.Document
 {
@@ -56,29 +52,16 @@ namespace CSETWebCore.Business.Document
         /// <returns></returns>
         public List<Model.Document.Document> GetDocumentsForAnswer(int answerId)
         {
-            List<Model.Document.Document> list = new List<Model.Document.Document>();
-
-            var files = _context.ANSWER
-                .Where(a => a.Answer_Id == answerId).FirstOrDefault()?.DOCUMENT_FILEs(_context).ToList();
-
-            if (files == null)
-            {
-                return list;
-            }
-
-            foreach (var file in files)
-            {
-                Model.Document.Document doc = new Model.Document.Document()
-                {
-                    Document_Id = file.Document_Id,
-                    Title = file.Title,
-                    FileName = file.Name
-                };
-
-                list.Add(doc);
-            }
-
-            return list;
+            return (from da in _context.DOCUMENT_ANSWERS
+                    join df in _context.DOCUMENT_FILE on da.Document_Id equals df.Document_Id
+                    where da.Answer_Id == answerId
+                    select new Model.Document.Document()
+                    {
+                        Document_Id = df.Document_Id,
+                        Title = df.Title,
+                        FileName = df.Name,
+                        IsShared = df.IsGlobal
+                    }).ToList();
         }
 
 
@@ -98,6 +81,28 @@ namespace CSETWebCore.Business.Document
             }
 
             doc.Title = title;
+            doc.UpdatedTimestamp = DateTime.Now;
+
+            _context.DOCUMENT_FILE.Update(doc);
+            _context.SaveChanges();
+            _assessmentUtil.TouchAssessment(doc.Assessment_Id);
+        }
+
+        /// <summary>
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="isGlobal"></param>
+        public void ToggleShared(int id, Boolean isShared)
+        {
+            var doc = _context.DOCUMENT_FILE.Where(d => d.Document_Id == id).FirstOrDefault();
+
+            // if they provided a file ID we don't know about, do nothing.
+            if (doc == null)
+            {
+                return;
+            }
+
+            doc.IsGlobal = isShared;
             doc.UpdatedTimestamp = DateTime.Now;
 
             _context.DOCUMENT_FILE.Update(doc);
@@ -208,10 +213,6 @@ namespace CSETWebCore.Business.Document
                 {
                     _context.DOCUMENT_ANSWERS.Add(temp);
                 }
-                else
-                {
-                    _context.DOCUMENT_ANSWERS.Update(temp);
-                }
 
                 _context.SaveChanges();
                 _assessmentUtil.TouchAssessment(doc.Assessment_Id);
@@ -269,13 +270,18 @@ namespace CSETWebCore.Business.Document
                 return list;
             }
 
-            foreach (var file in files)
+
+            var sortedFiles = files.Where(x => x.Assessment_Id == assessmentId).ToList();
+            sortedFiles.AddRange(files.Where(x => x.Assessment_Id != assessmentId).ToList());
+
+            foreach (var file in sortedFiles)
             {
                 Model.Document.Document doc = new Model.Document.Document()
                 {
                     Document_Id = file.Document_Id,
                     Title = file.Title,
-                    FileName = file.Name
+                    FileName = file.Name,
+                    IsShared = file.IsGlobal
                 };
 
                 // Don't display "click to edit title" in this context because they won't be able to click it
@@ -288,6 +294,47 @@ namespace CSETWebCore.Business.Document
             }
 
             return list;
+        }
+
+
+        /// <summary>
+        /// Returns all documents attached to any assessment 
+        /// and marked as shared (global.)
+        /// </summary>
+        /// <returns></returns>
+        public List<Model.Document.Document> GetSharedDocuments()
+        {
+            var list = new List<Model.Document.Document>();
+            var files = from df in _context.DOCUMENT_FILE
+                        where df.IsGlobal
+                        select df;
+
+            if (files == null || files.Count() == 0)
+            {
+                return list;
+            }
+
+            foreach (var file in files)
+            {
+                Model.Document.Document doc = new Model.Document.Document()
+                {
+                    Document_Id = file.Document_Id,
+                    Title = file.Title,
+                    FileName = file.Name,
+                    IsShared = file.IsGlobal
+                };
+
+                // Don't display "click to edit title" in this context because they won't be able to click it
+                if (doc.Title == "click to edit title")
+                {
+                    doc.Title = "(untitled)";
+                }
+
+                list.Add(doc);
+            }
+
+            return list;
+
         }
 
 
@@ -322,7 +369,7 @@ namespace CSETWebCore.Business.Document
 
                 if (newDoc != null && assessId != 0)
                 {
-                   docsToAdd.Add(newDoc);
+                    docsToAdd.Add(newDoc);
                 }
 
             }

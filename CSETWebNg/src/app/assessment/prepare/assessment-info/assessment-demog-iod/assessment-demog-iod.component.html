@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -21,25 +21,24 @@
   SOFTWARE.
 -------------------------->
 <ng-container *transloco="let t">
-  <div class="assess-component d-flex flex-column justify-content-start flex-11a mb-4">
+  <div class="assess-component d-flex flex-column justify-content-start flex-11a">
     <div class="white-panel d-flex flex-column justify-content-start flex-11a">
-      <h3 class="mb-3">{{t('titles.organization demographics')}}</h3>
-
-      <div class="button-container">
-
-        <label tabindex="0" id="demographic-import"
+      <div class="button-container mb-4">
+        
+        <label id="demographic-import"
           class="icon-link-button-dark btn bgc-trans d-flex justify-content-center align-items-center flex-00a"
           matTooltip="Import Organization Demographics, Assessment Configuration, Critical Service Information">
-          <span class="mr-2 fs-base cset-icons-import"></span>
+          <span class="me-2 fs-base-2 cset-icons-import"></span>
           <span class="icon-link-button-text-dark">{{t('buttons.import')}}</span>
           <input type="file" tabindex="0" class="hidden-input" id="importFile" multiple accept=".json"
             (change)="importClick($event)">
         </label>
 
-        <button tabindex="0" id="demographic-export" style="margin-bottom: 8px"
+        <button tabindex="0" id="demographic-export"
           class="icon-link-button-dark btn bgc-trans d-flex justify-content-center align-items-center flex-00a"
-          (click)="exportClick()" matTooltip="Export Organization Demographics, Assessment Configuration, Critical Service Information">
-          <span class="cset-icons-export-up fs-base-2 mr-2"></span>
+          (click)="exportClick()"
+          matTooltip="Export Organization Demographics, Assessment Configuration, Critical Service Information">
+          <span class="cset-icons-export-up fs-base-2 me-2"></span>
           <span class="icon-link-button-text-dark">{{t('buttons.export')}}</span>
         </button>
 
@@ -47,7 +46,8 @@
 
       <app-demographics-iod [events]="eventImportExport.asObservable()" #demoIOD></app-demographics-iod>
 
-      <app-nav-back-next [page]="'info-demog-iod'"></app-nav-back-next>
+      
     </div>
   </div>
+  <app-nav-back-next [page]="'info-demog-iod'"></app-nav-back-next>
 </ng-container>

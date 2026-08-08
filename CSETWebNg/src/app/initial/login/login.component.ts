@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,10 +25,11 @@ import { Component, OnInit } from '@angular/core';
 import { ConfigService } from '../../services/config.service';
 
 @Component({
-  selector: 'app-login',
-  templateUrl: './login.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-login',
+    templateUrl: './login.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class LoginComponent implements OnInit {
 
@@ -40,7 +41,7 @@ export class LoginComponent implements OnInit {
      * If we are at the login page already and the hasUserAgreedToPrivacy warning session storage flag is false or non-existent,
      * don't show the privacy warning to force a second login.
     */
-    let hasUserAgreedToPrivacyWarning: string = sessionStorage.getItem('hasUserAgreedToPrivacyWarning');
+    let hasUserAgreedToPrivacyWarning: string = sessionStorage.getItem('hasUserAgreedToPrivacyWarning') ?? 'false';
     if (hasUserAgreedToPrivacyWarning === 'false' || hasUserAgreedToPrivacyWarning === null) {
       sessionStorage.setItem('hasUserAgreedToPrivacyWarning', 'true')
     }

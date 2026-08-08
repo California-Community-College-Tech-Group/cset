@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,8 +28,9 @@ import { MergeQuestionDetailComponent } from '../../dialogs/merge-question-detai
 import { MatDialogRef, MatDialog } from '@angular/material/dialog';
 
 @Component({
-  selector: 'app-merge',
-  templateUrl: './merge.component.html'
+    selector: 'app-merge',
+    templateUrl: './merge.component.html',
+    standalone: false
 })
 export class MergeComponent implements OnInit {
 
@@ -92,7 +93,7 @@ export class MergeComponent implements OnInit {
           // do something?
           this.dialogRef = undefined;
         },
-        error => console.log(error.message)
+        error => console.error(error.message)
       );
   }
 }

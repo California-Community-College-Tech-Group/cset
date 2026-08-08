@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -39,6 +39,7 @@ export interface ReferenceDocLink {
   isUploaded: boolean;
   sectionRef?: string;
   bookmarks?: string[];
+  language: string;
 }
 
 /**
@@ -49,6 +50,7 @@ export interface QuestionDocument {
   document_Id: number;
   title: string;
   fileName: string;
+  isShared: boolean;
 }
 
 export interface QuestionDetailsContentViewModel {
@@ -62,6 +64,7 @@ export interface QuestionDetailsContentViewModel {
   listTabs: QuestionInformationTabData[];
   observations: Observation[];
   documents: QuestionDocument[];
+  is_Component: boolean;
 }
 
 export interface QuestionInformationTabData {

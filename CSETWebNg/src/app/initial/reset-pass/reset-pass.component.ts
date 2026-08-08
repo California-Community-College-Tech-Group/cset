@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -26,14 +26,16 @@ import { SecurityQuestionAnswer } from '../../models/reset-pass.model';
 import { AuthenticationService } from '../../services/authentication.service';
 import { EmailService } from '../../services/email.service';
 import { ConfigService } from '../../services/config.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from '../../services/theme.service';
 
 @Component({
     selector: 'app-reset-pass',
     templateUrl: './reset-pass.component.html',
     // eslint-disable-next-line
     host: { class: 'd-flex flex-column flex-11a' },
-    styleUrls: ['./reset-pass.component.scss']
+    styleUrls: ['./reset-pass.component.scss'],
+    standalone: false
 })
 
 export class ResetPassComponent implements OnInit {
@@ -51,42 +53,24 @@ export class ResetPassComponent implements OnInit {
     emailSent = false;
     enableNext = true;
 
+    theme: string;
+    theme$ = this.themeSvc.theme$
+
 
     constructor(
         public tSvc: TranslocoService,
         private auth: AuthenticationService,
         public configSvc: ConfigService,
-        private emailSvc: EmailService) { }
+        private emailSvc: EmailService,
+        public themeSvc: ThemeService
+    ) { }
 
 
     /**
      *
      */
-    ngOnInit() {
-        switch (this.configSvc.installationMode) {
-            case 'ACET':
-            case 'RRA':
-            case 'RENEW':
-                this.showOrigin = false;
-                break;
-        }
-    }
+    ngOnInit() { }
 
-    showCsetLogo() {
-        var i = this.configSvc.installationMode;
-        if (i !== 'ACET' && i !== 'RRA') {
-            return true;
-        }
-        return false;
-    }
-
-    showRraLogo() {
-        var i = this.configSvc.installationMode;
-        if (i === 'RRA') {
-            return true;
-        }
-        return false;
-    }
 
     loadQuestions() {
         this.loading = true;
@@ -165,7 +149,7 @@ export class ResetPassComponent implements OnInit {
 
     private handleError(msg: string, error: Response | any) {
         this.loading = false;
-        console.log(msg + (<Error>error).message);
-        console.log(msg + (<Error>error).stack);
+        console.error(msg + (<Error>error).message);
+        console.error(msg + (<Error>error).stack);
     }
 }

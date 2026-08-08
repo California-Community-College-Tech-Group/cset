@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,72 +20,65 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
-<div *transloco="let t" class="assess-component d-flex flex-column justify-content-start flex-11a mb-4">
+<div *transloco="let t" class="assess-component d-flex flex-column justify-content-start flex-11a">
   <div class="white-panel d-flex flex-column justify-content-start flex-11a">
-    <h3 class="mb-3">{{t('titles.assessment configuration')}}</h3>
+    <div *ngIf="this.showUpgrade">
+      <app-upgrade></app-upgrade>
+    </div>
 
-
-    <div class="form-row">
-      <div class="form-group col-md-6">
-
-        <label class="mb-1" for="name">{{t('assessment name')}}</label>
+    <div class="row mb-3">
+      <div class="col">
+        <label class="form-label" for="name">{{t('assessment name')}}</label>
         <input type="text" maxlength="100" class="form-control" id="name" name="name" required focusOnInit="true"
           disabled="true" [(ngModel)]="assessment.assessmentName" (ngModelChange)="assessment.assessmentName"
           (change)="update($event)" autofocus tabindex="0">
       </div>
-      <div class="form-group col-md-6">
-        <label class="mb-1" for="date">{{t('assessment date')}}</label>
+      <div class="col">
+        <label class="form-label" for="date">{{t('assessment date')}}</label>
         <input matInput MatDatepickerInput class="form-control" id="date" name="date"
           [(ngModel)]="assessment.assessmentDate" [matDatepicker]="picker" (focus)="picker.open()"
           (blur)="update($event)" (click)="picker.open()" (ngModelChange)="update($event)" tabindex="0">
         <mat-datepicker #picker></mat-datepicker>
       </div>
     </div>
-    <div class="form-row">
-      <div class="form-group col-md-6" *ngIf="showCityName()">
-        <label class="mb-1" for="citySite">{{t('city or site name')}}</label>
+
+    <div class="row mb-3">
+      <div class="col" *ngIf="showCityName()">
+        <label class="form-label" for="citySite">{{t('city or site name')}}</label>
         <input type="text" maxlength="100" class="form-control" id="citySite" name="citySite"
           [(ngModel)]="assessment.cityOrSiteName" (change)="update($event)" tabindex="0">
       </div>
-      <div class="form-group col-md-6" *ngIf="showStateName()">
-        <label class="mb-1" for="stateProvRegion">{{t('state province region')}}</label>
+      <div class="col" *ngIf="showStateName()">
+        <label class="form-label" for="stateProvRegion">{{t('state province region')}}</label>
         <input type="text" maxlength="100" class="form-control" id="stateProvRegion" name="stateProvRegion"
           [(ngModel)]="assessment.stateProvRegion" (change)="update($event)" tabindex="0">
       </div>
     </div>
-    <div class="form-row">
-      <div class="form-group col-md-6">
-        <label for="name" class="mb-1">{{t('cisa region')}}</label>
-        <select class="form-control" id="cisaRegion" tabindex="0" name="cisaRegion" (change)="updateDemographicsIod()"
+
+    <div class="row mb-3">
+      <div class="col">
+        <label for="name" class="form-label">{{t('cisa region')}}</label>
+        <select class="form-select" id="cisaRegion" tabindex="0" name="cisaRegion" (change)="updateDemographicsIod()"
           [(ngModel)]="iodDemographics.cisaRegion">
-          <option [ngValue]="null">-- Select Region --</option>
+          <option [ngValue]="null">-- {{t('select')}} --</option>
           <option *ngFor="let region of iodDemographics.cisaRegions" [ngValue]="region.optionValue">
             {{region.optionText}}
           </option>
         </select>
       </div>
     </div>
-    <div class="form-row">
-      <div class="form-group col-md-6">
-        <label for="name" class="mb-1">{{t('pcii requested')}}</label>
-        <div class="btn-group btn-group-toggle col-10" style="padding-left: 0px;" data-toggle="buttons">
-          <label class="btn btn-level btn-rounded form-check-label" [class.active]="assessment.is_PCII">
-            <input class="form-check-input" name="standardYes" id="standardYes" type="radio" autocomplete="off"
-              (change)="changeIsPCII(true)" tabindex="0" [(ngModel)]="assessment.is_PCII" />
-            Yes
-          </label>
-          <label class="btn btn-level btn-rounded form-check-label" [class.active]="!assessment.is_PCII">
-            <input class="form-check-input" name="standardNo" id="standardNo" type="radio" autocomplete="off"
-              (change)="changeIsPCII(false)" tabindex="0" [(ngModel)]="!assessment.is_PCII" />
-            No
-          </label>
-        </div>
+
+    <div class="row mb-4">
+      <div class="col-6">
+        <label for="name" class="form-label me-2">{{t('pcii requested')}}</label>
+        <input type="checkbox" name="isPCII" id="isPCII" [checked]="assessment.is_PCII"
+          (change)="changeIsPCII(!assessment.is_PCII)" class="tw:toggle">
       </div>
-      <div class="form-group col-md-6" *ngIf="IsPCII">
-        <label class="mb-1" for="name">{{t('pcii number')}}</label>
-        <input type="text" maxlength="100" class="form-control" id="name" name="name" required focusOnInit="true"
-          [(ngModel)]="assessment.pciiNumber" (ngModelChange)="assessment.pciiNumber" (change)="update($event)"
-          tabindex="0" placeholder="{{t('pcii number')}}">
+      <div class="col-6" *ngIf="IsPCII">
+        <label class="form-label" for="name">{{t('pcii number')}}</label>
+        <input type="text" maxlength="100" class="form-control" id="pciiNumber" name="pciiNumber" required
+          focusOnInit="true" [(ngModel)]="assessment.pciiNumber" (ngModelChange)="assessment.pciiNumber"
+          (change)="update($event)" tabindex="0" placeholder="{{t('pcii number')}}">
       </div>
     </div>
 
@@ -97,113 +90,73 @@
         [innerHtml]="assessment.typeDescription | safe"></p>
     </div>
 
-    <app-assessment-contacts (triggerChange)="refreshContacts()"></app-assessment-contacts>
 
-    <hr class="w-100 hr-sal my-5" />
+    <div class="mt-4">
+      <h4>{{ t('assessment settings') }}</h4>
 
-    <div class="form-row">
-      <div class="form-group col-md-6">
-        <label class="mb-1" for="criticalService">{{t('critical service name')}}</label>
-        <textarea [ngClass]="{ 'alert-danger' : !demographics.criticalService }" appAutoSize class="form-control"
-          autocomplete="off" tabindex="0" maxlength="100" name="criticalService" id="criticalService"
-          [(ngModel)]="demographics.criticalService" placeholder="{{t('critical service name')}}"
-          (blur)="updateDemographics()"></textarea>
+      <div *ngIf="this.configSvc.userIsCisaAssessor; else nonassessor" class="mb-4">
+        <label class="me-2" for="assessorMode">{{t('assessor workflow.control label')}}</label>
+        <input type="checkbox" name="assessorMode" id="assessorMode" [checked]="assessment.assessorMode"
+          (change)="updateAssessorMode()" class="tw:toggle">
+        <p class="text-muted fst-italic">{{t('assessor workflow.assessor workflow explanation')}}</p>
       </div>
 
-      <div class="form-group col-md-6">
-        <label class="mb-1" for="criticalService">Critical Dependency for
-          Incident Response Support</label>
-        <textarea [ngClass]="{ 'alert-danger' : !iodDemographics.criticalDependencyIncidentResponseSupport }"
-          appAutoSize class="form-control" autocomplete="off" tabindex="0" maxlength="100" name="criticalDependency"
-          id="criticalDependency" [(ngModel)]="iodDemographics.criticalDependencyIncidentResponseSupport"
-          placeholder="Critical Dependency for Incident Response Support" (blur)="updateDemographicsIod()"></textarea>
+      <ng-template #nonassessor class="mb-4">
+        <p>
+          {{ t('assessor workflow.non assessor explanation') }}
+        </p>
+      </ng-template>
+
+      <!-- show the Technology Domain field for CPG2 -->
+      @if(this.assessment?.maturityModel?.modelId == 21) {
+      <div class="mb-4">
+        <label class="form-label" for="techDomain">{{t('tech domain.label')}}</label>
+        <select class="form-select" id="techDomain" tabindex="0" name="techDomain" (change)="updateDemographics()"
+          [(ngModel)]="demographics.techDomain">
+          <option value="IT">{{t('tech domain.it')}}</option>
+          <option value="OT">{{t('tech domain.ot')}}</option>
+          <option value="OT+IT">{{t('tech domain.ot+it')}}</option>
+        </select>
+        <p class="text-muted fst-italic">
+          {{t('tech domain.explanation')}}
+        </p>
       </div>
+      }
+
+      <div class="mb-4">
+        <label for="self-assessment" class="form-label tw:me-3">{{ t('self assessment') }}</label>
+        <input type="checkbox" name="self-assessment" id="self-assessment" [(ngModel)]="demographics.selfAssessment"
+          [checked]="demographics.selfAssessment" (change)="updateDemographics()" class="tw:toggle">
+      </div>
+
     </div>
 
-    <div class="form-group">
-      <label class="mb-1" for="critSvcPointOfContact">Critical Service Point of
-        Contact</label>
-      <select class="form-control" id="critSvcPointOfContact" tabindex="0" name="critSvcPointOfContact"
-        (change)="updateDemographics()" [(ngModel)]="demographics.pointOfContact">
-        <option [ngValue]="null">-- Select Contact --</option>
-        <option *ngFor="let contact of contacts" [ngValue]="contact.assessmentContactId">
-          {{ contact.firstName }} {{ contact.lastName }}
-        </option>
+    <div class="mt-4">
+      <app-assessment-contacts></app-assessment-contacts>
+    </div>
+
+    <hr class="w-100 hr-sal my-4" />
+
+    <div *ngIf="showFacilitator()" class="mb-4">
+      <label class="form-label" for="facilitator">{{t('contact.facilitator')}}</label>
+      <select class="form-select" id="facilitator" tabindex="0" name="facilitator" (change)="updateDemographics()"
+        [(ngModel)]="demographics.facilitatorId">
+        <option [ngValue]="null">-- {{t('select')}} --</option>
+        <option *ngFor="let contact of contacts" [value]="contact.assessmentContactId">{{contact.firstName}}
+          {{contact.lastName}}</option>
       </select>
     </div>
 
-    <!-- #4 -->
-    <div class="form-group mb-4">
-      <label for="percentageRevenue">
-        Please estimate the percentage of your organization's annual revenue
-        that depends on the critical service.
-      </label>
-      <select [ngClass]="{ 'alert-danger' : !iodDemographics.criticalServiceRevenuePercent }" class="form-control"
-        id="percentageRevenue" tabindex="0" name="percentageRevenue"
-        [(ngModel)]="iodDemographics.criticalServiceRevenuePercent" (change)="updateDemographicsIod()">
-        <option [ngValue]="null">-- Select --</option>
-        <option *ngFor="let i of iodDemographics.listRevenuePercentages" [ngValue]="i.optionValue"
-          [selected]="i.optionValue === iodDemographics.criticalServiceRevenuePercent">
-          {{ i.optionText }}
-        </option>
-      </select>
-    </div>
 
-    <!-- #5 -->
-    <div class="form-group mb-4">
-      <label for="NumberPeopleServedByCritSvc">
-        If possible, please estimate the number of people served annually by the
-        critical service. If an estimate is not
-        available, please select N/A.
-      </label>
-      <select [ngClass]="{ 'alert-danger' : !iodDemographics.numberPeopleServedByCritSvc }" class="form-control"
-        id="numberPeopleServedByCritSvc" tabindex="0" name="numberPeopleServedByCritSvc"
-        [(ngModel)]="iodDemographics.numberPeopleServedByCritSvc" (change)="updateDemographicsIod()">
-        <option [ngValue]="null">-- Select --</option>
-        <option *ngFor="let i of iodDemographics.listNumberPeopleServed" [ngValue]="i.optionValue"
-          [selected]="i.optionValue === iodDemographics.numberPeopleServedByCritSvc">
-          {{ i.optionText }}
-        </option>
-      </select>
-    </div>
 
-    <!-- #6 -->
-    <div class="form-group mb-5">
-      <label for="disruptedSectors">
-        Please select in order of criticality, the two critical infrastructure
-        sectors which, if they were unavailable
-        or disrupted for one week or more, would most affect your ability to
-        sustain the critical service.
-      </label>
 
-      <div>
-        <div>
-          Most important:
-          <select [ngClass]="{ 'alert-danger' : !iodDemographics.disruptedSector1 }" class="form-control mb-3"
-            name="disruptedSector1" tabindex="0" [(ngModel)]="iodDemographics.disruptedSector1"
-            (change)="updateDemographicsIod()">
-            <option [ngValue]="null">-- Select --</option>
-            <option *ngFor="let i of iodDemographics.listSectors" [ngValue]="i.optionValue"
-              [selected]="i.optionValue === iodDemographics.disruptedSector1">
-              {{ i.optionText }}
-            </option>
-          </select>
-        </div>
-        <div>
-          Second most important:
-          <select [ngClass]="{ 'alert-danger' : !iodDemographics.disruptedSector2 }" class="form-control mb-3"
-            name="disruptedSector2" tabindex="0" [(ngModel)]="iodDemographics.disruptedSector2"
-            (change)="updateDemographicsIod()">
-            <option [ngValue]="null">-- Select --</option>
-            <option *ngFor="let i of iodDemographics.listSectors" [ngValue]="i.optionValue"
-              [selected]="i.optionValue === iodDemographics.disruptedSector2">
-              {{ i.optionText }}
-            </option>
-          </select>
-        </div>
-      </div>
-    </div>
 
-    <app-nav-back-next [page]="'info-config-iod'"></app-nav-back-next>
+
+
+
+
+
+
   </div>
+  <app-nav-back-next [page]="'info-config-iod'"></app-nav-back-next>
 </div>

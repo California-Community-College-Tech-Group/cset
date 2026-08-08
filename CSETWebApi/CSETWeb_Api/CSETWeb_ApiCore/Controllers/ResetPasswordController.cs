@@ -1,13 +1,12 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using CSETWebCore.Business.Authorization;
 using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Helpers;
-using CSETWebCore.Interfaces.AdminTab;
 using CSETWebCore.Interfaces.Helpers;
 using CSETWebCore.Interfaces.Reports;
 using CSETWebCore.Interfaces.User;
@@ -25,6 +24,7 @@ using CSETWebCore.Model.Auth;
 using CSETWebCore.Api.Models;
 using NLog;
 using Microsoft.AspNetCore.Hosting;
+using Newtonsoft.Json;
 
 namespace CSETWebCore.Api.Controllers
 {
@@ -36,7 +36,6 @@ namespace CSETWebCore.Api.Controllers
         private readonly ITokenManager _tokenManager;
         private readonly CSETContext _context;
         private readonly IAssessmentUtil _assessmentUtil;
-        private readonly IAdminTabBusiness _adminTabBusiness;
         private readonly IReportsDataBusiness _reports;
         private readonly IUserBusiness _userBusiness;
         private readonly INotificationBusiness _notificationBusiness;
@@ -44,14 +43,13 @@ namespace CSETWebCore.Api.Controllers
         private readonly IWebHostEnvironment _webHost;
 
         public ResetPasswordController(IUserAuthentication userAuthentication, ITokenManager tokenManager, CSETContext context,
-             IAssessmentUtil assessmentUtil, IAdminTabBusiness adminTabBusiness, IReportsDataBusiness reports,
+             IAssessmentUtil assessmentUtil, IReportsDataBusiness reports,
              IUserBusiness userBusiness, INotificationBusiness notificationBusiness, IConfiguration configuration, IWebHostEnvironment webHost)
         {
             _userAuthentication = userAuthentication;
             _tokenManager = tokenManager;
             _context = context;
             _assessmentUtil = assessmentUtil;
-            _adminTabBusiness = adminTabBusiness;
             _reports = reports;
             _userBusiness = userBusiness;
             _notificationBusiness = notificationBusiness;
@@ -107,25 +105,33 @@ namespace CSETWebCore.Api.Controllers
         [CsetAuthorize]
         public IActionResult PostChangePassword([FromBody] ChangePassword changePass)
         {
+            UserAccountSecurityManager resetter = new UserAccountSecurityManager(_context, _userBusiness, _notificationBusiness, _configuration);
+            var response = new PasswordResponse()
+            {
+                PasswordLengthMin = resetter.PasswordLengthMin,
+                PasswordLengthMax = resetter.PasswordLengthMax,
+                NumberOfHistoricalPasswords = resetter.NumberOfHistoricalPasswords,
+                PasswordLengthMet = false,
+                PasswordContainsNumbers = false,
+                PasswordContainsLower = false,
+                PasswordContainsUpper = false,
+                PasswordContainsSpecial = false,
+                PasswordNotReused = false
+            };
+
             try
             {
                 if (!ModelState.IsValid)
                 {
-                    return Ok(
-                        new PasswordResponse()
-                        {
-                            IsValid = false,
-                            Message = "Invalid Model State"
-                        });
+                    response.IsValid = false;
+                    response.Message = "Invalid Model State";
+                    return Ok(response);
                 }
                 if (!emailvalidator.IsMatch(changePass.PrimaryEmail.Trim()))
                 {
-                    return Ok(
-                        new PasswordResponse()
-                        {
-                            IsValid = false,
-                            Message = "Invalid Primary Email"
-                        });
+                    response.IsValid = false;
+                    response.Message = "Invalid Primary Email";
+                    return Ok(response);
                 }
 
                 Login login = new Login()
@@ -137,15 +143,12 @@ namespace CSETWebCore.Api.Controllers
                 LoginResponse resp = _userAuthentication.Authenticate(login);
                 if (resp == null)
                 {
-                    return Ok(
-                        new PasswordResponse()
-                        {
-                            IsValid = false,
-                            Message = "current invalid"
-                        });
+                    response.IsValid = false;
+                    response.Message = "current invalid";
+                    return Ok(response);
                 }
 
-                UserAccountSecurityManager resetter = new UserAccountSecurityManager(_context, _userBusiness, _notificationBusiness, _configuration);
+
 
                 // does this new password follow the complexity rules?
                 PasswordResponse respComplex = resetter.ComplexityRulesMet(changePass);
@@ -163,18 +166,17 @@ namespace CSETWebCore.Api.Controllers
                 {
                     resp.ResetRequired = false;
                     _context.SaveChanges();
-                    return Ok(new PasswordResponse()
-                    {
-                        IsValid = true,
-                        Message = "Created Successfully"
-                    });
+
+                    response.IsValid = true;
+                    response.Message = "Created Successfully";
+                    return Ok(response);
                 }
                 else
-                    return Ok(new PasswordResponse()
-                    {
-                        IsValid = false,
-                        Message = "Unknown error"
-                    });
+                {
+                    response.IsValid = false;
+                    response.Message = "Unknown error";
+                    return Ok(response);
+                }
             }
             catch (Exception e)
             {
@@ -219,31 +221,38 @@ namespace CSETWebCore.Api.Controllers
             {
                 if (!ModelState.IsValid)
                 {
+                    LogManager.GetCurrentClassLogger().Error($"Invalid Model State: {JsonConvert.SerializeObject(ModelState)}");
                     return BadRequest("Invalid Model State");
                 }
 
                 if (String.IsNullOrWhiteSpace(user.PrimaryEmail))
                 {
+                    LogManager.GetCurrentClassLogger().Error("missing email");
                     return BadRequest("missing email");
                 }
 
                 if (!emailvalidator.IsMatch(user.PrimaryEmail))
                 {
+                    LogManager.GetCurrentClassLogger().Error($"invalid email format: ${JsonConvert.SerializeObject(user)}");
                     return BadRequest("invalid email format");
                 }
 
                 if (!emailvalidator.IsMatch(user.ConfirmEmail.Trim()))
                 {
+                    LogManager.GetCurrentClassLogger().Error($"invalid email format: ${JsonConvert.SerializeObject(user)}");
                     return BadRequest("invalid email format");
                 }
 
                 if (user.PrimaryEmail != user.ConfirmEmail)
                 {
+
+                    LogManager.GetCurrentClassLogger().Error($"emails do not match: ${JsonConvert.SerializeObject(user)}");
                     return BadRequest("emails do not match");
                 }
 
                 if (_userBusiness.GetUserDetail(user.PrimaryEmail) != null)
                 {
+                    LogManager.GetCurrentClassLogger().Error($"account already exists: ${JsonConvert.SerializeObject(user)}");
                     return BadRequest("account already exists");
                 }
 
@@ -251,6 +260,7 @@ namespace CSETWebCore.Api.Controllers
                 var securityManager = new UserAccountSecurityManager(_context, _userBusiness, _notificationBusiness, _configuration);
                 if (!securityManager.EmailIsAllowed(user.PrimaryEmail, _webHost))
                 {
+                    LogManager.GetCurrentClassLogger().Error($"email not allowed: ${JsonConvert.SerializeObject(user)}");
                     return BadRequest("email not allowed");
                 }
 
@@ -261,7 +271,7 @@ namespace CSETWebCore.Api.Controllers
 
                 if (beta)
                 {
-                    LogManager.GetCurrentClassLogger().Info("CreateUser - CSET is set to 'online beta' mode - no email sent to new user");
+                    LogManager.GetCurrentClassLogger().Error("CreateUser - CSET is set to 'online beta' mode - no email sent to new user");
 
                     // create the user but DO NOT send the temp password email (test/beta)
                     var rval = resetter.CreateUser(user, false);
@@ -280,10 +290,12 @@ namespace CSETWebCore.Api.Controllers
                     }
                 }
 
+                LogManager.GetCurrentClassLogger().Error($"Unknown error: {user}");
                 return BadRequest("Unknown error");
             }
             catch (Exception e)
             {
+                LogManager.GetCurrentClassLogger().Error($"... {e}");
                 return BadRequest(e);
             }
         }
@@ -304,11 +316,13 @@ namespace CSETWebCore.Api.Controllers
 
                 if (!emailvalidator.IsMatch(answer.PrimaryEmail))
                 {
+                    LogManager.GetCurrentClassLogger().Error("reset password - emails don't match");
                     return BadRequest();
                 }
 
                 if (!_userBusiness.GetUserDetail(answer.PrimaryEmail).IsActive)
                 {
+                    LogManager.GetCurrentClassLogger().Error("reset password - user inactive");
                     return BadRequest("user inactive");
                 }
 

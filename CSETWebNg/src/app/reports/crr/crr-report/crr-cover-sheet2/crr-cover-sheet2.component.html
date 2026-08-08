@@ -1,6 +1,6 @@
 <!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -41,7 +41,7 @@
             <h3 style="font-weight: lighter;">{{ model?.assessmentDetails.facilityName ?? '[Facility Name]' }}</h3>
             <br />
             <br />
-            <h3 style="font-weight: lighter;">{{ model?.assessmentDetails.assessmentDate | localizeDate:'LL' }}</h3>
+            <h3 style="font-weight: lighter;">{{ model?.assessmentDetails.assessmentDate | localizeDate: 'LLL dd, yyyy' }}</h3>
         </div>
     </div>
 </div>
@@ -51,7 +51,7 @@
 <div class="report-notification">
     <h4 style="color: black; text-align: center;">Notification</h4>
     <p>
-        This report is provided "as-is" for informational purposes only. The Cybersecurity and Infrastructure Security
+        This report is provided "as-is" for informational purposes only. The Cybersecurity & Infrastructure Security
         Agency
         (CISA) does not provide any warranties of any kind regarding any information
         contained within. In no event shall the United States Government or its contractors or

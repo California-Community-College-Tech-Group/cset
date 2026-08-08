@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -59,11 +59,22 @@ interface StandardsNames {
   set_Name: string;
 }
 
+interface OrgTypes {
+  id: string;
+  text: string;
+}
+
+
+/**
+ * This is the 'old' analytics page and is currently not
+ * in the workflow.  It may be deleted at some point.
+ */
 @Component({
   selector: "app-assessment-comparison-analytics",
   templateUrl: "./assessment-comparison-analytics.component.html",
   styleUrls: ["./assessment-comparison-analytics.component.scss"],
   host: { class: "d-flex flex-column flex-11a" },
+  standalone: false
 })
 export class AssessmentComparisonAnalyticsComponent implements OnInit {
   assessment: AssessmentDetail = {};
@@ -89,7 +100,7 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
   industryList: Industry[];
   btnSearch: boolean = true;
   demographicData: Demographic = {};
-  orgTypes: any[];
+  orgTypes: OrgTypes[];
   standards: StandardsNames[];
   standardsChecked: any = [];
   ischecked: boolean = false;
@@ -156,12 +167,12 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
         this.sectorsList = data;
       },
       (error) => {
-        console.log(
+        console.error(
           "Error Getting all sectors: " +
           (<Error>error).name +
           (<Error>error).message
         );
-        console.log(
+        console.error(
           "Error Getting all sectors (cont): " + (<Error>error).stack
         );
       }
@@ -171,12 +182,12 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
         this.assetValues = data;
       },
       (error) => {
-        console.log(
+        console.error(
           "Error Getting all asset values: " +
           (<Error>error).name +
           (<Error>error).message
         );
-        console.log(
+        console.error(
           "Error Getting all asset values (cont): " + (<Error>error).stack
         );
       }
@@ -186,12 +197,12 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
         this.sizeList = data;
       },
       (error) => {
-        console.log(
+        console.error(
           "Error Getting size values: " +
           (<Error>error).name +
           (<Error>error).message
         );
-        console.log(
+        console.error(
           "Error Getting size values (cont): " + (<Error>error).stack
         );
       }
@@ -239,7 +250,7 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
         x.label +
         "' class='mt-2'> Model name: " +
         x.label +
-        "<tr><td><div><p class='ml-3'>" + this.answerStandard + "</p></div><canvas id='canvas" +
+        "<tr><td><div><p class='ms-3'>" + this.answerStandard + "</p></div><canvas id='canvas" +
         x.label +
         "'></canvas></td></tr></div>"
       );
@@ -347,15 +358,15 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
         this.demographicData = data;
 
         // populate Industry dropdown based on Sector
-        this.populateIndustryOptions(this.demographicData.sectorId);
+       // TODO-3261 this.populateIndustryOptions(this.demographicData.sectorId);
       },
       (error) =>
-        console.log("Demographic load Error: " + (<Error>error).message)
+        console.error("Demographic load Error: " + (<Error>error).message)
     );
   }
 
   getOrganizationTypes() {
-    this.assessSvc.getOrganizationTypes().subscribe((data: any) => {
+    this.demoSvc.getOrganizationTypes().subscribe((data: any) => {
       this.orgTypes = data;
     });
   }
@@ -369,12 +380,12 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
         this.industryList = data;
       },
       (error) => {
-        console.log(
+        console.error(
           "Error Getting Industry: " +
           (<Error>error).name +
           (<Error>error).message
         );
-        console.log("Error Getting Industry (cont): " + (<Error>error).stack);
+        console.error("Error Getting Industry (cont): " + (<Error>error).stack);
       }
     );
   }
@@ -430,7 +441,7 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
     event: MouseEvent;
     active: {}[];
   }): void {
-    //console.log(event, active);
+
   }
 
   public chartHovered({
@@ -440,7 +451,7 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
     event: MouseEvent;
     active: {}[];
   }): void {
-    //console.log(event, active);
+
   }
   sectorChange(sector) {
     this.selectedSector = sector;
@@ -451,8 +462,7 @@ export class AssessmentComparisonAnalyticsComponent implements OnInit {
   }
 
   checkValue(event: any) {
-    // console.log(event);
-    // console.log(event.source.name);
+
   }
   setupChartMaturity(x: any) {
     let titles = [];

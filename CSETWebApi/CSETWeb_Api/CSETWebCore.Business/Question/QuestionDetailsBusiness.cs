@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -11,13 +11,12 @@ using CSETWebCore.Enum.EnumHelper;
 using CSETWebCore.Helpers;
 using CSETWebCore.Interfaces.Document;
 using CSETWebCore.Interfaces.Helpers;
+using CSETWebCore.Interfaces.Question;
 using CSETWebCore.Interfaces.Standards;
 using CSETWebCore.Model.Question;
-using Newtonsoft.Json;
-using Snickler.EFCore;
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 
 namespace CSETWebCore.Business.Question
 {
@@ -31,8 +30,6 @@ namespace CSETWebCore.Business.Question
         private readonly ITokenManager _tokenManager;
         private readonly IDocumentBusiness _documentBusiness;
         private InformationTabBuilder _informationTabBuilder;
-
-
         private QuestionDetails response;
 
 
@@ -44,13 +41,16 @@ namespace CSETWebCore.Business.Question
             InformationTabBuilder informationTabBuilder,
             CSETContext context,
             ITokenManager tokenManager,
-            IDocumentBusiness documentBusiness)
+            IDocumentBusiness documentBusiness,
+            IAssessmentUtil assessmentUtil,
+            IQuestionRequirementManager questionRequirementManager)
         {
             // create the response model
             response = new QuestionDetails();
             response.NoQuestionInformationText = "No Question/Requirement information to show.";
             response.IsNoQuestion = true;
             response.ListTabs = new List<QuestionInformationTabData>();
+
 
             // set injected services
             _context = context;
@@ -67,7 +67,7 @@ namespace CSETWebCore.Business.Question
         /// <returns></returns>
         public QuestionDetails GetQuestionDetails(int? questionId, int assessmentId, string questionType)
         {
-            if (_context.MATURITY_QUESTION_TYPES.ToList().Exists(x => x.Mat_Question_Type.Equals(questionType, StringComparison.OrdinalIgnoreCase)))
+            if (_context.MATURITY_QUESTION_TYPES.Any(x => x.Mat_Question_Type == questionType))
             {
                 questionType = "Maturity";
             }
@@ -92,11 +92,20 @@ namespace CSETWebCore.Business.Question
                 bool IsQuestion = mode.IsQuestion;
                 // bool IsRequirement = IsComponent ? !IsComponent : mode.IsRequirement;
                 var newqp = _context.NEW_QUESTION.Where(q => q.Question_Id == questionId).FirstOrDefault();
-                var newAnswer = this._context.ANSWER.Where(a =>
+                var answer = this._context.ANSWER.Where(a =>
                     a.Question_Or_Requirement_Id == questionId
                     && a.Assessment_Id == assessmentId
-                    && a.Question_Type == questionType).FirstOrDefault();
+                    && a.Question_Type == questionType).ToList();
 
+                if (answer.Count() > 1)
+                {
+                    response.overRide = true;
+                }
+                else
+                {
+                    response.overRide = false;
+                }
+                ANSWER newAnswer = answer.FirstOrDefault();
 
                 if (newAnswer == null)
                 {
@@ -122,7 +131,10 @@ namespace CSETWebCore.Business.Question
 
                 if (questionType == "Maturity")
                 {
-                    var matQuestion = _context.MATURITY_QUESTIONS.Where(q => q.Mat_Question_Id == questionId).FirstOrDefault();
+                    var matQuestion = _context.MATURITY_QUESTIONS
+                        .Include(x => x.MATURITY_QUESTION_PROPS)
+                        .Where(q => q.Mat_Question_Id == questionId).FirstOrDefault();
+
                     qp = new QuestionPoco(_context, newAnswer, matQuestion);
                 }
                 else
@@ -144,7 +156,7 @@ namespace CSETWebCore.Business.Question
 
                 // Get any observations for the question
                 ObservationsManager obsMan = new(_context, assessmentId);
-                response.Observations = obsMan.AllObservations(newAnswer.Answer_Id);
+                response.Observations = obsMan.GetObservationsForAnswer(newAnswer.Answer_Id);
 
                 // Get any documents attached to the question
                 response.Documents = _documentBusiness.GetDocumentsForAnswer(newAnswer.Answer_Id);
@@ -211,26 +223,19 @@ namespace CSETWebCore.Business.Question
                     Question = question.Question,
                     Requirement = question.NEW_REQUIREMENT ?? question.Question.NEW_REQUIREMENTs(_context).FirstOrDefault(t => t.REQUIREMENT_SETS.Select(s => s.Set_Name).Contains(question.SetName ?? question.DictionaryStandards.Keys.FirstOrDefault()))
                 };
+
                 list = _informationTabBuilder.CreateQuestionInformationTab(questionInfoData);
             }
             else if (question.IsComponent)
             {
-                List<usp_getExplodedComponent> exploded = null;
-
-                _context.LoadStoredProc("[usp_getExplodedComponent]")
-                  .WithSqlParam("assessment_id", assessment_id)
-                  .ExecuteStoredProc((handler) =>
-                  {
-                      exploded = handler.ReadToList<usp_getExplodedComponent>().ToList();
-                  });
-
-                var stuff = from a in exploded
-                            join l in _context.UNIVERSAL_SAL_LEVEL on a.SAL equals l.Full_Name_Sal
-                            where a.Assessment_Id == assessment_id && a.Question_Id == question.Question_or_Requirement_ID
-                            select new { a.Component_Symbol_Id, a.SAL, l.Sal_Level_Order };
+                var stuff = (from c in _context.Answer_Components_Exploded.AsNoTracking()
+                             join l in _context.UNIVERSAL_SAL_LEVEL on c.SAL equals l.Full_Name_Sal
+                             where c.Assessment_Id == assessment_id && c.Question_Id == question.Question_or_Requirement_ID
+                             select new { c.Component_Symbol_Id, c.SAL, l.Sal_Level_Order })
+                            .ToList();
 
                 Dictionary<int, ComponentTypeSalData> dictionaryComponentTypes = new Dictionary<int, ComponentTypeSalData>();
-                foreach (var item in stuff.ToList())
+                foreach (var item in stuff)
                 {
                     ComponentTypeSalData salData;
 
@@ -252,8 +257,12 @@ namespace CSETWebCore.Business.Question
                     }
                 }
                 if (response.SymbolInfo == null)
+                {
+                    var neededIds = dictionaryComponentTypes.Keys.ToList();
                     response.SymbolInfo = _context.COMPONENT_SYMBOLS
-                    .ToDictionary(x => x.Component_Symbol_Id, data => data);
+                        .Where(x => neededIds.Contains(x.Component_Symbol_Id))
+                        .ToDictionary(x => x.Component_Symbol_Id, data => data);
+                }
 
 
                 //select component_type, ComponentName, SAL from Answer_Components_Exploded

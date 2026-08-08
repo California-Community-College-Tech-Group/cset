@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -27,6 +27,7 @@ import { ConfigService } from './config.service';
 import { AssessmentService } from './assessment.service';
 import { NavigationService } from './navigation/navigation.service';
 import { AuthenticationService } from './authentication.service';
+import DOMPurify from 'dompurify';
 
 const headers = {
   headers: new HttpHeaders()
@@ -72,24 +73,13 @@ export class GalleryService {
         this.rows = this.galleryData.rows;
         this.testRow = this.rows[1];
 
-        ///NOTE THIS runs the default item if there is only one item automatically
-        if (this.configSvc.installationMode == "CF") {
-          if (this.authSvc.isFirstLogin()) {
-            this.navSvc.clearNoMatterWhat();
-            this.assessSvc.clearFirstTime();
-            this.authSvc.setFirstLogin(false);
-            this.navSvc.beginNewAssessmentGallery(this.rows[0].galleryItems[0]);
-          }
-        }
-        // if (this.rows.length == 1 && this.rows[0].galleryItems.length == 1) {          
-        //   this.navSvc.beginNewAssessmentGallery(this.rows[0].galleryItems[0]);
-        // }
-
-        // create a plainText property for the elipsis display in case a description has HTML markup
         const dom = document.createElement("div");
         this.rows.forEach(row => {
           row.galleryItems.forEach(item => {
-            dom.innerHTML = item.description;
+            const cleanDesc = DOMPurify.sanitize(item.description);
+            dom.innerHTML = cleanDesc;
+            
+            // create a plainText property for the elipsis display in case a description has HTML markup
             item.plainText = dom.innerText;
           });
         });
@@ -102,5 +92,11 @@ export class GalleryService {
    */
   postSelections(galleryItemGuid: number) {
     return this.http.post(this.configSvc.apiUrl + 'gallery/setstate', galleryItemGuid, headers);
+  }
+  toggleFavorite(galleryItemGuid: string, isFavorite: boolean) {
+    return this.http.post(this.configSvc.apiUrl + 'gallery/togglefavorite', {
+      galleryItemGuid: galleryItemGuid,
+      isFavorite: isFavorite
+    }, headers);
   }
 }

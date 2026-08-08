@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -25,33 +25,41 @@ import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ConfigService } from '../../services/config.service';
 import { VersionService } from '../../services/version.service';
+import { ThemeService } from '../../services/theme.service';
 
 @Component({
-  selector: 'app-about-cset',
-  templateUrl: './about-cset.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-about-cset',
+    templateUrl: './about-cset.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class AboutCsetComponent implements OnInit {
+  theme: string;
+
   version: any;
   helpContactEmail = this.configSvc.helpContactEmail;
   helpContactPhone = this.configSvc.helpContactPhone;
 
   linkerTime: string = null;
 
-  constructor(private dialog: MatDialogRef<AboutCsetComponent>,
+  constructor(
+    private dialog: MatDialogRef<AboutCsetComponent>,
     public configSvc: ConfigService,
     public versionSvc: VersionService,
-    @Inject(MAT_DIALOG_DATA) public data: any) { 
-      this.versionSvc.localVersionObservable$.subscribe(localVersion => {
-        this.version = localVersion;
-      });
-    }
+    public themeSvc: ThemeService,
+    @Inject(MAT_DIALOG_DATA) public data: any
+  ) {
+    this.versionSvc.localVersionObservable$.subscribe(localVersion => {
+      this.version = localVersion;
+    });
+  }
 
   /**
    * 
    */
   ngOnInit() {
+    this.theme = this.themeSvc.getTheme();
     if (this.configSvc.config.debug.showBuildTime ?? false) {
       this.linkerTime = localStorage.getItem('cset.linkerDate');
     }

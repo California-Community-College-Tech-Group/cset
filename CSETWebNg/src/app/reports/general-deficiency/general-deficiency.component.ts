@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,7 +21,7 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, OnInit } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
 import { ReportAnalysisService } from '../../services/report-analysis.service';
 import { ReportService } from '../../services/report.service';
 import { ConfigService } from '../../services/config.service';
@@ -29,15 +29,25 @@ import { Title } from '@angular/platform-browser';
 import { MaturityService } from '../../services/maturity.service';
 import { QuestionsService } from '../../services/questions.service';
 import { ActivatedRoute } from '@angular/router';
+import { AssessmentService } from '../../services/assessment.service';
+import { AssessmentDetail } from '../../models/assessment-info.model';
 
 @Component({
   selector: 'app-general-deficiency',
   templateUrl: './general-deficiency.component.html',
-  styleUrls: ['../reports.scss']
+  styleUrls: ['../reports.scss'],
+  standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class GeneralDeficiencyComponent implements OnInit {
 
   response: any;
+  info: AssessmentDetail;
 
   moduleName: string;
 
@@ -50,7 +60,8 @@ export class GeneralDeficiencyComponent implements OnInit {
     public questionsSvc: QuestionsService,
     private titleService: Title,
     public maturitySvc: MaturityService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    public assessSvc: AssessmentService
   ) { }
 
   /**
@@ -64,12 +75,17 @@ export class GeneralDeficiencyComponent implements OnInit {
 
       this.titleService.setTitle("Deficiency Report - " + this.moduleName);
 
+      this.assessSvc.getAssessmentDetail().subscribe(
+        (r: AssessmentDetail) => {
+          this.info = r;
+        }
+      );
       this.maturitySvc.getMaturityDeficiency(this.moduleName).subscribe(
         (r: any) => {
           this.response = r;
           this.loading = false;
         },
-        error => console.log('Deficiency Report Error: ' + (<Error>error).message)
+        error => console.error('Deficiency Report Error: ' + (<Error>error).message)
       );
     });
   }

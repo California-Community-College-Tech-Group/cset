@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -30,9 +30,16 @@ import { ReportService } from '../../../services/report.service';
 import { ActivatedRoute, Route, Router } from '@angular/router';
 
 @Component({
-  selector: 'app-crr-report',
-  templateUrl: './crr-report.component.html',
-  styleUrls: ['./crr-report.component.scss']
+    selector: 'app-crr-report',
+    templateUrl: './crr-report.component.html',
+    styleUrls: ['./crr-report.component.scss'],
+    standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class CrrReportComponent implements OnInit {
   cmuModel: CmuReportModel;

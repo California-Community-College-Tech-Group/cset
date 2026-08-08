@@ -1,15 +1,9 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace CSETWebCore.Model.Reports
 {
     public class ControlRow
@@ -26,5 +20,7 @@ namespace CSETWebCore.Model.Reports
         public string Answer_Text;
         public string Comment;
         public string Simple_Question;
+
+        public int Answer_Id { get; set; }
     }
 }

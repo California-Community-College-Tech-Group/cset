@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -28,14 +28,18 @@ import { QuestionsService } from '../../services/questions.service';
 import { ConfigService } from '../../services/config.service';
 import { Title, DomSanitizer } from '@angular/platform-browser';
 import { MaturityService } from '../../services/maturity.service';
+import { AssessmentService } from '../../services/assessment.service';
+import { AssessmentDetail } from '../../models/assessment-info.model';
 
 @Component({
   selector: 'app-edm-commentsmarked',
   templateUrl: './edm-commentsmarked.component.html',
-  styleUrls: ['../reports.scss', '../acet-reports.scss']
+  styleUrls: ['../reports.scss'],
+  standalone: false
 })
 export class EdmCommentsmarkedComponent implements OnInit {
-  response: any = null;
+  response: any;
+  info: AssessmentDetail;
 
   loading: boolean = false;
 
@@ -46,19 +50,25 @@ export class EdmCommentsmarkedComponent implements OnInit {
     public configSvc: ConfigService,
     private titleService: Title,
     public maturitySvc: MaturityService,
-    private sanitizer: DomSanitizer
+    private sanitizer: DomSanitizer,
+    public assessSvc: AssessmentService
   ) { }
 
   ngOnInit(): void {
     this.loading = true;
     this.titleService.setTitle("Comments Report - CISA EDM");
 
-    this.maturitySvc.getCommentsMarked().subscribe(
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
+    );
+    this.maturitySvc.getReportComments().subscribe(
       (r: any) => {
         this.response = r;
         this.loading = false;
       },
-      error => console.log('Comments Marked Report Error: ' + (<Error>error).message)
+      error => console.error('Comments Marked Report Error: ' + (<Error>error).message)
     );
   }
   getQuestion(q) {

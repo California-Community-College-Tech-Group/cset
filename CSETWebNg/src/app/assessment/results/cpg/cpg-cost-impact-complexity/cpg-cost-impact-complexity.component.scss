@@ -1,6 +1,6 @@
 /* 
 
-  Copyright 2024 Battelle Energy Alliance, LLC  
+  Copyright 2025 Battelle Energy Alliance, LLC  
 
 Permission is hereby granted, free of charge, to any person obtaining a copy 
 of this software and associated documentation files (the "Software"), to deal 
@@ -28,12 +28,34 @@ div {
 
 .green-dollars {
     font-size: 1.2rem;
-    color: #5e8144;
+    color: #426825;
 }
 
 .gray-dollars {
     font-size: 1.2rem;
-    color: #c6cdb6;
+    color: #99999994;
+}
+
+:host-context(.dark-theme) {
+
+    .green-dollars {
+        color: #02ed31a0;
+    }
+
+    .gray-dollars {
+        color: #ffffff42;
+    }
+}
+
+:host-context(.force-light-mode),
+:host-context(.light-mode-wrapper) {
+    .green-dollars {
+        color: #426825;
+    }
+
+    .gray-dollars {
+        color: #99999994;
+    }
 }
 
 .lmh {
@@ -43,14 +65,17 @@ div {
     padding: 2px .5rem;
 }
 
-.low {
+.low,
+.simple {
     background-color: #5e8144;
 }
 
-.medium {
+.medium,
+.moderate {
     background-color: #aa6601;
 }
 
-.high {
+.high,
+.complex {
     background-color: #be3538;
 }

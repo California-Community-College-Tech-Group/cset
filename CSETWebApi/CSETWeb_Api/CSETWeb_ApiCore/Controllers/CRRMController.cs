@@ -1,13 +1,16 @@
-﻿using CSETWebCore.DataLayer.Model;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
+using CSETWebCore.DataLayer.Model;
 using Microsoft.AspNetCore.Mvc;
 using CSETWebCore.Business.Authorization;
 using CSETWebCore.Business.AssessmentIO.Export;
 using CSETWebCore.Helpers;
 using System;
 using System.IO;
-using CSETWebCore.Business.AssessmentIO.Import;
-using CSETWebCore.Interfaces.Helpers;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 
@@ -35,7 +38,7 @@ namespace CSETWebCore.Api.Controllers
             {
                 // determine extension (.csetw, .acet)
                 string ext = IOHelper.GetExportFileExtension("CSET");
-                AssessmentExportManager exportManager = new AssessmentExportManager(_context);
+                CSETWAssessmentExportManager exportManager = new CSETWAssessmentExportManager(_context);
 
                 Guid[] guidsToExport = _context.ACCESS_KEY_ASSESSMENT
                     .Include(aca => aca.Assessment)
@@ -44,7 +47,7 @@ namespace CSETWebCore.Api.Controllers
 
                 MemoryStream assessmentsExportArchive = exportManager.BulkExportAssessments(guidsToExport, ext);
 
-                if (assessmentsExportArchive == null) 
+                if (assessmentsExportArchive == null)
                 {
                     return StatusCode(204);
                 }

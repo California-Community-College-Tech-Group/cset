@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -35,11 +35,11 @@ import { Chart } from 'chart.js';
 import { CisService } from '../../../../../services/cis.service';
 import { filter } from 'rxjs/operators';
 import { Subscription } from 'rxjs';
-import { HydroService } from '../../../../../services/hydro.service';
 @Component({
   selector: 'app-maturity-questions-nested',
   templateUrl: './maturity-questions-nested.component.html',
-  styleUrls: ['./maturity-questions-nested.component.scss']
+  styleUrls: ['./maturity-questions-nested.component.scss'],
+  standalone: false
 })
 export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, OnDestroy {
 
@@ -63,7 +63,6 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
     public configSvc: ConfigService,
     public maturitySvc: MaturityService,
     public cisSvc: CisService,
-    public hydroSvc: HydroService,
     public questionsSvc: QuestionsService,
     public filterSvc: QuestionFilterService,
     public navSvc: NavigationService,
@@ -79,7 +78,7 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
         this.loadQuestions();
       }
     });
-    this.assessSvc.currentTab = 'questions';
+    this.assessSvc.setCurrentTab('questions');
   }
 
   /**
@@ -93,7 +92,7 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
       this.cisSvc.getIntegrityCheckOptions().subscribe((response: IntegrityCheckOption[]) => {
         this.cisSvc.integrityCheckOptions = response;
       }, error => {
-        console.log('Error getting CIS integrity check options: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error getting CIS integrity check options: ' + (<Error>error).name + (<Error>error).message);
       });
     }
 
@@ -132,7 +131,6 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
           this.scoreObject = response.groupingScore;
           this.sectionScore = +response.groupingScore.groupingScore;
           this.baselineScore = null;
-          this.baselineScore = null;
           if (!!response.baselineGroupingScore) {
             this.baselineScore = +response.baselineGroupingScore.groupingScore;
           }
@@ -144,18 +142,17 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
         }
 
         this.loaded = true;
-
         if (this.maturitySvc.showChartOnNestedQPage()) {
           this.initializeChart();
         }
       },
       error => {
-        console.log(
+        console.error(
           'Error getting questions: ' +
           (<Error>error).name +
           (<Error>error).message
         );
-        console.log('Error getting questions: ' + (<Error>error).stack);
+        console.error('Error getting questions: ' + (<Error>error).stack);
       }
     );
   }
@@ -176,7 +173,7 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
     // scroll to the question
     let mqElement = document.getElementById(`mq${mq}`);
 
-    console.log(`mq${mq}`, mqElement);
+
 
     if (mqElement) {
       setTimeout(() => {
@@ -193,30 +190,6 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
     let x = {
       labels: [''],
       datasets: [
-        //{
-        //  type: 'scatter',
-        //  label: 'Comparison High',
-        //  pointStyle: 'triangle',
-        //  data: [{ x: this.scoreObject?.high, y: 40 }],
-        //  radius: 10,
-        //  backgroundColor: '#66fa55'
-        //},
-        //{
-        //  type: 'scatter',
-        //  label: 'Comparison Median',
-        //  radius: 8,
-        //  data: [{ x: this.scoreObject?.median, y: 50 }],
-        //  backgroundColor: '#fefd54'
-        //},
-        //{
-        //  type: 'scatter',
-        // label: 'Comparison Low',
-        //  data: [{ x: this.scoreObject?.low, y: 60 }],
-        //  pointStyle: 'triangle',
-        //  rotation: 180,
-        //  radius: 10,
-        //  backgroundColor: '#e33e23'
-        //},
         {
           type: 'bar',
           label: 'Your Score',
@@ -227,30 +200,43 @@ export class MaturityQuestionsNestedComponent implements OnInit, AfterViewInit, 
           type: 'bar',
           label: 'Baseline Score',
           data: [this.baselineScore],
-          backgroundColor: ['#cccccc']
+          backgroundColor: ['#9ca3af']
         }]
     };
 
-
-    // Remove the baseline bar if there's no baseline score
     if (this.baselineScore == null) {
       x.datasets = x.datasets.filter(x => x.label != 'Baseline Score');
     }
 
     let opts = {
-      scales: { y: { display: false } },
+      scales: {
+        x: {
+          border: {
+            color: '#6b7280'
+          },
+          ticks: {
+            color: '#9ca3af'
+          },
+          grid: {
+            color: '#6b7280'
+          }
+        },
+        y: { display: false }
+      },
       plugins: {
-        legend: { position: 'right' }
+        legend: {
+          position: 'right',
+          labels: {
+            color: '#9ca3af'
+          }
+        }
       }
     };
-
 
     setTimeout(() => {
       this.chartScore = this.chartSvc.buildHorizBarChart('canvasScore', x, true, true, opts);
     }, 800);
-
   }
-
   updateChart() {
     if (!this.chartScore) {
       return;

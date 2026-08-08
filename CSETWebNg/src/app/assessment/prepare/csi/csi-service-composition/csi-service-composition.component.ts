@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -29,9 +29,10 @@ import { CsiServiceComposition } from './../../../../models/csi.model';
 import { ConfigService } from './../../../../services/config.service';
 
 @Component({
-  selector: 'app-csi-service-composition',
-  templateUrl: './csi-service-composition.component.html',
-  styleUrls: ['./csi-service-composition.component.scss']
+    selector: 'app-csi-service-composition',
+    templateUrl: './csi-service-composition.component.html',
+    styleUrls: ['./csi-service-composition.component.scss'],
+    standalone: false
 })
 export class CsiServiceCompositionComponent implements OnInit {
   serviceComposition: CsiServiceComposition = {};
@@ -45,7 +46,7 @@ export class CsiServiceCompositionComponent implements OnInit {
         this.definingSystemsList = data;
       },
       (error) => {
-        console.log('Error getting all CSI defining systems options: ' + (<Error>error).name + (<Error>error).message);
+        console.error('Error getting all CSI defining systems options: ' + (<Error>error).name + (<Error>error).message);
       }
     );
 
@@ -136,7 +137,7 @@ export class CsiServiceCompositionComponent implements OnInit {
       (data: CsiServiceComposition) => {
         this.serviceComposition = data;
       },
-      (error) => console.log('CIS CSI service composition load Error: ' + (<Error>error).message)
+      (error) => console.error('CIS CSI service composition load Error: ' + (<Error>error).message)
     );
   }
 

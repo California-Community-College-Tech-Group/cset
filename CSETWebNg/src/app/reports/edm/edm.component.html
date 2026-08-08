@@ -1,6 +1,6 @@
-<!---------------------- 
+<!----------------------
 
-   Copyright 2024 Battelle Energy Alliance, LLC
+   Copyright 2026 Battelle Energy Alliance, LLC
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -20,16 +20,17 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 -------------------------->
+<div class="light-mode-wrapper" data-theme="light" data-bs-theme="light">
 
 <div class="report-body-edm mb-5" id="toc_top" #edm>
 
-  <div class="column">
-    <div style="text-align: left">
-      <img style="height: 7rem" alt="CISA Logo" src="assets/images/CISA_Logo_183px.png">
+  <div class="column d-flex justify-content-center">
+    <div class="pt-3 px-2">
+      <img alt="CISA Logo" src="assets/images/CISA_Logo_183px.png">
     </div>
-    <p style="text-align: center">
-      <img class="img-fluid" style="margin-top: 2%; min-width: 30rem;" src="assets/images/EDM/EDM_Cover.PNG">
-    </p>
+    <div class="d-flex justify-content-center pt-3">
+      <img class="img-fluid" style="min-width: 30rem;" src="assets/images/EDM/EDM_Cover.PNG">
+    </div>
   </div>
   <div class="cover-page-bottom" style="margin-top: 5%; margin-bottom: 15%;">
     <div style="flex-direction: column; line-height: 125%; padding-right: 2em">
@@ -43,7 +44,7 @@
 
   <div class="page-break">
     <div style="display: flex; flex-direction: column; justify-items: center; margin-top: 5%; margin-bottom: 5%;">
-      <img style="width: 60%; height: 160px; margin-left: auto; margin-right: auto; margin-bottom: 5%;"
+      <img style="width: 407px; margin-left: auto; margin-right: auto; margin-bottom: 5%;"
         src="assets/images/EDM/EDM_logo.png" alt="EDM Logo">
       <div style="font-size: x-large; font-weight: bold; margin-bottom: 5%; text-align: center; line-height: 200%;">
         <div>REPORT FOR</div>
@@ -53,7 +54,7 @@
         </div>
         <div>
           UNITED STATES DEPARTMENT OF HOMELAND SECURITY <br />
-          CYBERSECURITY AND INFRASTRUCTURE SECURITY <br />
+          CYBERSECURITY & INFRASTRUCTURE SECURITY <br />
           AGENCY
         </div>
       </div>
@@ -61,8 +62,8 @@
         This document contains information from your institution and thus is your information to use as
         you see fit. you may distribute or disseminate it or its contents as you desire or are otherwise
         required by law. <br /><br />
-        For any questions regarding the EDM Assessment please email: <a
-          href="mailto: cyberadvisor@hq.dhs.gov">cyberadvisor@hq.dhs.gov</a>
+        For any questions regarding the EDM Assessment please email:
+        <a class="wrap-text mailto" href="mailto:cyberadvisor@hq.dhs.gov">cyberadvisor&#64;hq.dhs.gov</a>
       </p>
     </div>
   </div>
@@ -163,4 +164,6 @@
 
 <div class="prepare-print-overlay-box" *ngIf="preparingForPrint">
   Preparing to print ...
+</div>
+
 </div>

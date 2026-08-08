@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -29,17 +29,25 @@ import { QuestionsService } from '../../../services/questions.service';
 import { ReportAnalysisService } from '../../../services/report-analysis.service';
 import { ReportService } from '../../../services/report.service';
 import { RraDataService } from '../../../services/rra-data.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
+import { AssessmentService } from '../../../services/assessment.service';
+import { AssessmentDetail } from '../../../models/assessment-info.model';
 
 @Component({
   selector: 'app-rra-deficiency',
   templateUrl: './rra-deficiency.component.html',
-  styleUrls: ['../../reports.scss', '../../acet-reports.scss']
+  styleUrls: ['../../reports.scss'],
+  standalone: false,
+    // eslint-disable-next-line
+    host: {
+      'class': 'force-light-mode',
+      '[attr.data-theme]': '"light"',
+      '[attr.data-bs-theme]': '"light"'
+    }
 })
 export class RraDeficiencyComponent implements OnInit {
-  translationTabTitle: any;
-
   response: any;
+  info: AssessmentDetail;
 
   loading: boolean = false;
 
@@ -57,18 +65,19 @@ export class RraDeficiencyComponent implements OnInit {
     public maturitySvc: MaturityService,
     public questionsSvc: QuestionsService,
     public rraDataSvc: RraDataService,
-    public tSvc: TranslocoService
+    public tSvc: TranslocoService,
+    public assessSvc: AssessmentService
   ) { }
 
-  
+
 
   ngOnInit() {
     this.loading = true;
-    
-    this.translationTabTitle = this.tSvc.selectTranslate('reports.core.rra.rra deficiency report')
-      .subscribe(value =>
-        this.titleService.setTitle(this.tSvc.translate('reports.core.rra.rra deficiency report') + ' - ' + this.configSvc.behaviors.defaultTitle));
-    
+
+    this.tSvc.selectTranslate('core.rra.rra deficiency report', {}, { scope: 'reports' })
+      .subscribe(title =>
+        this.titleService.setTitle(title + ' - ' + this.configSvc.behaviors.defaultTitle));
+
 
     this.maturitySvc.getMaturityDeficiency("RRA").subscribe(
       (r: any) => {
@@ -81,7 +90,7 @@ export class RraDeficiencyComponent implements OnInit {
 
         this.response.deficienciesList.forEach(element => {
           let level = this.getStringLevel(element.mat.maturity_Level_Id);
-        
+
           switch (level) {
             case this.tSvc.translate('level.basic').toString():
               basicList.push(element);
@@ -98,7 +107,7 @@ export class RraDeficiencyComponent implements OnInit {
         this.response.deficienciesList = basicList.concat(intermediateList).concat(advancedList);
         this.loading = false;
       },
-      error => console.log('Deficiency Report Error: ' + (<Error>error).message)
+      error => console.error('Deficiency Report Error: ' + (<Error>error).message)
     );
 
 
@@ -106,7 +115,13 @@ export class RraDeficiencyComponent implements OnInit {
       this.createAnswerDistribByGoal(r);
       this.createTopRankedGoals(r);
     },
-      error => console.log('RRA detail load Error: ' + (<Error>error).message)
+      error => console.error('RRA detail load Error: ' + (<Error>error).message)
+    );
+
+    this.assessSvc.getAssessmentDetail().subscribe(
+      (r: AssessmentDetail) => {
+        this.info = r;
+      }
     );
   }
 

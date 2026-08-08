@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -21,7 +21,7 @@
 //  SOFTWARE.
 //
 ////////////////////////////////
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from "@angular/core";
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChange, SimpleChanges, ViewChild } from "@angular/core";
 import { MatDialog, MatDialogRef } from "@angular/material/dialog";
 import { AlertComponent } from "../../../../../dialogs/alert/alert.component";
 import { EmailComponent } from "../../../../../dialogs/email/email.component";
@@ -32,21 +32,26 @@ import { AuthenticationService } from "../../../../../services/authentication.se
 import { ConfigService } from "../../../../../services/config.service";
 import { EmailService } from "../../../../../services/email.service";
 import { LayoutService } from "../../../../../services/layout.service";
-import { TranslocoService } from "@ngneat/transloco";
+import { TranslocoService } from "@jsverse/transloco";
+import { DemographicIodService } from "../../../../../services/demographic-iod.service";
+
 
 @Component({
   selector: "app-contact-item",
   templateUrl: "./contact-item.component.html",
   // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+  host: { class: 'd-flex flex-column flex-11a' },
+  standalone: false
 })
-export class ContactItemComponent implements OnInit {
+export class ContactItemComponent implements OnInit, OnChanges {
   @Input()
   contact: EditableUser;
   @Input()
   enableMyControls: boolean = true;
   @Input()
   contactsList: EditableUser[];
+  @Input()
+  impliedSave: boolean = false;
   @Output()
   add = new EventEmitter<EditableUser>();
   @Output()
@@ -59,13 +64,19 @@ export class ContactItemComponent implements OnInit {
   abandonEditEvent = new EventEmitter<boolean>();
   @Output()
   edit = new EventEmitter<EditableUser>();
+  @Output()
+  rolesChangedEvent = new EventEmitter<boolean>();
 
   @ViewChild('topScrollAnchor') topScroll;
+
+  showTooltip = false;
+  tooltipPosition = { x: 0, y: 0 };
 
   emailDialog: MatDialogRef<EmailComponent>;
   results: EditableUser[];
   roles: Role[];
   editMode: boolean;
+  creatorId: any;
 
 
   constructor(
@@ -75,7 +86,8 @@ export class ContactItemComponent implements OnInit {
     private assessSvc: AssessmentService,
     private dialog: MatDialog,
     public layoutSvc: LayoutService,
-    public tSvc: TranslocoService
+    public tSvc: TranslocoService,
+    public demoSvc: DemographicIodService
   ) {
     this.editMode = true;
   }
@@ -96,12 +108,23 @@ export class ContactItemComponent implements OnInit {
     if (this.contact.evaluateCanEdit) {
       this.editMode = this.contact.evaluateCanEdit();
     }
+    this.assessmentCreator();
+  }
+
+  // if parent closes, this will detect the 'true' change 
+  // on the 'impliedSave' property
+  ngOnChanges(changes: SimpleChanges) {
+
+    let impliedSave = changes['impliedSave'];
+    if (impliedSave != null && impliedSave.currentValue && !this.editMode) {
+      this.finishEdit();
+    }
   }
 
   isEmailValid() {
-    // allow blank/null emails as valid
-    if (!this.contact.primaryEmail) {
-      return true;
+    // require non-blank email
+    if (!this.contact.primaryEmail || this.contact.primaryEmail.trim() === '') {
+      return false;
     }
     return this.emailSvc.validAddress(this.contact.primaryEmail);
   }
@@ -189,21 +212,33 @@ export class ContactItemComponent implements OnInit {
     } else {
       this.finishEdit();
     }
-    return true;
   }
 
   removeContact() {
     this.remove.emit(true);
   }
 
+  canEditContact(): boolean {
+    return this.assessSvc.userRoleId === 2;
+  }
+
   editContact() {
+    if (!this.canEditContact()) {
+      this.dialog.open(AlertComponent, {
+        data: {
+          messageText: "Only assessment facilitators can edit contact information. Please contact your assessment facilitator to make changes."
+        }
+      });
+      return;
+    }
+
     this.contact.startEdit();
     this.startEditEvent.emit();
     this.editMode = false;
   }
 
   existsDuplicateEmail(newEmail: string) {
-    if (!newEmail) {
+    if (!newEmail || newEmail.trim() === '') {
       return false;
     }
 
@@ -247,10 +282,22 @@ export class ContactItemComponent implements OnInit {
   }
 
   showControls() {
+    // Assessment creators cannot be deleted and should not show delete controls
+    if (this.isCreator()) {
+      return false;
+    }
+
     if (this.assessSvc.userRoleId === 2 && !this.contact.isFirst) {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Check if this contact is the assessment creator
+   */
+  isCreator(): boolean {
+    return this.creatorId && this.contact.userId && this.creatorId == this.contact.userId;
   }
 
   getRoleName(roleId: number) {
@@ -266,5 +313,19 @@ export class ContactItemComponent implements OnInit {
    */
   scrollToTop() {
     this.topScroll?.nativeElement.scrollIntoView({ behavior: 'smooth', alignToTop: true });
+  }
+  // Check if assessment was created by current user 
+  assessmentCreator() {
+    this.assessSvc.getCreator().then((response: any) => {
+      this.creatorId = response;
+    }).catch(error => {
+      console.error('Error getting assessment creator:', error);
+      this.creatorId = null;
+    });
+  }
+
+  updatePosition(event: MouseEvent) {
+    this.tooltipPosition.x = event.clientX + 10; // Add some offset
+    this.tooltipPosition.y = event.clientY + 10;
   }
 }

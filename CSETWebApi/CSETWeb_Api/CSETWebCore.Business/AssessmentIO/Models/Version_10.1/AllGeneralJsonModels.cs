@@ -1,16 +1,12 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 
 namespace CSETWebCore.Business.ImportAssessment.Models.Version_10_1
@@ -25,7 +21,7 @@ namespace CSETWebCore.Business.ImportAssessment.Models.Version_10_1
 
 
 
-  
+
 
     public class jACCESS_KEY_ASSESSMENT
     {
@@ -428,13 +424,6 @@ namespace CSETWebCore.Business.ImportAssessment.Models.Version_10_1
 
     }
 
-    public class jHYDRO_DATA_ACTIONS
-    {
-        public Int32 Answer_Id { get; set; }
-        public Int32 Progress_Id { get; set; }
-        public String Comment { get; set; }
-
-    }
 
     public class jANSWER
     {
@@ -643,8 +632,6 @@ namespace CSETWebCore.Business.ImportAssessment.Models.Version_10_1
 
         public int? Region_Code { get; set; }
 
-        public bool? IsAcetOnly { get; set; }
-
         public bool? Ise_Submitted { get; set; }
 
         public DateTime? Submitted_Date { get; set; }
@@ -795,7 +782,7 @@ namespace CSETWebCore.Business.ImportAssessment.Models.Version_10_1
         public String PrimaryEmail { get; set; }
 
         [MaxLength(150)]
-        public String SecondaryEmail { get; set; }        
+        public String SecondaryEmail { get; set; }
 
     }
 

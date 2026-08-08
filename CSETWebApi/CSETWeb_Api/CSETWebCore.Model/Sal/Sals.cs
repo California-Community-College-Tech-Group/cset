@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -16,7 +16,7 @@ namespace CSETWebCore.Model.Sal
         /// <summary>
         /// User-overridden level
         /// </summary>
-        public bool SelectedSALOverride { get; set; }       
+        public bool SelectedSALOverride { get; set; }
 
         /// <summary>
         /// Methodology

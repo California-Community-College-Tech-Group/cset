@@ -1,30 +1,26 @@
 ﻿//////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using CSETWebCore.Business.AssessmentIO.Import;
+using CSETWebCore.Business.Demographic.Import;
 using CSETWebCore.DataLayer.Model;
-using CSETWebCore.Helpers;
 using CSETWebCore.Interfaces.Helpers;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
+using Newtonsoft.Json;
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using Ionic.Zip;
-using CSETWebCore.Business.Demographic.Import;
-using Newtonsoft.Json;
 
 namespace CSETWebCore.Api.Controllers
 {
-    public class DemographicImportController : ControllerBase
+    public class DemographicsImportController : ControllerBase
     {
         private ITokenManager _tokenManager;
         private CSETContext _context;
-        private IDemographicImportManager _demographicImportManager;
+        private IDemographicsImportManager _demographicsImportManager;
+
 
         /// <summary>
         /// Constructor.
@@ -32,11 +28,11 @@ namespace CSETWebCore.Api.Controllers
         /// <param name="token"></param>
         /// <param name="context"></param>
         /// <param name="assessmentUtil"></param>
-        public DemographicImportController(ITokenManager token, CSETContext context, IDemographicImportManager demographicImportManager)
+        public DemographicsImportController(ITokenManager token, CSETContext context, IDemographicsImportManager demographicsImportManager)
         {
             _tokenManager = token;
             _context = context;
-            _demographicImportManager = demographicImportManager;
+            _demographicsImportManager = demographicsImportManager;
         }
 
 
@@ -60,7 +56,7 @@ namespace CSETWebCore.Api.Controllers
 
             try
             {
-                await _demographicImportManager.ProcessCSETDemographicImport(target.ToArray(), currentUserId, assessmentId, _tokenManager.GetAccessKey(), _context);
+                await _demographicsImportManager.ImportDemographics(target.ToArray(), currentUserId, assessmentId, _tokenManager.GetAccessKey(), _context);
             }
             catch (JsonReaderException)
             {
@@ -74,7 +70,5 @@ namespace CSETWebCore.Api.Controllers
 
             return Ok(true);
         }
-
     }
-
 }

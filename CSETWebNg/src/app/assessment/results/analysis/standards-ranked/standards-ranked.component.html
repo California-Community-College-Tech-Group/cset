@@ -1,6 +1,6 @@
 <!---------------------- 
 
-   Copyright 2024 Battelle Energy Alliance, LLC  
+   Copyright 2026 Battelle Energy Alliance, LLC  
 
   Permission is hereby granted, free of charge, to any person obtaining a copy 
   of this software and associated documentation files (the "Software"), to deal 
@@ -20,39 +20,52 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE 
   SOFTWARE. 
 -------------------------->
+<div>
 <div class="white-panel d-flex flex-column justify-content-start flex-11a" *transloco="let t">
-  <h3>{{t('titles.ranked categories')}}</h3>
-  <p class="font-italic" [class.d-none]="showChart">
-    {{t('reports.core.no ranking')}}
-  </p>
-  <div [class.d-none]="!showChart">
-    <p>{{t('reports.ranked categories text')}}</p>
-    <div id="chart" class="mb-3">
-      <canvas id="canvasStandardRank">{{chart}}</canvas>
-    </div>
-    <div *ngIf="!initialized">
-      <div class="spinner-container" style="margin-left: auto; margin-right: auto;">
-        <div style="max-width: 50px; max-height: 50px;"></div>
-      </div>
-    </div>
-    <div class="data" [hidden]="!initialized">
-      <table class="table" [class.fs-smaller]="layoutSvc.hp" style="table-layout: fixed">
-        <th style="width: 50%">{{t('reports.category')}}</th>
-        <th>{{t('reports.rank')}}</th>
-        <th class="align-right">{{t('reports.failed')}}</th>
-        <th class="align-right">{{t('reports.total')}}</th>
-        <th class="align-right">{{t('reports.percent')}}</th>
-        <tr *ngFor="let row of dataRows">
-          <td>{{row.title}}</td>
-          <td>{{row.rank}}</td>
-          <td class="align-right">{{row.failed}}</td>
-          <td class="align-right">{{row.total}}</td>
-          <td class="align-right">{{row.percent}}%</td>
-        </tr>
-      </table>
+  <div *ngIf="!initialized">
+    <div class="spinner-container" style="margin-left: auto; margin-right: auto;">
+      <div style="max-width: 50px; max-height: 50px;"></div>
     </div>
   </div>
 
-  <app-nav-back-next [page]="'standards-ranked'"></app-nav-back-next>
+  <p class="fst-italic" *ngIf="initialized && !chartIsVisible">
+    {{t('reports.core.no ranking')}}
+  </p>
 
+  <div [class.d-none]="!chartIsVisible">
+    <p>{{t('reports.ranked categories text 1a')}}</p>
+
+    <p>{{t('reports.ranked categories text 1b')}}</p>
+
+    <div id="chart" class="mb-5">
+      <canvas id="canvasStandardRank">{{chart}}</canvas>
+    </div>
+
+    <div class="data" [hidden]="!initialized">
+      <p>{{t('reports.ranked categories text 2')}}</p>
+
+      <table class="table" [class.fs-smaller]="layoutSvc.hp" style="table-layout: fixed">
+        <thead>
+          <tr>
+            <th style="width: 50%">{{t('reports.category')}}</th>
+            <th>{{t('reports.rank')}}</th>
+            <th class="align-right">{{t('reports.failed')}}</th>
+            <th class="align-right">{{t('reports.total')}}</th>
+            <th class="align-right">{{t('reports.percent')}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of dataRows">
+            <td>{{row.title}}</td>
+            <td>{{row.rank}}</td>
+            <td class="align-right">{{row.failed}}</td>
+            <td class="align-right">{{row.total}}</td>
+            <td class="align-right">{{row.percent}}%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+  <app-nav-back-next [page]="'standards-ranked'"></app-nav-back-next>
 </div>

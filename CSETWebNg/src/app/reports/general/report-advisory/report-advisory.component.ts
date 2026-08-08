@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -23,12 +23,13 @@
 ////////////////////////////////
 import { Component } from '@angular/core';
 import { ConfigService } from '../../../services/config.service';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 @Component({
-  selector: 'app-report-advisory',
-  templateUrl: './report-advisory.component.html',
-  styleUrls: ['./report-advisory.component.scss', '../../reports.scss']
+    selector: 'app-report-advisory',
+    templateUrl: './report-advisory.component.html',
+    styleUrls: ['./report-advisory.component.scss', '../../reports.scss'],
+    standalone: false
 })
 export class ReportAdvisoryComponent {
 

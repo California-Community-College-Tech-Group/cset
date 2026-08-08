@@ -1,14 +1,26 @@
-﻿using System;
+﻿////////////////////////////////
+//
+//   Copyright 2026 Battelle Energy Alliance, LLC
+//
+//
+////////////////////////////////
 namespace CSETWebCore.DataLayer.Model
 {
-
-    public class CsetVersionResponse
+    /// <summary>
+    /// 
+    /// </summary>
+    public class CsetVersion
     {
-        public int MajorVersion { get; set; }
-        public int MinorVersion { get; set; }
-        public int Patch { get; set; }
-        public int Build { get; set; }
+        public Version CodebaseVersion { get; set; }
+        public Version DatabaseVersion { get; set; }
     }
 
+    public class Version
+    {
+        public int MajorVersion { get; set; } = 0;
+        public int MinorVersion { get; set; } = 0;
+        public int Build { get; set; } = 0;
+        public int Revision { get; set; } = 0;
+    }
 }
 

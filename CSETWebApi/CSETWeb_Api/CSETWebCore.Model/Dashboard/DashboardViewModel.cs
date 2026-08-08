@@ -1,15 +1,14 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
-using System;
 namespace CSETWebCore.Model.Dashboard
 {
-	public class DashboardViewModel
-	{
-		public DashboardChartData DashboardChart { get; set; }
-	}
+    public class DashboardViewModel
+    {
+        public DashboardChartData DashboardChart { get; set; }
+    }
 }
 

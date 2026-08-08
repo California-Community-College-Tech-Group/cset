@@ -1,6 +1,6 @@
 ////////////////////////////////
 //
-//   Copyright 2024 Battelle Energy Alliance, LLC
+//   Copyright 2026 Battelle Energy Alliance, LLC
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to deal
@@ -22,15 +22,16 @@
 //
 ////////////////////////////////
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
-import { Router, NavigationEnd, UrlTree, PRIMARY_OUTLET, UrlSegmentGroup, UrlSegment } from '../../../../node_modules/@angular/router';
+import { Router, NavigationEnd, UrlTree, PRIMARY_OUTLET, UrlSegmentGroup, UrlSegment } from '@angular/router';
 import { AssessmentService } from '../../services/assessment.service';
 import { NavigationService } from '../../services/navigation/navigation.service';
 
 @Component({
-  selector: 'app-results',
-  templateUrl: './results.component.html',
-  // eslint-disable-next-line
-  host: { class: 'd-flex flex-column flex-11a' }
+    selector: 'app-results',
+    templateUrl: './results.component.html',
+    // eslint-disable-next-line
+    host: { class: 'd-flex flex-column flex-11a' },
+    standalone: false
 })
 export class ResultsComponent implements OnInit {
 
@@ -62,7 +63,7 @@ export class ResultsComponent implements OnInit {
         }
       }
     });
-    this.assessSvc.currentTab = 'results';
+    this.assessSvc.setCurrentTab('results');
   }
 
 

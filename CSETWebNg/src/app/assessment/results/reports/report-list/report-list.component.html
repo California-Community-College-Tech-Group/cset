@@ -1,21 +1,52 @@
+<!----------------------
+
+  Copyright 2026 Battelle Energy Alliance, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-------------------------->
 <div class="d-flex flex-column justify-content-start align-items-start mb-4" *transloco="let t">
      <h4>{{sectionTitle}}</h4>
-
-     <app-ise-warnings class="w-100" *ngIf="assessSvc.isISE()" [iseHasBeenSubmitted]="reportSvc.iseHasBeenSubmitted"
-          [disableIseReportLinks]="reportSvc.disableIseReportLinks"></app-ise-warnings>
 
      <div *ngFor="let rl of list; let i = index" class="mb-3 p-3 w-100"
           [class.gray-box]="translateDesc(sectionId, i).length > 0">
           <div class="d-flex flex-row" style="align-items: end">
-               <div>
+
+               <!-- normal report link -->
+               <div *ngIf="!!rl.linkUrl">
                     <button tabindex="0" (click)="reportSvc.clickReportLink(rl.linkUrl, rl.print ?? false)"
                          [disabled]="rl.disabled" class="btn btn-link btn-link-dark px-0 pt-0">
                          {{ t('reports.launch.' + sectionId.toLowerCase() + '.' + (i+1) + '.title') }}
                     </button>
                </div>
-               <div class="ml-4" *ngIf="rl.securityPicker">
+
+               <!-- excel export link -->
+               <div *ngIf="!!rl.exportUrl">
+                    <button tabindex="0" (click)="reportSvc.clickExcelLink(rl.exportUrl)" [disabled]="isDisabled(rl.disabledWhen)"
+                         class="btn btn-link btn-link-dark px-0 pt-0">
+                         <span class="cset-icons-export-excel fs-base me-2 align-middle"></span>
+                         {{ t('reports.launch.' + sectionId.toLowerCase() + '.' + (i+1) + '.title') }}
+                    </button>
+               </div>
+
+               <div class="ms-4" *ngIf="rl.securityPicker">
                     <label class="mb-1" for="securityId">Confidentiality</label>
-                    <select class="form-control" [(ngModel)]="confidentiality" id="securityId" name="securityId"
+                    <select class="form-select" [(ngModel)]="confidentiality" id="securityId" name="securityId"
                          tabindex="0" (change)="onSelectSecurity($event.target.value)">
                          <option *ngFor="let s of reportSvc.confidentialityLevels" [value]="s.confidentialTypeKey">
                               {{ s.confidentialTypeKey }}

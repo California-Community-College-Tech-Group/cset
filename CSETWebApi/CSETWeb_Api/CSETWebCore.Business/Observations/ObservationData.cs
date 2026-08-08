@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -10,7 +10,6 @@ using CSETWebCore.Model.Observations;
 using CSETWebCore.DataLayer.Model;
 using Microsoft.EntityFrameworkCore;
 using Nelibur.ObjectMapper;
-using NLog.Fluent;
 using NLog;
 
 namespace CSETWebCore.Business.Observations
@@ -20,11 +19,8 @@ namespace CSETWebCore.Business.Observations
     /// </summary>
     public class ObservationData
     {
-        private int _observationId;
         private CSETContext _context;
         private FINDING _dbObservation;
-        private Observation _webObservation;
-
 
 
         /// <summary>
@@ -35,21 +31,22 @@ namespace CSETWebCore.Business.Observations
         /// <param name="context">the data context to work on</param>
         public ObservationData(Observation obs, CSETContext context)
         {
-            _webObservation = obs;
-
             _context = context;
 
             _dbObservation = context.FINDING
                 .Include(x => x.FINDING_CONTACT)
-                .Where(x => x.Answer_Id == obs.Answer_Id && x.Finding_Id == obs.Observation_Id)
+                .Where(x => x.Finding_Id == obs.Observation_Id)
                 .FirstOrDefault();
+
 
             if (_dbObservation == null)
             {
                 var observation = new FINDING
                 {
+                    Assessment_ID = obs.Assessment_Id,
                     Answer_Id = obs.Answer_Id,
                     Summary = obs.Summary,
+                    Importance_Id = obs.Importance_Id,
                     Impact = obs.Impact,
                     Issue = obs.Issue,
                     Recommendations = obs.Recommendations,
@@ -65,12 +62,27 @@ namespace CSETWebCore.Business.Observations
                     Supp_Guidance = obs.Supp_Guidance
                 };
 
+                // null out the importance if zero - not a value
+                if (obs.Importance_Id == 0)
+                {
+                    obs.Importance_Id = null;
+                }
+
                 this._dbObservation = observation;
                 context.FINDING.Add(observation);
             }
 
             TinyMapper.Bind<Observation, FINDING>(config => config.Bind(source => source.Observation_Id, target => target.Finding_Id));
             TinyMapper.Map(obs, this._dbObservation);
+
+            // making sure the answerId doesn't get overwritten to null if it exists in the db
+            var answerId = _context.FINDING.Where(x => x.Finding_Id == obs.Observation_Id).Select(x => x.Answer_Id).FirstOrDefault();
+            if (obs.Answer_Id == null && answerId != null)
+            {
+                this._dbObservation.Answer_Id = answerId;
+                obs.Answer_Id = answerId;
+            }
+
 
             int importid = (obs.Importance_Id == null) ? 1 : (int)obs.Importance_Id;
             _dbObservation.Importance = context.IMPORTANCE.Where(x => x.Importance_Id == importid).FirstOrDefault();//note that 1 is the id of a low importance
@@ -96,23 +108,23 @@ namespace CSETWebCore.Business.Observations
         }
 
 
-        /// <summary>
-        /// Will not create a new assessment
-        /// if you pass a non-existent Observation then it will throw an exception
-        /// </summary>
-        /// <param name="observationId"></param>
-        /// <param name="context"></param>
-        public ObservationData(int observationId, CSETContext context)
-        {
-            _observationId = observationId;
-            _context = context;
+        ///// <summary>
+        ///// Will not create a new assessment
+        ///// if you pass a non-existent Observation then it will throw an exception
+        ///// </summary>
+        ///// <param name="observationId"></param>
+        ///// <param name="context"></param>
+        //public ObservationData(int observationId, CSETContext context)
+        //{
+        //    //_observationId = observationId;
+        //    _context = context;
 
-            this._dbObservation = context.FINDING.Where(x => x.Finding_Id == observationId).FirstOrDefault();
-            if (_dbObservation == null)
-            {
-                throw new ApplicationException($"Cannot find observation_id: {observationId}");
-            }
-        }
+        //    this._dbObservation = context.FINDING.Where(x => x.Finding_Id == observationId).FirstOrDefault();
+        //    if (_dbObservation == null)
+        //    {
+        //        throw new ApplicationException($"Cannot find observation_id: {observationId}");
+        //    }
+        //}
 
 
         /// <summary>
@@ -142,17 +154,7 @@ namespace CSETWebCore.Business.Observations
         /// </summary>
         public int Save()
         {
-            // safety valve in case this was built without an answerid
-            if (this._webObservation.Answer_Id == 0)
-            {
-                return 0;
-            }
-
-            if (this._webObservation.IsObservationEmpty())
-                return 0;
-
             _context.SaveChanges();
-            _webObservation.Observation_Id = _dbObservation.Finding_Id;
             return _dbObservation.Finding_Id;
         }
     }

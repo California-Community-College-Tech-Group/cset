@@ -1,6 +1,6 @@
 //////////////////////////////// 
 // 
-//   Copyright 2024 Battelle Energy Alliance, LLC  
+//   Copyright 2026 Battelle Energy Alliance, LLC  
 // 
 // 
 //////////////////////////////// 
@@ -9,7 +9,6 @@ using CSETWebCore.DataLayer.Model;
 using CSETWebCore.Business.Demographic;
 using System.Linq;
 using System.Collections.Generic;
-using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CSETWebCore.Business.Contact
 {
